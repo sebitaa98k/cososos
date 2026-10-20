@@ -1,0 +1,125 @@
+<div class="form-page fade-in">
+  <div class="form-header">
+    <div class="header-left">
+      <a routerLink="/delegados" class="btn-back" title="Volver a la lista">
+        ← Volver
+      </a>
+      <div>
+        <h2>{{ isEditMode ? 'Editar Delegado Autorizado' : 'Registrar Nuevo Delegado' }}</h2>
+        <p>{{ isEditMode ? 'Modifica los datos del delegado registrado.' : 'Ingresa los datos personales del delegado. El sistema vinculará automáticamente al alumno si su RUT ya fue registrado por el apoderado.' }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card glass-panel">
+    <form [formGroup]="delegadoForm" (ngSubmit)="onSubmit()">
+
+      <div class="form-grid">
+        <div class="form-group col-span-2">
+          <label for="tipo_delegado">Tipo de delegado</label>
+          <select id="tipo_delegado" formControlName="tipo_delegado">
+            <option value="autorizado">Persona autorizada por apoderado</option>
+            <option value="sede">Inspector / delegado responsable</option>
+          </select>
+          @if (sedesCargadas && sedes.length === 0 && delegadoForm.value.tipo_delegado === 'sede') {
+            <span class="error-text">El inspector quedara asociado al colegio, sin una sede asignada.</span>
+          }
+        </div>
+
+        @if (delegadoForm.value.tipo_delegado === 'sede' && sedes.length > 0) {
+          <div class="form-group col-span-2">
+            <label for="sede_id">Sede responsable <span class="required">*</span></label>
+            <select id="sede_id" formControlName="sede_id">
+              <option [ngValue]="null">Seleccione una sede</option>
+              @for (sede of sedes; track sede.id) {
+                <option [ngValue]="sede.id">{{ sede.nombre }}</option>
+              }
+            </select>
+          </div>
+        }
+        <!-- Nombre Completo -->
+        <div class="form-group col-span-2">
+          <label for="nombre_completo">Nombre Completo <span class="required">*</span></label>
+          <input
+            id="nombre_completo"
+            type="text"
+            formControlName="nombre_completo"
+            placeholder="Ej. Juan Pérez Soto"
+            [class.invalid]="isFieldInvalid('nombre_completo')"
+          />
+          @if (isFieldInvalid('nombre_completo')) {
+            <span class="error-text">El nombre debe tener al menos 3 caracteres.</span>
+          }
+        </div>
+
+        <!-- RUT -->
+        <div class="form-group">
+          <label for="rut">RUT <span class="required">*</span></label>
+          <input
+            id="rut"
+            type="text"
+            formControlName="rut"
+            placeholder="Ej. 12.345.678-9"
+            [class.invalid]="isFieldInvalid('rut')"
+          />
+          @if (isFieldInvalid('rut')) {
+            <span class="error-text">Ingrese un RUT válido.</span>
+          }
+        </div>
+
+        <!-- Teléfono -->
+        <div class="form-group">
+          <label for="telefono">Teléfono <span class="required">*</span></label>
+          <input
+            id="telefono"
+            type="text"
+            formControlName="telefono"
+            placeholder="+56 9 1234 5678"
+            [class.invalid]="isFieldInvalid('telefono')"
+          />
+          @if (isFieldInvalid('telefono')) {
+            <span class="error-text">Ingrese un número de teléfono válido.</span>
+          }
+        </div>
+
+        <!-- Correo Electrónico -->
+        <div class="form-group col-span-2">
+          <label for="correo">Correo Electrónico (Usuario) <span class="required">*</span></label>
+          <input
+            id="correo"
+            type="email"
+            formControlName="correo"
+            placeholder="ejemplo@correo.cl"
+            [class.invalid]="isFieldInvalid('correo')"
+          />
+          @if (isFieldInvalid('correo')) {
+            <span class="error-text">Ingrese un correo electrónico válido.</span>
+          }
+        </div>
+
+        <!-- Contraseña (opcional en edición) -->
+        @if (!isEditMode) {
+          <div class="form-group col-span-2">
+            <label for="password">Contraseña (Opcional, por defecto: 123456)</label>
+            <input
+              id="password"
+              type="password"
+              formControlName="password"
+              placeholder="Dejar en blanco para usar 123456"
+            />
+          </div>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="onCancel()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-primary" [disabled]="isSubmitting">
+          {{ isSubmitting ? 'Guardando...' : (isEditMode ? 'Actualizar Delegado' : 'Guardar Delegado') }}
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>

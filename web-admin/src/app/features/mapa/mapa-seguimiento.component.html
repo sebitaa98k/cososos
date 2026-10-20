@@ -1,0 +1,29 @@
+<div class="modal-overlay" (click)="cerrarModal($event)">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <div class="header-info">
+        <span class="live-badge"><span class="badge-dot"></span> EN VIVO</span>
+        <h3>Seguimiento de Ruta</h3>
+        <p class="subtitle">
+          {{ rutaNombre || 'Ruta Escolar' }}
+          @if (ultimaActualizacion()) {
+            · GPS actualizado {{ ultimaActualizacion() | date: 'HH:mm:ss' }}
+          } @else if (!cargando()) {
+            · Esperando la primera posición GPS del conductor
+          }
+        </p>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrarModal($event)" aria-label="Cerrar">&times;</button>
+    </div>
+
+    @if (error()) {
+      <p class="map-error">{{ error() }}</p>
+    }
+
+    <div class="map-wrapper">
+      <div id="mapa"></div>
+    </div>
+
+  </div>
+</div>

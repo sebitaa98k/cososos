@@ -1,0 +1,340 @@
+<ion-content [fullscreen]="true">
+
+  <div class="route-page">
+
+    <!-- =================================
+         ENCABEZADO
+    ================================== -->
+    <section class="route-header">
+
+      <div>
+        <span class="section-label">RUTA ACTIVA</span>
+        <h1>{{ ruta?.nombre || 'Recorrido' }}</h1>
+        <p>{{ ruta?.colegio_nombre || 'Ruta escolar' }} &bull; {{ paradas.length }} estudiantes</p>
+      </div>
+
+      <ion-menu-toggle menu="main-menu">
+        <button class="menu-button" type="button" title="Abrir menú">
+          <ion-icon name="menu-outline"></ion-icon>
+        </button>
+      </ion-menu-toggle>
+
+    </section>
+
+
+    @if (!rutaIniciada) {
+      <section class="start-route-card">
+        <ion-icon name="shield-checkmark-outline"></ion-icon>
+        <div>
+          @if (esIda) {
+            <strong>Recorrido de ida</strong>
+            <p>Al iniciar irás a buscar a cada estudiante en orden. Marca su rostro cuando suba y la ruta pasará sola al siguiente.</p>
+          } @else {
+            <strong>Registra los abordajes antes de comenzar</strong>
+            <p>Usa el escaneo facial o QR. Solo se avisará por los alumnos que estén presentes.</p>
+          }
+        </div>
+        <button type="button" (click)="iniciarRecorrido()" [disabled]="iniciandoRuta">
+          @if (iniciandoRuta) { <ion-spinner name="crescent"></ion-spinner> }
+          @else { <ion-icon name="play-circle-outline"></ion-icon> }
+          {{ iniciandoRuta ? 'Iniciando...' : 'Iniciar ruta' }}
+        </button>
+      </section>
+    }
+
+    <!-- =================================
+         ESTADO
+    ================================== -->
+    <div class="active-status">
+
+      <div class="status-left">
+        <span class="status-dot" [class.completed-dot]="todasCompletadas"></span>
+
+        <div>
+          <strong>{{ !rutaIniciada ? 'Preparando recorrido' : (todasCompletadas ? (esIda ? 'Dirigiéndose al colegio' : 'Recorrido finalizado') : 'Ruta en curso') }}</strong>
+          <span>{{ !rutaIniciada ? 'Registra asistencia e inicia cuando estés listo' : (todasCompletadas ? 'Paradas completadas' : 'Parada ' + (paradaActualIndex + 1) + ' de ' + paradas.length) }}</span>
+        </div>
+      </div>
+
+      <span class="elapsed-time">
+        {{ tiempoFormateado }}
+      </span>
+
+    </div>
+
+
+    <!-- =================================
+         MAPA REAL (solo después de iniciar)
+    ================================== -->
+    @if (rutaIniciada) {
+      <section class="map-card real-map-card">
+        <div id="mapa-ruta-conductor" class="leaflet-route-map"></div>
+
+        <div class="route-metrics">
+          @if (distanciaRutaKm !== undefined) {
+            <span><strong>{{ distanciaRutaKm }} km</strong> estimados</span>
+          }
+          @if (duracionRutaMin !== undefined) {
+            <span><strong>{{ duracionRutaMin }} min</strong> estimados</span>
+          }
+        </div>
+
+        <button class="map-button" type="button" (click)="centrarUbicacion()">
+          <ion-icon name="locate-outline"></ion-icon>
+          Mi ubicación
+        </button>
+      </section>
+    } @else {
+      <section class="map-locked-card">
+        <ion-icon name="location-outline"></ion-icon>
+        <div>
+          <strong>El mapa se mostrará al iniciar la ruta</strong>
+          <p>Revisa los estudiantes asignados y presiona “Iniciar ruta” cuando estés listo.</p>
+        </div>
+      </section>
+    }
+
+
+    @if (avisoAbordaje) {
+      <section class="boarding-notice" [class.outside-home]="avisoFueraDeDomicilio">
+        <ion-icon [name]="avisoFueraDeDomicilio ? 'warning-outline' : 'checkmark-circle-outline'"></ion-icon>
+        <p>{{ avisoAbordaje }}</p>
+        <button type="button" (click)="avisoAbordaje = ''" title="Cerrar aviso">✕</button>
+      </section>
+    }
+
+    <!-- =================================
+         PRÓXIMA PARADA
+    ================================== -->
+    @if (paradaActual) {
+
+      <section class="next-stop-section">
+
+        <div class="section-heading">
+
+          <div>
+            <span>{{ esIda ? 'SIGUIENTE EN SUBIR' : 'PRÓXIMA PARADA' }}</span>
+            <h2>{{ paradaActual.estudiante }}</h2>
+          </div>
+
+          <span class="stop-number">
+            0{{ paradaActual.numero }} / 0{{ paradas.length }}
+          </span>
+
+        </div>
+
+
+        <div class="next-stop-card">
+
+          <div class="stop-icon">
+            <ion-icon name="location-outline"></ion-icon>
+          </div>
+
+          <div class="stop-info">
+
+            <strong>
+              {{ paradaActual.direccion }}
+            </strong>
+
+            <p>
+              Dirección confirmada por el apoderado.
+            </p>
+
+            <div class="receiver-info">
+
+              <ion-icon name="person-outline"></ion-icon>
+
+              <div>
+                <span>PERSONA AUTORIZADA</span>
+                <strong>
+                  {{ paradaActual.personaAutorizada }} &bull; {{ paradaActual.relacion }}
+                </strong>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+    } @else {
+
+      <section class="next-stop-section finished-banner">
+
+        <div class="finished-card">
+
+          <ion-icon [name]="esIda ? 'school-outline' : 'checkmark-done-circle-outline'"></ion-icon>
+
+          @if (esIda && rutaIniciada) {
+            <h3>Dirigiéndose al colegio</h3>
+            <p>Todos los estudiantes ya subieron o fueron marcados como ausentes. Dirígete a {{ destinoNombre }} y presiona "Finalizar ruta" al llegar.</p>
+          } @else {
+            <h3>¡Todas las paradas han sido completadas!</h3>
+            <p>Puedes presionar "Finalizar ruta" para dar por concluido el recorrido de hoy.</p>
+          }
+
+        </div>
+
+      </section>
+
+    }
+
+
+    <!-- =================================
+         ACCIONES
+    ================================== -->
+    <section class="actions-section">
+
+      @if (esIda) {
+        <!-- En la ida, el rostro del estudiante confirma la parada: no hace falta "Confirmar llegada". -->
+        <button
+          class="primary-action"
+          type="button"
+          [disabled]="!rutaIniciada || todasCompletadas"
+          (click)="irAEscaneoFacial()">
+          <ion-icon name="scan-outline"></ion-icon>
+          {{ todasCompletadas ? 'Todos a bordo' : 'Marcar biometría' + (paradaActual ? ' de ' + paradaActual.estudiante : '') }}
+        </button>
+
+        @if (rutaIniciada && paradaActual) {
+          <button
+            class="absent-action"
+            type="button"
+            [disabled]="marcandoAusente"
+            (click)="marcarAusente()">
+            <ion-icon name="person-remove-outline"></ion-icon>
+            {{ marcandoAusente ? 'Marcando...' : 'No se presentó' }}
+          </button>
+        }
+      } @else {
+        <button
+          class="primary-action"
+          type="button"
+          [disabled]="todasCompletadas || confirmandoParada"
+          (click)="confirmarLlegada()">
+
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+
+          {{ todasCompletadas ? 'Paradas completadas' : (confirmandoParada ? 'Confirmando...' : 'Confirmar llegada') }}
+
+        </button>
+      }
+
+
+      <div class="secondary-actions">
+
+        <button class="secondary-action" type="button" (click)="irAEscaneoFacial()">
+          <ion-icon name="scan-outline"></ion-icon>
+          Escaneo Facial
+        </button>
+
+        <button class="secondary-action" type="button" (click)="irAEscanearQR()">
+          <ion-icon name="qr-code-outline"></ion-icon>
+          Escanear QR
+        </button>
+
+        <button class="secondary-action danger-action" type="button" (click)="irAEmergencia()">
+          <ion-icon name="warning-outline"></ion-icon>
+          Emergencia
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- =================================
+         LISTA DE PARADAS
+    ================================== -->
+    <section class="stops-section">
+
+      <div class="section-heading">
+
+        <div>
+          <span>RECORRIDO</span>
+          <h2>Paradas</h2>
+        </div>
+
+        <span class="completed-count">
+          {{ completadasCount }} completadas
+        </span>
+
+      </div>
+
+
+      <div class="stops-list">
+
+        @for (parada of paradas; track parada.id) {
+
+          <article class="stop-card" [class.active-stop]="parada.estado === 'actual'" [class.completed-stop]="parada.estado === 'completada' || parada.estado === 'ausente' || parada.estado === 'entregado'">
+
+            <div class="stop-indicator">
+              <span>{{ parada.numero }}</span>
+            </div>
+
+            <div class="stop-content">
+
+              <div class="stop-top">
+
+                <h3>{{ parada.estudiante }}</h3>
+
+                <span
+                  class="stop-status"
+                  [class.current]="parada.estado === 'actual'"
+                  [class.pending]="parada.estado === 'pendiente'"
+                  [class.completed]="parada.estado === 'completada'"
+                  [class.absent]="parada.estado === 'ausente'">
+
+                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? 'No se presentó' : 'Pendiente'))) }}
+
+                </span>
+
+              </div>
+
+              <p>{{ parada.direccion }} &bull; {{ parada.colegioOCurso }}</p>
+
+              <span class="receiver-small">
+                Recibe: {{ parada.personaAutorizada }} ({{ parada.relacion }})
+              </span>
+
+            </div>
+
+          </article>
+
+        }
+
+      </div>
+
+    </section>
+
+
+    <!-- =================================
+         FINALIZAR
+    ================================== -->
+    <button class="finish-route-button" type="button" [disabled]="!rutaIniciada || finalizandoRuta" (click)="finalizarRuta()">
+
+      <ion-icon name="flag-outline"></ion-icon>
+
+      {{ finalizandoRuta ? 'Finalizando...' : 'Finalizar ruta' }}
+
+    </button>
+
+
+    <p class="footer-text">
+      Tu ruta escolar, más segura.
+    </p>
+
+  </div>
+
+  <ion-toast
+    [isOpen]="mostrarToast"
+    [message]="mensajeToast"
+    [duration]="2500"
+    [color]="colorToast"
+    (didDismiss)="mostrarToast = false">
+
+  </ion-toast>
+
+</ion-content>

@@ -1,0 +1,219 @@
+<ion-content [fullscreen]="true">
+
+  <div class="page-container">
+
+    <!-- =========================
+         ENCABEZADO
+    ========================== -->
+
+    <div class="header-section">
+
+      <div class="header-info">
+
+        <span class="section-label">
+          MI CUENTA
+        </span>
+
+        <h1>Mis hijos</h1>
+
+      </div>
+
+      <div class="header-actions">
+
+        <ion-menu-toggle menu="main-menu">
+
+          <button class="menu-button" type="button" title="Abrir menú">
+
+            <ion-icon name="menu-outline"></ion-icon>
+
+          </button>
+
+        </ion-menu-toggle>
+
+      </div>
+
+    </div>
+
+
+    <!-- =========================
+         LISTA DE HIJOS
+    ========================== -->
+
+    <div class="children-section">
+
+      <div class="section-header">
+
+        <span class="section-label">
+          ESTUDIANTES
+        </span>
+
+        <h2>
+          Estudiantes asociados
+        </h2>
+
+      </div>
+
+
+      @if (cargando) {
+
+      <div class="loading-state">
+
+        <ion-spinner name="crescent"></ion-spinner>
+
+        <p>
+          Cargando estudiantes...
+        </p>
+
+      </div>
+
+      } @else if (errorMensaje) {
+
+      <div class="error-state">
+
+        <ion-icon name="alert-circle-outline"></ion-icon>
+
+        <p>
+          {{ errorMensaje }}
+        </p>
+
+      </div>
+
+      } @else if (estudiantes.length === 0) {
+
+      <div class="empty-state">
+
+        <div class="empty-icon">
+          🎓
+        </div>
+
+        <h3>
+          Aún no tienes estudiantes
+        </h3>
+
+        <p>
+          Registra a tu primer estudiante
+          para comenzar.
+        </p>
+
+      </div>
+
+      } @else {
+
+      @for (estudiante of estudiantes; track estudiante.id) {
+
+      <ion-card class="student-card">
+
+        <ion-card-content>
+
+          <div class="child-card">
+
+            <div class="child-avatar">
+              🎓
+            </div>
+
+            <div class="child-info">
+
+              <h3>
+                {{ estudiante.nombre }}
+                {{ estudiante.apellido }}
+              </h3>
+
+              <p class="school">
+                {{ estudiante.colegio_nombre || 'Colegio no disponible' }}
+              </p>
+
+              <span class="course">
+                {{ estudiante.curso }}
+              </span>
+
+              <div class="conductor-tag" [class.assigned]="estudiante.conductor_nombre">
+                <ion-icon name="bus-outline"></ion-icon>
+                <span>{{ estudiante.conductor_nombre ? 'Furgón: ' + estudiante.conductor_nombre : 'Sin conductor asignado' }}</span>
+              </div>
+
+            </div>
+
+          </div>
+
+
+          <div class="student-rut">
+
+            <span>RUT</span>
+
+            <strong>
+              {{ estudiante.rut }}
+            </strong>
+
+          </div>
+
+
+          <ion-button expand="block" fill="outline" class="details-button" [routerLink]="['/apoderado/detalle-hijo']"
+            [queryParams]="{ id: estudiante.id }">
+
+            Ver información
+
+            <ion-icon slot="end" name="chevron-forward-outline">
+            </ion-icon>
+
+          </ion-button>
+
+        </ion-card-content>
+
+      </ion-card>
+
+      }
+
+      }
+
+    </div>
+
+
+    <!-- =========================
+         AGREGAR HIJO
+    ========================== -->
+
+    <div class="add-section">
+
+      <div class="add-icon">
+        +
+      </div>
+
+      <div class="add-content">
+
+        <h2>
+          ¿Quieres agregar otro hijo?
+        </h2>
+
+        <p>
+          Puedes registrar a otro estudiante
+          asociado a tu cuenta.
+        </p>
+
+      </div>
+
+      <ion-button expand="block" class="add-button" routerLink="/agregar-hijo">
+
+        Agregar hijo
+
+      </ion-button>
+
+    </div>
+
+
+    <!-- =========================
+         FOOTER
+    ========================== -->
+
+    <div class="footer-message">
+
+      <span>🚌</span>
+
+      <p>
+        Tu ruta escolar, más segura.
+      </p>
+
+    </div>
+
+  </div>
+
+</ion-content>

@@ -1,0 +1,74 @@
+<div class="page-container">
+  <div class="header-section">
+    <div>
+      <h2>Gestión de Rutas</h2>
+      <p>Administra los recorridos, conductores y colegios asignados.</p>
+    </div>
+    <button class="primary-btn" (click)="nuevaRuta()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Nueva Ruta</span>
+    </button>
+  </div>
+
+  <div class="table-card glass-panel">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nombre de Ruta</th>
+          <th>Conductor Asignado</th>
+          <th>Colegio Destino</th>
+          <th>Estudiantes</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (ruta of rutas(); track ruta.id) {
+        <tr>
+          <td class="font-bold">{{ ruta.nombre }}</td>
+          <td>{{ ruta.conductor_nombre || ruta.conductor }}</td>
+          <td>{{ ruta.colegio_nombre }}</td>
+          <td>{{ ruta.estudiantesCount }} alumnos</td>
+          <td>
+            <span class="status-badge" [class]="'status-badge ' + ruta.estado">
+              {{ ruta.estado === 'en_ruta' ? 'En ruta' : ruta.estado === 'finalizada' ? 'Finalizada' : ruta.estado === 'activa' ? 'Activa' : 'Inactiva' }}
+            </span>
+          </td>
+          <td>
+            <button class="action-btn" (click)="editarRuta(ruta.id)">Editar</button>
+            <button class="action-btn danger-btn" style="margin-left: 6px; color: #dc2626;" (click)="eliminarRuta(ruta.id)">Eliminar</button>
+            @if (ruta.estado === 'activa' || ruta.estado === 'finalizada') {
+              <button class="action-btn operation-btn" (click)="iniciarRuta(ruta)">Iniciar</button>
+            }
+            @if (ruta.estado === 'en_ruta') {
+              <button class="action-btn operation-btn finish" (click)="finalizarRuta(ruta)">Finalizar</button>
+            }
+            
+            <button 
+              class="action-btn tracking-btn" 
+              [disabled]="ruta.estado !== 'en_ruta'"
+              (click)="abrirMapa(ruta)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="10" r="3"></circle>
+                <path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 6.9 8 11.7z"></path>
+              </svg>
+              <span>Ver Mapa</span>
+            </button>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (mostrarMapa()) {
+  <app-mapa-seguimiento 
+    [rutaNombre]="rutaSeleccionada()?.nombre || ''"
+    [rutaId]="rutaSeleccionada()!.id!"
+    (cerrar)="cerrarMapa()">
+  </app-mapa-seguimiento>
+}

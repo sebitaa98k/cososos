@@ -1,0 +1,498 @@
+import { AfterViewInit, Component, OnDestroy, ElementRef, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { NotificationService } from '../../../services/notification.service';
+
+import {
+  IonContent,
+  IonButton,
+  IonSpinner,
+  IonMenuToggle,
+  IonIcon,
+  IonToast
+} from '@ionic/angular/standalone';
+
+import { addIcons } from 'ionicons';
+import {
+  menuOutline,
+  qrCodeOutline,
+  cameraOutline,
+  flashOutline,
+  flashOffOutline,
+  checkmarkCircleOutline,
+  alertCircleOutline,
+  personOutline,
+  schoolOutline,
+  locationOutline,
+  arrowBackOutline,
+  refreshOutline,
+  closeCircleOutline,
+  busOutline,
+  createOutline,
+  checkmarkDoneCircleOutline,
+  timeOutline,
+  checkboxOutline,
+  squareOutline,
+  peopleOutline
+} from 'ionicons/icons';
+
+addIcons({
+  menuOutline,
+  qrCodeOutline,
+  cameraOutline,
+  flashOutline,
+  flashOffOutline,
+  checkmarkCircleOutline,
+  alertCircleOutline,
+  personOutline,
+  schoolOutline,
+  locationOutline,
+  arrowBackOutline,
+  refreshOutline,
+  closeCircleOutline,
+  busOutline,
+  createOutline,
+  checkmarkDoneCircleOutline,
+  timeOutline,
+  checkboxOutline,
+  squareOutline,
+  peopleOutline
+});
+
+export interface QrDataEscaneado {
+  tipo: 'APODERADO' | 'ESTUDIANTE' | 'DELEGADO_AUTORIZADO' | 'RUTAS_SEGURAS_ABORDAJE' | 'RUTAS_SEGURAS_ENTREGA';
+  token?: string;
+  id_usuario?: number;
+  id_estudiante?: number;
+  rut?: string;
+  rut_estudiante?: string;
+  nombre?: string;
+  nombre_estudiante?: string;
+  apoderado_nombre?: string;
+  email?: string;
+  colegio?: string;
+  curso?: string;
+  ts?: number;
+  valido_hasta?: number;
+  codigo_seguridad?: string;
+}
+
+export interface EstudianteEntregaItem {
+  id: number;
+  nombre: string;
+  rut: string;
+  colegio?: string;
+  curso?: string;
+  estado?: string;
+  seleccionado: boolean;
+}
+
+export interface PersonaEntregaInfo {
+  id_usuario?: number;
+  rut: string;
+  nombre: string;
+  tipo: string;
+}
+
+@Component({
+  selector: 'app-escanear-qr',
+  templateUrl: './escanear-qr.page.html',
+  styleUrls: ['./escanear-qr.page.scss'],
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    IonContent,
+    IonButton,
+    IonSpinner,
+    IonMenuToggle,
+    IonIcon,
+    IonToast
+  ]
+})
+export class EscanearQrPage implements AfterViewInit, OnDestroy {
+
+  @ViewChild('videoElement') videoElement!: ElementRef<HTMLVideoElement>;
+
+  camaraActiva: boolean = false;
+  flashEncendido: boolean = false;
+  cargandoCamara: boolean = false;
+  errorCamara: string = '';
+
+  codigoManual: string = '';
+
+  qrEscaneado: QrDataEscaneado | null = null;
+  qrEsValido: boolean = false;
+  errorValidacion: string = '';
+
+  tipoAccion: 'RECEPCION' | 'ENTREGA' = 'RECEPCION';
+  notaAdicional: string = '';
+
+  // Flujo entrega múltiple Apoderado / Delegado
+  modoEntregaMultiple: boolean = false;
+  cargandoConsultaEntrega: boolean = false;
+  personaEntrega: PersonaEntregaInfo | null = null;
+  estudiantesEntrega: EstudianteEntregaItem[] = [];
+
+  confirmacionExitosa: boolean = false;
+  mensajeToast: string = '';
+  mostrarToast: boolean = false;
+  colorToast: string = 'success';
+
+  private stream: MediaStream | null = null;
+  private detectorQR: any = null;
+  private frameEscaneo: number | null = null;
+  private detectandoQR = false;
+
+  constructor(
+    private router: Router,
+    private notificationService: NotificationService
+  ) {}
+
+  ngAfterViewInit() {
+    this.iniciarCamara();
+  }
+
+  ionViewDidEnter() {
+    this.iniciarCamara();
+  }
+
+  ngOnDestroy() {
+    this.detenerCamara();
+  }
+
+  ionViewWillLeave() {
+    this.detenerCamara();
+  }
+
+  async iniciarCamara() {
+    if (this.cargandoCamara || this.stream) {
+      await this.conectarStreamAlVideo();
+      return;
+    }
+
+    this.cargandoCamara = true;
+    this.errorCamara = '';
+
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+
+        await this.conectarStreamAlVideo();
+        this.camaraActiva = true;
+        this.iniciarLecturaQR();
+      } else {
+        this.errorCamara = 'El dispositivo no permite acceder a la cámara.';
+      }
+    } catch (err: any) {
+      console.warn('Cámara no accesible o permiso denegado:', err);
+      const permisoDenegado = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      this.errorCamara = permisoDenegado
+        ? 'El permiso de cámara está desactivado. Habilítalo en Ajustes > Aplicaciones > Rutas Seguras > Permisos.'
+        : 'No se pudo iniciar la cámara trasera. Cierra otras aplicaciones que puedan estar utilizándola y reintenta.';
+      this.detenerCamara();
+    } finally {
+      this.cargandoCamara = false;
+    }
+  }
+
+  private async conectarStreamAlVideo(): Promise<void> {
+    if (!this.stream || !this.videoElement?.nativeElement) return;
+
+    const video = this.videoElement.nativeElement;
+    video.srcObject = this.stream;
+    video.muted = true;
+    video.playsInline = true;
+    await video.play();
+  }
+
+  private iniciarLecturaQR(): void {
+    const BarcodeDetector = (window as any).BarcodeDetector;
+    if (!BarcodeDetector) {
+      this.errorCamara = 'La cámara está activa, pero este WebView no soporta lectura QR. Actualiza Android System WebView o Google Chrome.';
+      return;
+    }
+
+    this.detectorQR = new BarcodeDetector({ formats: ['qr_code'] });
+    this.programarSiguienteLectura();
+  }
+
+  private programarSiguienteLectura(): void {
+    if (!this.camaraActiva || !this.detectorQR) return;
+
+    this.frameEscaneo = requestAnimationFrame(async () => {
+      const video = this.videoElement?.nativeElement;
+      if (video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !this.detectandoQR) {
+        this.detectandoQR = true;
+        try {
+          const codigos = await this.detectorQR.detect(video);
+          const contenido = codigos?.[0]?.rawValue;
+          if (contenido) {
+            this.procesarTextoQR(contenido);
+            return;
+          }
+        } catch (error) {
+          console.warn('[EscanearQR] No se pudo analizar este fotograma:', error);
+        } finally {
+          this.detectandoQR = false;
+        }
+      }
+      this.programarSiguienteLectura();
+    });
+  }
+
+  detenerCamara() {
+    if (this.frameEscaneo !== null) {
+      cancelAnimationFrame(this.frameEscaneo);
+      this.frameEscaneo = null;
+    }
+    this.detectorQR = null;
+    this.detectandoQR = false;
+    if (this.stream) {
+      this.stream.getTracks().forEach(track => track.stop());
+      this.stream = null;
+    }
+    this.camaraActiva = false;
+  }
+
+  async toggleFlash() {
+    const track = this.stream?.getVideoTracks()[0];
+    const capacidades = track?.getCapabilities?.() as MediaTrackCapabilities & { torch?: boolean };
+    if (!track || !capacidades?.torch) {
+      this.lanzarToast('La linterna no está disponible en esta cámara.', 'warning');
+      return;
+    }
+
+    this.flashEncendido = !this.flashEncendido;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: this.flashEncendido } as any] });
+      this.lanzarToast(`Flash ${this.flashEncendido ? 'encendido' : 'apagado'}`, 'medium');
+    } catch {
+      this.flashEncendido = false;
+      this.lanzarToast('No fue posible controlar la linterna.', 'warning');
+    }
+  }
+
+  procesarTextoQR(textoQR: string) {
+    this.errorValidacion = '';
+    this.qrEscaneado = null;
+    this.modoEntregaMultiple = false;
+    this.personaEntrega = null;
+    this.estudiantesEntrega = [];
+
+    try {
+      const data: QrDataEscaneado = JSON.parse(textoQR);
+
+      if (
+        !data.token
+        || !['RUTAS_SEGURAS_ABORDAJE', 'RUTAS_SEGURAS_ENTREGA'].includes(data.tipo)
+      ) {
+        throw new Error('Formato de código QR inválido');
+      }
+
+      this.detenerCamara();
+
+      const ahora = Date.now();
+      if (data.valido_hasta && ahora > data.valido_hasta) {
+        this.qrEsValido = false;
+        this.errorValidacion = 'El código QR ha expirado (duración máxima: 5 min). Pídele a la persona que lo renueve.';
+        this.qrEscaneado = data;
+        return;
+      }
+
+      this.qrEscaneado = data;
+
+      // Si es Apoderado o Delegado, realizamos la consulta multi-estudiante al backend
+      if (data.tipo === 'RUTAS_SEGURAS_ENTREGA') {
+        this.cargandoConsultaEntrega = true;
+        this.notificationService.consultarQREntrega(textoQR).subscribe({
+          next: (res: any) => {
+            this.cargandoConsultaEntrega = false;
+            if (res.valido) {
+              this.qrEsValido = true;
+              this.modoEntregaMultiple = true;
+              this.tipoAccion = 'ENTREGA';
+              this.personaEntrega = res.persona;
+              this.estudiantesEntrega = (res.estudiantes || []).map((e: any) => ({
+                ...e,
+                seleccionado: true
+              }));
+              this.lanzarToast('¡QR de Recepción validado correctamente!', 'success');
+            } else {
+              this.qrEsValido = false;
+              this.errorValidacion = res.error || 'Código QR no válido o expirado.';
+            }
+          },
+          error: (err: any) => {
+            this.cargandoConsultaEntrega = false;
+            console.warn('[EscanearQR] Error consultando QR en backend:', err);
+            const msgError = err.error?.error || 'No se pudo consultar el QR con el servidor.';
+            this.qrEsValido = false;
+            this.errorValidacion = msgError;
+          }
+        });
+      } else {
+        // El backend validará firma, vigencia y pertenencia antes de abordar.
+        this.qrEsValido = true;
+        this.modoEntregaMultiple = false;
+        this.tipoAccion = 'RECEPCION';
+        this.lanzarToast('¡Código QR escaneado con éxito!', 'success');
+      }
+
+    } catch (e) {
+      this.qrEsValido = false;
+      this.errorValidacion = 'Código QR no reconocido. Asegúrate de escanear un código generado por Rutas Seguras.';
+    }
+  }
+
+  toggleEstudianteEntrega(estId: number) {
+    const item = this.estudiantesEntrega.find(e => e.id === estId);
+    if (item) {
+      item.seleccionado = !item.seleccionado;
+    }
+  }
+
+  toggleTodosEstudiantes() {
+    const todosSeleccionados = this.estudiantesEntrega.every(e => e.seleccionado);
+    this.estudiantesEntrega.forEach(e => e.seleccionado = !todosSeleccionados);
+  }
+
+  get totalSeleccionadosCount(): number {
+    return this.estudiantesEntrega.filter(e => e.seleccionado).length;
+  }
+
+  get todosSeleccionadosState(): boolean {
+    return this.estudiantesEntrega.length > 0 && this.estudiantesEntrega.every(e => e.seleccionado);
+  }
+
+  // Métodos de simulación para pruebas del usuario
+  simularEscaneoApoderado() {
+    const demoPayload: QrDataEscaneado = {
+      tipo: 'APODERADO',
+      id_usuario: 12,
+      rut: '15.432.890-K',
+      nombre: 'Carlos Pérez',
+      email: 'carlos.perez@email.com',
+      ts: Date.now(),
+      valido_hasta: Date.now() + (5 * 60 * 1000),
+      codigo_seguridad: `APOD-0012-${Date.now().toString().slice(-4)}`
+    };
+    this.procesarTextoQR(JSON.stringify(demoPayload));
+  }
+
+  simularEscaneoEstudiante() {
+    const demoPayload: QrDataEscaneado = {
+      tipo: 'ESTUDIANTE',
+      id_estudiante: 45,
+      rut_estudiante: '23.891.102-3',
+      nombre_estudiante: 'Lucía Pérez',
+      apoderado_nombre: 'Carlos Pérez',
+      colegio: 'Colegio San José',
+      curso: '3° Básico A',
+      ts: Date.now(),
+      valido_hasta: Date.now() + (5 * 60 * 1000),
+      codigo_seguridad: `EST-0045-${Date.now().toString().slice(-4)}`
+    };
+    this.procesarTextoQR(JSON.stringify(demoPayload));
+  }
+
+  simularEscaneoExpirado() {
+    const demoPayload: QrDataEscaneado = {
+      tipo: 'APODERADO',
+      id_usuario: 12,
+      rut: '15.432.890-K',
+      nombre: 'Carlos Pérez',
+      ts: Date.now() - (20 * 60 * 1000),
+      valido_hasta: Date.now() - (5 * 60 * 1000), // Expirado hace 5 min
+      codigo_seguridad: `APOD-EXPIRADO`
+    };
+    this.procesarTextoQR(JSON.stringify(demoPayload));
+  }
+
+  procesarManual() {
+    if (!this.codigoManual.trim()) return;
+    this.procesarTextoQR(this.codigoManual.trim());
+  }
+
+  confirmarRecepcion() {
+    if (!this.qrEscaneado || !this.qrEsValido) return;
+
+    if (this.modoEntregaMultiple) {
+      this.confirmarEntregaMultiple();
+      return;
+    }
+
+    this.notificationService.escanearQR(JSON.stringify(this.qrEscaneado)).subscribe({
+      next: (res: any) => {
+        this.confirmacionExitosa = true;
+        // En la ida el backend indica quién subió y quién es el siguiente.
+        this.lanzarToast(
+          res?.abordaje?.mensaje || '¡Abordaje / Entrega registrado exitosamente!',
+          res?.abordaje?.fuera_de_domicilio ? 'warning' : 'success'
+        );
+      },
+      error: (err: any) => {
+        console.warn('[EscanearQR] Error enviando escaneo a Backend:', err);
+        this.lanzarToast(err?.error?.message || 'No se pudo registrar el escaneo.', 'danger');
+      }
+    });
+  }
+
+  confirmarEntregaMultiple() {
+    const seleccionados = this.estudiantesEntrega.filter(e => e.seleccionado);
+    if (seleccionados.length === 0) {
+      this.lanzarToast('Debes seleccionar al menos un estudiante para confirmar la entrega.', 'warning');
+      return;
+    }
+
+    const estIds = seleccionados.map(e => e.id);
+    this.notificationService.confirmarEntregaMultiple(estIds, JSON.stringify(this.qrEscaneado)).subscribe({
+      next: (res: any) => {
+        console.log('[EscanearQR] Entrega múltiple confirmada:', res);
+        this.confirmacionExitosa = true;
+        this.lanzarToast(`¡Entrega de ${seleccionados.length} estudiante(s) confirmada exitosamente!`, 'success');
+      },
+      error: (err: any) => {
+        console.error('[EscanearQR] Error al confirmar entrega múltiple:', err);
+        const errorMsg = err.error?.error || 'Ocurrió un error al registrar la entrega.';
+        this.lanzarToast(errorMsg, 'danger');
+      }
+    });
+  }
+
+  resetearEscaneo() {
+    this.qrEscaneado = null;
+    this.qrEsValido = false;
+    this.errorValidacion = '';
+    this.confirmacionExitosa = false;
+    this.codigoManual = '';
+    this.notaAdicional = '';
+    this.modoEntregaMultiple = false;
+    this.personaEntrega = null;
+    this.estudiantesEntrega = [];
+    this.cargandoConsultaEntrega = false;
+    setTimeout(() => this.iniciarCamara());
+  }
+
+  volverARuta() {
+    this.router.navigate(['/conductor/ruta-activa']);
+  }
+
+  get fechaActual(): number {
+    return Date.now();
+  }
+
+  private lanzarToast(mensaje: string, color: string = 'success') {
+    this.mensajeToast = mensaje;
+    this.colorToast = color;
+    this.mostrarToast = true;
+  }
+}

@@ -1,0 +1,698 @@
+<ion-content [fullscreen]="true">
+
+  <div class="scanner-page-container">
+
+    <!-- =========================
+         ENCABEZADO
+    ========================== -->
+    <header class="header-section">
+
+      <div class="header-info">
+
+        <span class="section-label">CONDUCTOR</span>
+
+        <h1>Escanear QR</h1>
+
+      </div>
+
+      <div class="header-actions">
+
+        <ion-menu-toggle menu="main-menu">
+
+          <button class="menu-button" type="button" title="Abrir menú">
+
+            <ion-icon name="menu-outline"></ion-icon>
+
+          </button>
+
+        </ion-menu-toggle>
+
+      </div>
+
+    </header>
+
+
+    <!-- =========================
+         MODO ESCÁNER CÁMARA
+    ========================== -->
+    @if (!qrEscaneado && !cargandoConsultaEntrega) {
+
+      <div class="viewfinder-card">
+
+        <div class="viewfinder-header">
+
+          <div class="badge-live">
+
+            <span class="dot-blinking"></span>
+
+            <span>ESCANER ACTIVO</span>
+
+          </div>
+
+          <button type="button" class="flash-btn" (click)="toggleFlash()">
+
+            <ion-icon [name]="flashEncendido ? 'flash-outline' : 'flash-off-outline'"></ion-icon>
+
+          </button>
+
+        </div>
+
+
+        <!-- Marco de la cámara -->
+        <div class="camera-frame">
+
+          @if (cargandoCamara) {
+
+            <div class="camera-loading">
+
+              <ion-spinner name="crescent"></ion-spinner>
+
+              <p>Abriendo cámara...</p>
+
+            </div>
+
+          }
+
+          <!-- Video Stream HTML5 -->
+          <video #videoElement playsinline autoplay muted class="video-preview"></video>
+
+          <!-- Laser Scan Beam Animation -->
+          <div class="scan-beam"></div>
+
+          <!-- Scanning Target Grid -->
+          <div class="scan-corners">
+
+            <span class="corner top-left"></span>
+            <span class="corner top-right"></span>
+            <span class="corner bottom-left"></span>
+            <span class="corner bottom-right"></span>
+
+          </div>
+
+          <div class="scan-hint">
+
+            <ion-icon name="qr-code-outline"></ion-icon>
+
+            <span>Apunta la cámara al código QR del Apoderado o Delegado</span>
+
+          </div>
+
+        </div>
+
+
+        @if (errorCamara) {
+
+          <div class="camera-fallback-msg">
+
+            <ion-icon name="alert-circle-outline"></ion-icon>
+
+            <p>{{ errorCamara }}</p>
+
+          </div>
+
+        }
+
+      </div>
+
+
+      <!-- =========================
+           BOTONES DE PRUEBA RÁPIDA (SIMULADOR)
+      ========================== -->
+      @if (false) {
+      <div class="simulation-section">
+
+        <div class="sim-header">
+
+          <span class="sim-label">PRUEBAS Y SIMULACIÓN</span>
+
+          <h3>Probador Rápido de QR</h3>
+
+        </div>
+
+        <div class="sim-buttons">
+
+          <button type="button" class="sim-btn apoderado" (click)="simularEscaneoApoderado()">
+
+            <span class="sim-icon">👤</span>
+
+            <div class="sim-text">
+
+              <strong>Escanear QR Apoderado / Delegado</strong>
+
+              <span>Carlos Pérez · RUT 15.432.890-K</span>
+
+            </div>
+
+          </button>
+
+          <button type="button" class="sim-btn estudiante" (click)="simularEscaneoEstudiante()">
+
+            <span class="sim-icon">🎓</span>
+
+            <div class="sim-text">
+
+              <strong>Escanear QR Estudiante (Abordaje)</strong>
+
+              <span>Lucía Pérez · Colegio San José</span>
+
+            </div>
+
+          </button>
+
+          <button type="button" class="sim-btn expirado" (click)="simularEscaneoExpirado()">
+
+            <span class="sim-icon">⚠️</span>
+
+            <div class="sim-text">
+
+              <strong>Probar QR Expirado</strong>
+
+              <span>Simula un QR vencido (+5 min)</span>
+
+            </div>
+
+          </button>
+
+        </div>
+
+      </div>
+      }
+
+
+      <!-- INGRESO MANUAL -->
+      <div class="manual-input-card">
+
+        <span class="manual-title">¿Tienes el código de texto?</span>
+
+        <div class="manual-row">
+
+          <input
+            type="text"
+            placeholder="Pegar código o JSON..."
+            [(ngModel)]="codigoManual"
+            (keyup.enter)="procesarManual()"
+            class="manual-input" />
+
+          <button type="button" class="manual-btn" (click)="procesarManual()">
+
+            Validar
+
+          </button>
+
+        </div>
+
+      </div>
+
+    }
+
+
+    <!-- =========================
+         INDICADOR CARGANDO CONSULTA
+    ========================== -->
+    @if (cargandoConsultaEntrega) {
+
+      <div class="loading-consulting-card">
+
+        <ion-spinner name="crescent" color="primary"></ion-spinner>
+
+        <h3>Verificando QR y Consultando Ruta...</h3>
+
+        <p>Identificando a la persona y obteniendo los estudiantes autorizados en la ruta activa.</p>
+
+      </div>
+
+    }
+
+
+    <!-- =========================
+         RESULTADO DEL ESCANEO / CONFIRMACIÓN
+    ========================== -->
+    @if (qrEscaneado && !cargandoConsultaEntrega && !confirmacionExitosa) {
+
+      <div class="result-card" [class.result-error]="!qrEsValido">
+
+        <!-- Banner de Validación -->
+        <div class="result-banner" [class.banner-error]="!qrEsValido">
+
+          <ion-icon [name]="qrEsValido ? 'checkmark-circle-outline' : 'alert-circle-outline'"></ion-icon>
+
+          <div>
+
+            <h2>{{ qrEsValido ? (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO') : 'CÓDIGO QR NO VÁLIDO' }}</h2>
+
+            <p>{{ qrEsValido ? (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado') : errorValidacion }}</p>
+
+          </div>
+
+        </div>
+
+
+        @if (qrEsValido) {
+
+          <!-- =========================
+               FLUJO A: ENTREGA MÚLTIPLE (APODERADO / DELEGADO)
+          ========================== -->
+          @if (modoEntregaMultiple) {
+
+            <div class="scanned-details multi-delivery-container">
+
+              <!-- Badge Persona -->
+              <div class="details-type-badge persona-badge">
+
+                <ion-icon name="person-outline"></ion-icon>
+
+                <span>{{ personaEntrega?.tipo === 'DELEGADO_AUTORIZADO' ? 'DELEGADO AUTORIZADO' : 'APODERADO TITULAR' }}</span>
+
+              </div>
+
+
+              <!-- Header Persona -->
+              <div class="detail-row main-subject persona-header">
+
+                <div class="subject-avatar persona-avatar">
+
+                  👤
+
+                </div>
+
+                <div class="subject-text">
+
+                  <h3>{{ personaEntrega?.nombre || qrEscaneado.nombre }}</h3>
+
+                  <p>RUT Receptor: <strong>{{ personaEntrega?.rut || qrEscaneado.rut }}</strong></p>
+
+                </div>
+
+              </div>
+
+
+              <!-- Checklist de Estudiantes Autorizados -->
+              <div class="checklist-section">
+
+                <div class="checklist-header">
+
+                  <div class="checklist-title">
+
+                    <ion-icon name="people-outline"></ion-icon>
+
+                    <h4>Estudiantes Autorizados</h4>
+
+                    <span class="count-badge">{{ estudiantesEntrega.length }}</span>
+
+                  </div>
+
+                  @if (estudiantesEntrega.length > 0) {
+
+                    <button type="button" class="select-all-btn" (click)="toggleTodosEstudiantes()">
+
+                      {{ todosSeleccionadosState ? 'Desmarcar todos' : 'Marcar todos' }}
+
+                    </button>
+
+                  }
+
+                </div>
+
+
+                @if (estudiantesEntrega.length === 0) {
+
+                  <div class="empty-students-msg">
+
+                    <ion-icon name="alert-circle-outline"></ion-icon>
+
+                    <p>No hay estudiantes asociados a esta persona que estén en la ruta activa actual.</p>
+
+                  </div>
+
+                } @else {
+
+                  <div class="student-checklist">
+
+                    @for (est of estudiantesEntrega; track est.id) {
+
+                      <div
+                        class="student-check-item"
+                        [class.checked]="est.seleccionado"
+                        (click)="toggleEstudianteEntrega(est.id)">
+
+                        <div class="checkbox-box">
+
+                          <ion-icon [name]="est.seleccionado ? 'checkbox-outline' : 'square-outline'"></ion-icon>
+
+                        </div>
+
+                        <div class="student-info">
+
+                          <div class="student-name-row">
+
+                            <strong>🎓 {{ est.nombre }}</strong>
+
+                            <span class="status-chip">{{ est.estado || 'EN_RUTA' }}</span>
+
+                          </div>
+
+                          <div class="student-sub-info">
+
+                            <span>RUT: {{ est.rut }}</span>
+
+                            @if (est.curso) {
+
+                              <span>· {{ est.curso }}</span>
+
+                            }
+
+                          </div>
+
+                        </div>
+
+                      </div>
+
+                    }
+
+                  </div>
+
+                }
+
+              </div>
+
+
+              <!-- Nota Opcional -->
+              <div class="note-input-container">
+
+                <label for="notaMulti">Observaciones o notas (Opcional):</label>
+
+                <input
+                  id="notaMulti"
+                  type="text"
+                  placeholder="Ej: Entregados a apoderado en parada..."
+                  [(ngModel)]="notaAdicional"
+                  class="note-field" />
+
+              </div>
+
+
+              <!-- Botón Confirmar Entrega Múltiple -->
+              <ion-button
+                expand="block"
+                class="confirm-button multi-confirm-btn"
+                [disabled]="totalSeleccionadosCount === 0"
+                (click)="confirmarEntregaMultiple()">
+
+                <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
+
+                Confirmar Recepción ({{ totalSeleccionadosCount }} Estudiantes)
+
+              </ion-button>
+
+            </div>
+
+          } @else {
+
+            <!-- =========================
+                 FLUJO B: ESTUDIANTE INDIVIDUAL (ABORDAJE)
+            ========================== -->
+            <div class="scanned-details">
+
+              <div class="details-type-badge">
+
+                <ion-icon name="school-outline"></ion-icon>
+
+                <span>ESTUDIANTE</span>
+
+              </div>
+
+
+              <div class="detail-row main-subject">
+
+                <div class="subject-avatar">
+
+                  🎓
+
+                </div>
+
+                <div class="subject-text">
+
+                  <h3>{{ qrEscaneado.nombre_estudiante || qrEscaneado.nombre }}</h3>
+
+                  <p>RUT: <strong>{{ qrEscaneado.rut_estudiante || qrEscaneado.rut }}</strong></p>
+
+                </div>
+
+              </div>
+
+
+              <div class="detail-grid">
+
+                <div class="grid-item" *ngIf="qrEscaneado.colegio">
+
+                  <span class="item-lbl">Colegio:</span>
+
+                  <strong>{{ qrEscaneado.colegio }}</strong>
+
+                </div>
+
+                <div class="grid-item" *ngIf="qrEscaneado.curso">
+
+                  <span class="item-lbl">Curso:</span>
+
+                  <strong>{{ qrEscaneado.curso }}</strong>
+
+                </div>
+
+                <div class="grid-item full" *ngIf="qrEscaneado.apoderado_nombre">
+
+                  <span class="item-lbl">Apoderado Responsable:</span>
+
+                  <strong>{{ qrEscaneado.apoderado_nombre }}</strong>
+
+                </div>
+
+              </div>
+
+
+              <!-- Opciones de Registro -->
+              <div class="action-type-selector">
+
+                <span class="selector-lbl">TIPO DE REGISTRO EN RUTA:</span>
+
+                <div class="action-buttons-group">
+
+                  <button
+                    type="button"
+                    class="type-btn"
+                    [class.selected]="tipoAccion === 'RECEPCION'"
+                    (click)="tipoAccion = 'RECEPCION'">
+
+                    <ion-icon name="bus-outline"></ion-icon>
+
+                    <span>Abordaje (Subida)</span>
+
+                  </button>
+
+                  <button
+                    type="button"
+                    class="type-btn"
+                    [class.selected]="tipoAccion === 'ENTREGA'"
+                    (click)="tipoAccion = 'ENTREGA'">
+
+                    <ion-icon name="person-outline"></ion-icon>
+
+                    <span>Entrega (Bajada)</span>
+
+                  </button>
+
+                </div>
+
+              </div>
+
+
+              <!-- Nota Opcional -->
+              <div class="note-input-container">
+
+                <label for="notaSingle">Observaciones o notas (Opcional):</label>
+
+                <input
+                  id="notaSingle"
+                  type="text"
+                  placeholder="Ej: Recibido sin novedades..."
+                  [(ngModel)]="notaAdicional"
+                  class="note-field" />
+
+              </div>
+
+
+              <!-- Botón Confirmar -->
+              <ion-button
+                expand="block"
+                class="confirm-button"
+                (click)="confirmarRecepcion()">
+
+                <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
+
+                Confirmar Registro de {{ tipoAccion === 'RECEPCION' ? 'Abordaje' : 'Entrega' }}
+
+              </ion-button>
+
+            </div>
+
+          }
+
+        }
+
+
+        <!-- Botón Reintentar o Escanear Otro -->
+        <ion-button
+          fill="outline"
+          class="reset-button"
+          (click)="resetearEscaneo()">
+
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+
+          Volver a Escanear
+
+        </ion-button>
+
+      </div>
+
+    }
+
+
+    <!-- =========================
+         CONFIRMACIÓN EXITOSA
+    ========================== -->
+    @if (confirmacionExitosa) {
+
+      <div class="success-screen">
+
+        <div class="success-icon-wrapper">
+
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+
+        </div>
+
+        <h2>¡Registro Confirmado!</h2>
+
+        <p class="success-subtitle">
+
+          El estado de los estudiantes seleccionados ha sido actualizado en la ruta activa.
+
+        </p>
+
+
+        <div class="success-summary-card">
+
+          <div class="summary-line">
+
+            <span>Acción:</span>
+
+            <strong>{{ modoEntregaMultiple ? 'Entrega Múltiple a Receptor' : (tipoAccion === 'RECEPCION' ? 'Abordaje al Furgón' : 'Entregado a Apoderado') }}</strong>
+
+          </div>
+
+          @if (modoEntregaMultiple) {
+
+            <div class="summary-line">
+
+              <span>Receptor:</span>
+
+              <strong>{{ personaEntrega?.nombre || qrEscaneado?.nombre }}</strong>
+
+            </div>
+
+            <div class="summary-line">
+
+              <span>Estudiantes Entregados:</span>
+
+              <strong>{{ totalSeleccionadosCount }} estudiante(s)</strong>
+
+            </div>
+
+          } @else {
+
+            <div class="summary-line">
+
+              <span>Nombre:</span>
+
+              <strong>{{ qrEscaneado?.nombre_estudiante || qrEscaneado?.nombre }}</strong>
+
+            </div>
+
+          }
+
+          <div class="summary-line">
+
+            <span>Fecha y Hora:</span>
+
+            <strong>{{ fechaActual | date:'dd/MM/yyyy HH:mm' }}</strong>
+
+          </div>
+
+          @if (notaAdicional) {
+
+            <div class="summary-line">
+
+              <span>Nota:</span>
+
+              <em>"{{ notaAdicional }}"</em>
+
+            </div>
+
+          }
+
+        </div>
+
+
+        <div class="success-actions">
+
+          <ion-button
+            expand="block"
+            class="action-btn primary"
+            (click)="resetearEscaneo()">
+
+            <ion-icon slot="start" name="qr-code-outline"></ion-icon>
+
+            Escanear Otro Código
+
+          </ion-button>
+
+          <ion-button
+            fill="outline"
+            class="action-btn secondary"
+            (click)="volverARuta()">
+
+            <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+
+            Volver a la Ruta Activa
+
+          </ion-button>
+
+        </div>
+
+      </div>
+
+    }
+
+
+    <!-- =========================
+         FOOTER
+    ========================== -->
+    <footer class="footer-message">
+
+      <span>🚌</span>
+
+      <p>Tu ruta escolar, más segura.</p>
+
+    </footer>
+
+  </div>
+
+  <ion-toast
+    [isOpen]="mostrarToast"
+    [message]="mensajeToast"
+    [duration]="2500"
+    [color]="colorToast"
+    (didDismiss)="mostrarToast = false">
+
+  </ion-toast>
+
+</ion-content>

@@ -1,0 +1,216 @@
+<ion-content [fullscreen]="true">
+
+  <div class="notifications-page-container">
+
+    <!-- ENCABEZADO -->
+    <header class="header-section">
+
+      <div class="header-info">
+
+        <span class="section-label">ALERTAS Y AVISOS</span>
+
+        <h1>Notificaciones</h1>
+
+      </div>
+
+      <div class="header-actions">
+
+        <ion-menu-toggle menu="main-menu">
+
+          <button class="menu-button" type="button" title="Abrir menú">
+
+            <ion-icon name="menu-outline"></ion-icon>
+
+          </button>
+
+        </ion-menu-toggle>
+
+      </div>
+
+    </header>
+
+
+    <!-- BARRA DE ACCIÓN Y ESTADO -->
+    <div class="status-bar">
+
+      <div class="status-info">
+
+        <span class="unread-pill" *ngIf="noLeidasCount > 0">
+
+          <ion-icon name="mail-unread-outline"></ion-icon>
+
+          {{ noLeidasCount }} sin leer
+
+        </span>
+
+        <span class="all-read-pill" *ngIf="noLeidasCount === 0 && notificaciones.length > 0">
+
+          <ion-icon name="checkmark-done-outline"></ion-icon>
+
+          Al día
+
+        </span>
+
+      </div>
+
+      <div class="status-actions-group">
+
+        <button
+          class="action-pill-button mark-all"
+          type="button"
+          *ngIf="noLeidasCount > 0"
+          (click)="marcarTodasComoLeidas()">
+
+          <ion-icon name="checkmark-done-outline"></ion-icon>
+
+          Marcar leídas
+
+        </button>
+
+        <button
+          class="action-pill-button delete-all"
+          type="button"
+          *ngIf="notificaciones.length > 0"
+          (click)="eliminarTodasNotificaciones()"
+          title="Eliminar todas las notificaciones">
+
+          <ion-icon name="trash-outline"></ion-icon>
+
+          Borrar todas
+
+        </button>
+
+      </div>
+
+    </div>
+
+
+    <!-- SPINNER CARGANDO -->
+    <div class="loading-container" *ngIf="cargando">
+
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+
+      <p>Cargando notificaciones...</p>
+
+    </div>
+
+
+    <!-- LISTA DE NOTIFICACIONES -->
+    <div class="notifications-list" *ngIf="!cargando && notificaciones.length > 0">
+
+      <div
+        *ngFor="let item of notificaciones"
+        class="notification-card"
+        [class.unread]="!item.leido"
+        [class.emergency-card]="item.tipo === 'emergencia'"
+        (click)="marcarComoLeida(item)">
+
+        <div class="notification-icon-wrapper" [ngClass]="getClaseIcono(item.tipo)">
+
+          <ion-icon [name]="getIconoTipo(item.tipo)"></ion-icon>
+
+        </div>
+
+
+        <div class="notification-body">
+
+          <div class="card-top">
+
+            <span class="type-badge" [ngClass]="getClaseIcono(item.tipo)">
+
+              {{ getBadgeText(item.tipo) }}
+
+            </span>
+
+            <div class="top-right-meta">
+
+              <span class="timestamp">
+
+                <ion-icon name="time-outline"></ion-icon>
+
+                {{ item.creado_en | date:'dd/MM HH:mm' }}
+
+              </span>
+
+              <button
+                type="button"
+                class="delete-item-btn"
+                title="Eliminar notificación"
+                (click)="eliminarNotificacion(item, $event)">
+
+                <ion-icon name="trash-outline"></ion-icon>
+
+              </button>
+
+            </div>
+
+          </div>
+
+
+          <h3 class="notification-title">{{ item.titulo }}</h3>
+
+          <p class="notification-message">{{ item.mensaje }}</p>
+
+
+          <div class="student-tag" *ngIf="item.estudiante_nombre">
+
+            <span>👧 {{ item.estudiante_nombre }}</span>
+
+          </div>
+
+        </div>
+
+
+        <div class="unread-indicator" *ngIf="!item.leido" title="Sin leer"></div>
+
+      </div>
+
+    </div>
+
+
+    <!-- ESTADO VACÍO -->
+    <div class="empty-state" *ngIf="!cargando && notificaciones.length === 0">
+
+      <div class="empty-icon">
+
+        <ion-icon name="notifications-outline"></ion-icon>
+
+      </div>
+
+      <h2>Sin notificaciones</h2>
+
+      <p>No tienes alertas o avisos registrados por el momento.</p>
+
+    </div>
+
+
+    <!-- ACCIONES NAVEGACIÓN -->
+    <div class="actions-section">
+
+      <ion-button
+        expand="block"
+        fill="outline"
+        class="back-button"
+        routerLink="/apoderado/inicio">
+
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+
+        Volver a Inicio
+
+      </ion-button>
+
+    </div>
+
+
+    <!-- FOOTER -->
+    <footer class="footer-message">
+
+      <span>🚌</span>
+
+      <p>Tu ruta escolar, más segura.</p>
+
+    </footer>
+
+  </div>
+
+</ion-content>

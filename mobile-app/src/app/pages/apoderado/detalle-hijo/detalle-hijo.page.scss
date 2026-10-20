@@ -1,0 +1,702 @@
+:host {
+  display: block;
+
+  --verde-rutas: #0f766e;
+  --verde-rutas-oscuro: #0b5f59;
+  --verde-suave: #e8f5f3;
+  --verde-muy-suave: #f2f8f7;
+
+  --amarillo-escolar: #f4c542;
+  --amarillo-suave: #fff8dc;
+
+  --texto-principal: #173330;
+  --texto-secundario: #6b7c79;
+  --texto-suave: #8b9a97;
+
+  --borde: #dce7e5;
+  --borde-suave: #edf2f1;
+
+  --fondo: #f5f9f8;
+  --blanco: #ffffff;
+}
+
+/* =====================================================
+   PÁGINA
+===================================================== */
+
+.detail-page {
+  min-height: 100%;
+  background: var(--fondo);
+  padding-bottom: 40px;
+}
+
+/* =====================================================
+   HERO / CABECERA
+===================================================== */
+
+.hero-section {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  padding: 22px 20px 34px;
+
+  background: linear-gradient(145deg,
+      var(--verde-rutas),
+      var(--verde-rutas-oscuro));
+
+  color: white;
+
+  border-radius: 0 0 30px 30px;
+
+  box-shadow:
+    0 8px 24px rgba(15, 118, 110, 0.14);
+}
+
+/* =====================================================
+   MENÚ
+===================================================== */
+
+.menu-button-container {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 10;
+}
+
+.menu-button {
+  width: 42px;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+
+  background: rgba(255, 255, 255, 0.13);
+  color: white;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.menu-button ion-icon {
+  font-size: 23px;
+}
+
+.menu-button:active {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(0.95);
+}
+
+/* =====================================================
+   AVATAR
+===================================================== */
+
+.student-avatar {
+  width: 76px;
+  height: 76px;
+
+  margin: 14px auto 14px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: white;
+
+  border: 3px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+
+  color: var(--verde-rutas);
+
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.student-avatar>ion-icon {
+  font-size: 35px;
+}
+
+.avatar-photo {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* =====================================================
+   TEXTO DEL HERO
+===================================================== */
+
+.section-label {
+  display: block;
+
+  margin-bottom: 5px;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+
+  opacity: 0.78;
+}
+
+.hero-section h1 {
+  margin: 0;
+
+  color: white;
+
+  font-size: 25px;
+  line-height: 1.15;
+  font-weight: 800;
+
+  letter-spacing: -0.3px;
+
+  text-align: center;
+}
+
+.hero-section p {
+  margin: 6px 0 0;
+
+  color: rgba(255, 255, 255, 0.84);
+
+  font-size: 13px;
+
+  text-align: center;
+}
+
+/* =====================================================
+   CONTENIDO
+===================================================== */
+
+.content-container {
+  width: 100%;
+  max-width: 680px;
+
+  margin: 0 auto;
+
+  padding: 25px 18px 0;
+
+  position: relative;
+  z-index: 2;
+}
+
+/* =====================================================
+   SECCIONES
+===================================================== */
+
+.info-section {
+  margin-bottom: 25px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  margin-bottom: 11px;
+}
+
+.title-icon {
+  width: 39px;
+  height: 39px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  background: var(--verde-suave);
+  color: var(--verde-rutas);
+
+  border-radius: 12px;
+}
+
+.title-icon ion-icon {
+  font-size: 20px;
+}
+
+.section-title>div:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.section-title span {
+  display: block;
+
+  margin-bottom: 1px;
+
+  color: var(--verde-rutas);
+
+  font-size: 9px;
+  font-weight: 800;
+
+  letter-spacing: 1.4px;
+}
+
+.section-title h2 {
+  margin: 0;
+
+  color: var(--texto-principal);
+
+  font-size: 18px;
+  font-weight: 800;
+
+  line-height: 1.2;
+}
+
+/* =====================================================
+   TARJETAS
+===================================================== */
+
+.info-card {
+  padding: 3px 16px;
+
+  background: var(--blanco);
+
+  border: 1px solid var(--borde);
+  border-radius: 17px;
+
+  box-shadow:
+    0 4px 15px rgba(23, 51, 48, 0.045);
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  min-height: 64px;
+
+  padding: 12px 0;
+
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+/* =====================================================
+   ICONOS
+===================================================== */
+
+.info-icon {
+  width: 38px;
+  height: 38px;
+
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--verde-muy-suave);
+
+  color: var(--verde-rutas);
+
+  border-radius: 11px;
+}
+
+.info-icon ion-icon {
+  font-size: 18px;
+}
+
+/* =====================================================
+   CONTENIDO DE CADA DATO
+===================================================== */
+
+.info-content {
+  min-width: 0;
+  flex: 1;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.info-row span {
+  margin-bottom: 3px;
+
+  color: var(--texto-secundario);
+
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.info-row strong {
+  color: var(--texto-principal);
+
+  font-size: 14px;
+  font-weight: 700;
+
+  line-height: 1.4;
+
+  word-break: break-word;
+}
+
+/* =====================================================
+   RUT BLOQUEADO
+===================================================== */
+
+.locked-icon {
+  flex-shrink: 0;
+
+  color: #a2b0ad;
+
+  font-size: 16px;
+}
+
+/* =====================================================
+   BOTÓN EDITAR
+===================================================== */
+
+.edit-section {
+  margin-top: 4px;
+  margin-bottom: 24px;
+
+  text-align: center;
+}
+
+.edit-button {
+  --background: var(--verde-rutas);
+  --background-hover: var(--verde-rutas-oscuro);
+  --background-activated: var(--verde-rutas-oscuro);
+
+  --color: white;
+
+  --border-radius: 14px;
+
+  --box-shadow:
+    0 6px 16px rgba(15, 118, 110, 0.18);
+
+  height: 50px;
+
+  margin: 0;
+
+  font-size: 14px;
+  font-weight: 700;
+
+  text-transform: none;
+}
+
+.edit-button ion-icon {
+  font-size: 18px;
+}
+
+.edit-section p {
+  margin: 9px 18px 0;
+
+  color: var(--texto-secundario);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* =====================================================
+   EDICIÓN
+===================================================== */
+
+.edit-card {
+  margin-top: 14px;
+  padding: 17px;
+
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+
+  background: white;
+
+  text-align: left;
+}
+
+.edit-card h2 {
+  margin: 0;
+
+  color: var(--texto-principal);
+
+  font-size: 17px;
+}
+
+.edit-card .edit-help {
+  margin: 6px 0 16px;
+
+  color: var(--texto-secundario);
+}
+
+/* Inputs */
+
+.info-content ion-input,
+.info-content ion-textarea {
+  --background: #f7faf9;
+
+  --padding-start: 11px;
+  --padding-end: 11px;
+
+  margin: 2px 0;
+
+  border: 1px solid var(--borde);
+
+  border-radius: 10px;
+}
+
+.info-content ion-textarea {
+  min-height: 72px;
+}
+
+/* Botones edición */
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+
+  gap: 5px;
+
+  margin-top: 6px;
+}
+
+.save-edit-button {
+  --background: var(--verde-rutas);
+  --color: white;
+  --border-radius: 10px;
+
+  text-transform: none;
+}
+
+/* =====================================================
+   SEGURIDAD
+===================================================== */
+
+.security-note {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 11px;
+
+  padding: 14px 15px;
+
+  background: var(--verde-suave);
+
+  border: 1px solid #d5ebe8;
+
+  border-radius: 15px;
+
+  color: var(--verde-rutas);
+}
+
+.security-note>ion-icon {
+  flex-shrink: 0;
+
+  margin-top: 1px;
+
+  font-size: 20px;
+}
+
+.security-note strong {
+  display: block;
+
+  margin-bottom: 3px;
+
+  color: var(--texto-principal);
+
+  font-size: 12px;
+}
+
+.security-note p {
+  margin: 0;
+
+  color: var(--texto-secundario);
+
+  font-size: 11px;
+
+  line-height: 1.45;
+}
+
+/* =====================================================
+   FOOTER
+===================================================== */
+
+.footer-text {
+  margin: 22px 0 0;
+
+  color: var(--texto-suave);
+
+  font-size: 10px;
+
+  text-align: center;
+}
+
+/* =====================================================
+   LOADING
+===================================================== */
+
+.loading-state {
+  min-height: 70vh;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  color: var(--texto-secundario);
+}
+
+.loading-state ion-spinner {
+  width: 34px;
+  height: 34px;
+
+  margin-bottom: 12px;
+
+  --color: var(--verde-rutas);
+}
+
+.loading-state p {
+  margin: 0;
+
+  font-size: 14px;
+}
+
+/* =====================================================
+   ERROR
+===================================================== */
+
+.error-state {
+  min-height: 70vh;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  padding: 30px;
+
+  text-align: center;
+}
+
+.error-state ion-icon {
+  margin-bottom: 14px;
+
+  font-size: 48px;
+
+  color: var(--verde-rutas);
+}
+
+.error-state h2 {
+  margin: 0 0 8px;
+
+  color: var(--texto-principal);
+
+  font-size: 21px;
+}
+
+.error-state p {
+  max-width: 320px;
+
+  margin: 0;
+
+  color: var(--texto-secundario);
+
+  font-size: 14px;
+
+  line-height: 1.5;
+}
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media (min-width: 600px) {
+  .hero-section {
+    padding-top: 26px;
+    padding-bottom: 38px;
+  }
+
+  .student-avatar {
+    width: 82px;
+    height: 82px;
+  }
+
+  .hero-section h1 {
+    font-size: 27px;
+  }
+
+  .content-container {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+
+  .info-card {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+.biometric-photo-editor {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--borde, #dbe3e8);
+  border-radius: 14px;
+  background: var(--fondo, #f8fafb);
+
+  strong {
+    color: var(--texto-principal, #17212b);
+  }
+
+  p {
+    margin: 0;
+    color: var(--texto-secundario, #64748b);
+    font-size: 13px;
+  }
+
+  img {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+}
+
+.camera-capture-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.camera-capture-panel video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 10px;
+  background: #111;
+  object-fit: cover;
+}
+
+.camera-capture-panel select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #ccd8d5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

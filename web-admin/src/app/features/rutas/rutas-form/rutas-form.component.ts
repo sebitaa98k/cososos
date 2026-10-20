@@ -1,0 +1,170 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { RutasService, Ruta } from '../../../core/services/rutas.service';
+import { ColegioService, Colegio, Sede } from '../../../core/services/colegio.service';
+import { ConductorService, Conductor } from '../../../core/services/conductor.service';
+import { FurgonesService, Furgon } from '../../../core/services/furgones.service';
+import { EstudianteService, Estudiante } from '../../../core/services/estudiante.service';
+
+@Component({
+  selector: 'app-rutas-form',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule],
+  templateUrl: './rutas-form.component.html',
+  styleUrl: './rutas-form.component.scss'
+})
+export class RutasFormComponent implements OnInit {
+  rutaForm: FormGroup;
+  isEditMode = signal(false);
+  rutaId = signal<string | null>(null);
+  guardando = signal(false);
+  cargando = signal(true);
+  errorMensaje = signal('');
+  colegios = signal<Colegio[]>([]);
+  sedes = signal<Sede[]>([]);
+  conductores = signal<Conductor[]>([]);
+  furgones = signal<Furgon[]>([]);
+  estudiantes = signal<Estudiante[]>([]);
+
+  constructor(
+    private fb: FormBuilder,
+    private route: ActivatedRoute,
+    private router: Router,
+    private rutasService: RutasService,
+    private colegioService: ColegioService,
+    private conductorService: ConductorService,
+    private furgonesService: FurgonesService,
+    private estudianteService: EstudianteService
+  ) {
+    this.rutaForm = this.fb.group({
+      nombre: ['', Validators.required],
+      colegio: [null, Validators.required],
+      sede: [null],
+      conductor_id: [null, Validators.required],
+      furgon: [null, Validators.required],
+      estudiantes: [[]],
+      sentido: ['hacia_colegio', Validators.required],
+      estado: ['activa', Validators.required]
+    });
+  }
+
+  async ngOnInit(): Promise<void> {
+    const id = this.route.snapshot.paramMap.get('id');
+    this.isEditMode.set(Boolean(id));
+    this.rutaId.set(id);
+    try {
+      const [colegios, conductores, furgones, estudiantes] = await Promise.all([
+        this.colegioService.getColegios(true),
+        firstValueFrom(this.conductorService.getConductores()),
+        firstValueFrom(this.furgonesService.getFurgones()),
+        this.estudianteService.getEstudiantes()
+      ]);
+      this.colegios.set(colegios);
+      this.conductores.set(conductores);
+      this.furgones.set(furgones);
+      this.estudiantes.set(estudiantes);
+
+      if (id) {
+        const ruta = await firstValueFrom(this.rutasService.getRuta(id));
+        await this.cargarSedes(ruta.colegio);
+        this.rutaForm.patchValue(ruta);
+      } else {
+        const colegioId = this.colegioService.selectedColegioId() ?? colegios[0]?.id ?? null;
+        if (colegioId) {
+          this.rutaForm.patchValue({ colegio: colegioId });
+          await this.cargarSedes(colegioId);
+        }
+      }
+    } catch (error) {
+      this.errorMensaje.set('No fue posible cargar los datos necesarios para la ruta.');
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  async cargarSedes(colegioId: number): Promise<void> {
+    this.sedes.set(await firstValueFrom(this.colegioService.getSedes(colegioId)));
+  }
+
+  async onColegioChange(): Promise<void> {
+    const colegioId = Number(this.rutaForm.value.colegio);
+    this.rutaForm.patchValue({ sede: null, conductor_id: null, furgon: null, estudiantes: [] });
+    this.sedes.set([]);
+    if (colegioId) await this.cargarSedes(colegioId);
+  }
+
+  colegioSeleccionado(): Colegio | undefined {
+    const id = Number(this.rutaForm.value.colegio);
+    return this.colegios().find(colegio => colegio.id === id);
+  }
+
+  sedeSeleccionada(): Sede | undefined {
+    const sedeId = Number(this.rutaForm.value.sede);
+    return this.sedes().find(sede => sede.id === sedeId);
+  }
+
+  conductoresDisponibles(): Conductor[] {
+    const colegioId = Number(this.rutaForm.value.colegio);
+    return this.conductores().filter(c => !c.colegio_id || c.colegio_id === colegioId);
+  }
+
+  furgonesDisponibles(): Furgon[] {
+    const colegioId = Number(this.rutaForm.value.colegio);
+    const sedeId = Number(this.rutaForm.value.sede);
+    return this.furgones().filter(f =>
+      (!f.colegio || f.colegio === colegioId) &&
+      (!sedeId || !f.sede || f.sede === sedeId) &&
+      f.estado !== 'mantenimiento'
+    );
+  }
+
+  estudiantesDisponibles(): Estudiante[] {
+    const colegioId = Number(this.rutaForm.value.colegio);
+    return this.estudiantes().filter(e =>
+      e.colegio === colegioId &&
+      e.ubicacion_confirmada === true &&
+      e.latitud !== null && e.latitud !== undefined &&
+      e.longitud !== null && e.longitud !== undefined
+    );
+  }
+
+  onSubmit(): void {
+    if (this.rutaForm.invalid) {
+      this.rutaForm.markAllAsTouched();
+      return;
+    }
+    this.guardando.set(true);
+    this.errorMensaje.set('');
+    const value = this.rutaForm.getRawValue();
+    const ruta: Ruta = {
+      ...value,
+      colegio: Number(value.colegio),
+      sede: value.sede == null || value.sede === '' ? null : Number(value.sede),
+      conductor_id: Number(value.conductor_id),
+      furgon: Number(value.furgon),
+      estudiantes: (value.estudiantes || []).map(Number)
+    };
+    const request = this.isEditMode() && this.rutaId()
+      ? this.rutasService.actualizarRuta(this.rutaId()!, ruta)
+      : this.rutasService.crearRuta(ruta);
+    request.subscribe({
+      next: () => this.router.navigate(['/rutas']),
+      error: error => {
+        const detail = error?.error;
+        this.errorMensaje.set(
+          detail?.message || (detail && typeof detail === 'object'
+            ? Object.values(detail).flat().join(' ')
+            : 'No fue posible guardar la ruta.')
+        );
+        this.guardando.set(false);
+      }
+    });
+  }
+
+  cancelar(): void {
+    this.router.navigate(['/rutas']);
+  }
+}

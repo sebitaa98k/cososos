@@ -1,0 +1,679 @@
+import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
+import * as L from 'leaflet';
+
+import {
+  IonContent,
+  IonIcon,
+  IonMenuToggle,
+  IonToast,
+  IonSpinner
+} from '@ionic/angular/standalone';
+
+import { addIcons } from 'ionicons';
+import {
+  menuOutline,
+  busOutline,
+  locationOutline,
+  locateOutline,
+  personOutline,
+  checkmarkCircleOutline,
+  qrCodeOutline,
+  scanOutline,
+  warningOutline,
+  flagOutline,
+  checkmarkDoneCircleOutline,
+  shieldCheckmarkOutline,
+  playCircleOutline,
+  personRemoveOutline,
+  schoolOutline
+} from 'ionicons/icons';
+
+import { NotificationService } from '../../../services/notification.service';
+import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service';
+
+addIcons({
+  menuOutline,
+  busOutline,
+  locationOutline,
+  locateOutline,
+  personOutline,
+  checkmarkCircleOutline,
+  qrCodeOutline,
+  scanOutline,
+  warningOutline,
+  flagOutline,
+  checkmarkDoneCircleOutline,
+  shieldCheckmarkOutline,
+  playCircleOutline,
+  personRemoveOutline,
+  schoolOutline
+});
+
+export interface ParadaRuta {
+  id: number;
+  numero: number;
+  estudiante: string;
+  colegioOCurso: string;
+  direccion: string;
+  personaAutorizada: string;
+  relacion: string;
+  estado: 'actual' | 'pendiente' | 'completada' | 'ausente' | 'entregado';
+  latitud: number;
+  longitud: number;
+}
+
+interface PuntoRecorridoApi {
+  tipo: 'estudiante' | 'sede' | 'colegio';
+  id: number;
+  nombre: string;
+  direccion: string;
+  latitud: number | string;
+  longitud: number | string;
+}
+
+interface RutaConductor {
+  id: number;
+  nombre: string;
+  estado: 'activa' | 'en_ruta' | 'finalizada' | 'inactiva';
+  iniciada_en?: string | null;
+  finalizada_en?: string | null;
+  sentido: 'hacia_colegio' | 'desde_colegio';
+  colegio_nombre?: string;
+  sede_nombre?: string;
+  furgon_patente?: string;
+  puntos_recorrido: PuntoRecorridoApi[];
+  paradas: Array<{
+    estudiante_id: number;
+    estudiante_nombre: string;
+    direccion: string;
+    latitud: number | string;
+    longitud: number | string;
+    curso?: string;
+    persona_autorizada?: string;
+    apoderado_nombre?: string;
+    completada?: boolean;
+    estado?: 'pendiente' | 'completada' | 'ausente' | 'entregado';
+    abordo?: boolean;
+    entregado?: boolean;
+  }>;
+}
+
+@Component({
+  selector: 'app-ruta-activa',
+  templateUrl: './ruta-activa.page.html',
+  styleUrls: ['./ruta-activa.page.scss'],
+  standalone: true,
+  imports: [CommonModule, IonContent, IonIcon, IonMenuToggle, IonToast, IonSpinner]
+})
+export class RutaActivaPage implements OnDestroy {
+  ruta?: RutaConductor;
+  paradas: ParadaRuta[] = [];
+  cargandoParadas = true;
+  paradaActualIndex = 0;
+  segundosTranscurridos = 0;
+  rutaIniciada = false;
+  iniciandoRuta = false;
+  finalizandoRuta = false;
+  confirmandoParada = false;
+  marcandoAusente = false;
+  /** Último aviso de abordaje ("Juan subió. Siguiente: Pepito."), visible sobre la próxima parada. */
+  avisoAbordaje = '';
+  avisoFueraDeDomicilio = false;
+
+  mostrarToast = false;
+  mensajeToast = '';
+  colorToast = 'success';
+
+  distanciaRutaKm?: number;
+  duracionRutaMin?: number;
+
+  private intervalTimer: ReturnType<typeof setInterval> | null = null;
+  private inicioRutaMs: number | null = null;
+  private mapa?: L.Map;
+  private capaRuta?: L.Polyline;
+  private marcadores: L.Layer[] = [];
+  private marcadorFurgon?: L.Marker;
+  private gpsWatchId?: number;
+  private ultimoEnvioGpsMs = 0;
+  private ultimaPosicionGps?: { latitud: number; longitud: number; precision?: number };
+  private ultimoReordenMs = 0;
+
+  constructor(
+    private router: Router,
+    private notificationService: NotificationService,
+    private geocodingService: GeocodingService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  // Ionic conserva las pestañas montadas: recargar cada vez que se vuelve.
+  ionViewWillEnter(): void {
+    // El escaneo facial/QR vuelve con el resultado del abordaje para mostrarlo aquí.
+    const estado = this.router.getCurrentNavigation()?.extras.state || history.state || {};
+    if (estado.avisoAbordaje) {
+      this.avisoAbordaje = estado.avisoAbordaje;
+      this.avisoFueraDeDomicilio = !!estado.fueraDeDomicilio;
+      history.replaceState({ ...estado, avisoAbordaje: undefined, fueraDeDomicilio: undefined }, '');
+    }
+    this.cargarRutaAsignada();
+  }
+
+  /** En la ida las paradas se completan al subir el estudiante (rostro o QR). */
+  get esIda(): boolean {
+    return this.ruta?.sentido === 'hacia_colegio';
+  }
+
+  get destinoNombre(): string {
+    return this.ruta?.sede_nombre || this.ruta?.colegio_nombre || 'el colegio';
+  }
+
+  ngOnDestroy(): void {
+    this.detenerTimer();
+    this.detenerSeguimientoGps();
+    this.destruirMapa();
+  }
+
+  ionViewWillLeave(): void {
+    this.detenerTimer();
+    this.detenerSeguimientoGps();
+    this.destruirMapa();
+  }
+
+  cargarRutaAsignada(): void {
+    this.cargandoParadas = true;
+    this.notificationService.obtenerMiRuta().subscribe({
+      next: (ruta: RutaConductor) => {
+        this.ruta = ruta;
+        this.rutaIniciada = ruta.estado === 'en_ruta';
+        this.aplicarParadas(ruta);
+        this.cargandoParadas = false;
+
+        if (this.rutaIniciada) {
+          this.iniciarTimer(ruta.iniciada_en);
+          this.iniciarSeguimientoGps();
+        } else {
+          this.detenerTimer();
+          this.detenerSeguimientoGps();
+          this.inicioRutaMs = null;
+          this.segundosTranscurridos = 0;
+          this.destruirMapa();
+        }
+        this.cdr.detectChanges();
+        if (this.rutaIniciada) {
+          setTimeout(() => this.mostrarMapaRuta(), 0);
+        }
+      },
+      error: err => {
+        this.cargandoParadas = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo cargar tu ruta asignada.', 'danger');
+      }
+    });
+  }
+
+  /** El backend entrega las paradas pendientes ya ordenadas por cercanía desde el furgón. */
+  private aplicarParadas(ruta: RutaConductor): void {
+    this.paradas = (ruta.paradas || []).map((e, index) => ({
+      id: e.estudiante_id,
+      numero: index + 1,
+      estudiante: e.estudiante_nombre,
+      colegioOCurso: `${e.curso || ''}${ruta.colegio_nombre ? ' · ' + ruta.colegio_nombre : ''}`,
+      direccion: e.direccion,
+      personaAutorizada: e.persona_autorizada || e.apoderado_nombre || 'Apoderado / Tutor',
+      relacion: 'Contacto',
+      estado: e.estado === 'entregado'
+        ? 'entregado'
+        : (e.estado === 'ausente' ? 'ausente' : (e.completada ? 'completada' : 'pendiente')),
+      latitud: Number(e.latitud),
+      longitud: Number(e.longitud)
+    }));
+    this.paradaActualIndex = this.paradas.findIndex(parada => parada.estado === 'pendiente');
+    if (this.paradaActualIndex < 0) {
+      this.paradaActualIndex = this.paradas.length;
+    } else {
+      this.paradas[this.paradaActualIndex].estado = 'actual';
+    }
+  }
+
+  /**
+   * A medida que el furgón avanza, el orden óptimo puede cambiar (otro niño queda más cerca).
+   * Se consulta el orden actualizado y solo se redibuja si cambió.
+   */
+  private refrescarOrdenParadas(): void {
+    this.notificationService.obtenerMiRuta().subscribe({
+      next: (ruta: RutaConductor) => {
+        if (ruta.estado !== 'en_ruta') return;
+        const firma = (r?: RutaConductor) =>
+          (r?.paradas || []).filter(p => !p.completada).map(p => p.estudiante_id).join(',');
+        const cambio = firma(ruta) !== firma(this.ruta);
+        this.ruta = ruta;
+        if (!cambio) return;
+        this.aplicarParadas(ruta);
+        this.cdr.detectChanges();
+        setTimeout(() => this.mostrarMapaRuta(), 0);
+        if (this.paradaActual) {
+          this.lanzarToast(`Recorrido reordenado: ahora el más cercano es ${this.paradaActual.estudiante}.`, 'success');
+        }
+      },
+      error: err => console.error('No se pudo actualizar el orden de paradas:', err)
+    });
+  }
+
+  /** Posición actual para que el recorrido se ordene desde el inicio (máx. 5 s de espera). */
+  private obtenerPosicionInicial(): Promise<{ latitud: number; longitud: number } | undefined> {
+    if (this.ultimaPosicionGps) {
+      return Promise.resolve({ latitud: this.ultimaPosicionGps.latitud, longitud: this.ultimaPosicionGps.longitud });
+    }
+    if (!navigator.geolocation) return Promise.resolve(undefined);
+    return new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        posicion => resolve({ latitud: posicion.coords.latitude, longitud: posicion.coords.longitude }),
+        () => resolve(undefined),
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 }
+      );
+    });
+  }
+
+  async iniciarRecorrido(): Promise<void> {
+    if (!this.ruta?.id || this.iniciandoRuta || this.rutaIniciada) return;
+
+    this.iniciandoRuta = true;
+    const posicion = await this.obtenerPosicionInicial();
+    this.notificationService.iniciarRuta(this.ruta.id, posicion).subscribe({
+      next: res => {
+        this.iniciandoRuta = false;
+        if (res?.ruta?.estado !== 'en_ruta') {
+          this.lanzarToast('El servidor no confirmó el inicio de la ruta.', 'warning');
+        } else {
+          this.lanzarToast(res?.message || 'Ruta iniciada exitosamente.', 'success');
+        }
+        // Recarga paradas (ya ordenadas desde la posición del furgón), mapa, timer y GPS.
+        this.cargarRutaAsignada();
+      },
+      error: err => {
+        this.iniciandoRuta = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo iniciar la ruta.', 'danger');
+      }
+    });
+  }
+
+  private mostrarMapaRuta(): void {
+    if (!this.rutaIniciada || !this.ruta?.puntos_recorrido?.length) return;
+
+    this.destruirMapa();
+    const contenedor = document.getElementById('mapa-ruta-conductor');
+    if (!contenedor) return;
+
+    const puntosExactos = this.ruta.puntos_recorrido.map(p => ({
+      ...p,
+      latitud: Number(p.latitud),
+      longitud: Number(p.longitud)
+    }));
+
+    this.mapa = L.map(contenedor).setView(
+      [puntosExactos[0].latitud, puntosExactos[0].longitud],
+      14
+    );
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 20,
+      attribution: '&copy; colaboradores de OpenStreetMap'
+    }).addTo(this.mapa);
+
+    // Los pines de estudiantes se numeran igual que la lista de paradas (sin contar el colegio).
+    const numeroParada = new Map(this.paradas.map(parada => [parada.id, parada.numero]));
+    puntosExactos.forEach(punto => {
+      const esSede = punto.tipo === 'sede' || punto.tipo === 'colegio';
+      const icono = L.divIcon({
+        className: esSede ? 'route-pin school-pin' : 'route-pin student-pin',
+        html: `<span>${esSede ? '🏫' : (numeroParada.get(punto.id) ?? '•')}</span>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 34]
+      });
+      const marcador = L.marker([punto.latitud, punto.longitud], { icon: icono })
+        .bindPopup(`<strong>${punto.nombre}</strong><br>${punto.direccion}`)
+        .addTo(this.mapa!);
+      this.marcadores.push(marcador);
+    });
+
+    const resueltas = this.paradas.filter(parada => this.paradaResuelta(parada));
+    const completadas = new Set(resueltas.map(parada => parada.id));
+    const alumnosPendientes = puntosExactos.filter(
+      punto => punto.tipo === 'estudiante' && !completadas.has(punto.id)
+    );
+    const establecimiento = puntosExactos.find(punto => punto.tipo !== 'estudiante');
+
+    let puntosTrazado: Array<{ latitud: number; longitud: number }>;
+    if (this.esIda) {
+      // Ida: desde la posición real del furgón, por las casas pendientes, hasta el colegio.
+      puntosTrazado = [
+        ...(this.ultimaPosicionGps ? [this.ultimaPosicionGps] : []),
+        ...alumnosPendientes,
+        ...(establecimiento ? [establecimiento] : [])
+      ];
+    } else {
+      // Vuelta: parte en el colegio; tras cada entrega, desde la última casa entregada.
+      const ultimaEntregada = resueltas.length ? resueltas[resueltas.length - 1] : undefined;
+      const origen = ultimaEntregada
+        ? { latitud: ultimaEntregada.latitud, longitud: ultimaEntregada.longitud }
+        : establecimiento;
+      puntosTrazado = [...(origen ? [origen] : []), ...alumnosPendientes];
+    }
+    const puntos: PuntoRuta[] = puntosTrazado.map(p => ({
+      latitud: p.latitud,
+      longitud: p.longitud
+    }));
+
+    if (puntos.length < 2) {
+      const bounds = L.latLngBounds(
+        puntosExactos.map(p => [p.latitud, p.longitud] as [number, number])
+      );
+      this.mapa.fitBounds(bounds.pad(0.15));
+      this.actualizarMarcadorFurgon(false);
+      return;
+    }
+
+    this.geocodingService.trazarRuta(puntos).subscribe({
+      next: respuesta => {
+        if (!this.mapa) return;
+
+        this.distanciaRutaKm = Math.round((respuesta.distanciaMetros / 1000) * 10) / 10;
+        this.duracionRutaMin = Math.round(respuesta.duracionSegundos / 60);
+
+        this.capaRuta = L.polyline(respuesta.puntosRuta, {
+          weight: 5,
+          opacity: 0.85
+        }).addTo(this.mapa);
+
+        // OSRM ajusta los puntos a calles transitables. El pin permanece en la
+        // coordenada exacta confirmada por el apoderado y esta línea muestra el ajuste.
+        (respuesta.puntosAjustados || []).forEach((ajustado, index) => {
+          const exacto = puntosTrazado[index];
+          if (!exacto || ajustado.distanciaAjusteMetros < 2) return;
+          const conector = L.polyline(
+            [
+              [exacto.latitud, exacto.longitud],
+              [ajustado.latitud, ajustado.longitud]
+            ],
+            { weight: 2, dashArray: '5,6', opacity: 0.55 }
+          ).addTo(this.mapa!);
+          this.marcadores.push(conector);
+        });
+
+        const bounds = L.latLngBounds(
+          puntosExactos.map(p => [p.latitud, p.longitud] as [number, number])
+        );
+        this.mapa.fitBounds(bounds.pad(0.15));
+      },
+      error: err => {
+        console.error('No se pudo calcular el trazado OSRM:', err);
+        if (!this.mapa) return;
+        const bounds = L.latLngBounds(
+          puntosExactos.map(p => [p.latitud, p.longitud] as [number, number])
+        );
+        this.mapa.fitBounds(bounds.pad(0.15));
+        this.lanzarToast('Se muestran las paradas, pero no fue posible calcular el trazado por calles.', 'warning');
+      }
+    });
+
+    setTimeout(() => this.mapa?.invalidateSize(), 100);
+    this.actualizarMarcadorFurgon(false);
+  }
+
+  centrarUbicacion(): void {
+    if (!this.mapa || !navigator.geolocation) {
+      this.lanzarToast('La ubicación del dispositivo no está disponible.', 'warning');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      posicion => {
+        const lat = posicion.coords.latitude;
+        const lng = posicion.coords.longitude;
+        if (this.marcadorFurgon) {
+          this.marcadorFurgon.setLatLng([lat, lng]);
+        } else {
+          const icono = L.divIcon({
+            className: 'route-pin van-pin',
+            html: '<span>🚌</span>',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19]
+          });
+          this.marcadorFurgon = L.marker([lat, lng], { icon: icono }).addTo(this.mapa!);
+        }
+        this.mapa!.setView([lat, lng], 16);
+      },
+      () => this.lanzarToast('No se pudo obtener tu ubicación actual.', 'warning'),
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  confirmarLlegada(): void {
+    if (!this.ruta?.id || !this.rutaIniciada || this.confirmandoParada) {
+      this.lanzarToast('Primero debes iniciar la ruta.', 'warning');
+      return;
+    }
+    if (this.paradaActualIndex >= this.paradas.length) {
+      this.lanzarToast('Todas las paradas ya fueron completadas.', 'warning');
+      return;
+    }
+
+    const actual = this.paradas[this.paradaActualIndex];
+    this.confirmandoParada = true;
+    this.notificationService.confirmarParada(this.ruta.id, actual.id).subscribe({
+      next: respuesta => {
+        this.confirmandoParada = false;
+        this.lanzarToast(respuesta?.message || `Llegada a ${actual.estudiante} confirmada.`, 'success');
+        // El backend recalcula el orden desde esta casa: se recargan paradas y mapa.
+        this.cargarRutaAsignada();
+      },
+      error: err => {
+        this.confirmandoParada = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo confirmar la parada.', 'danger');
+      }
+    });
+  }
+
+  finalizarRuta(): void {
+    if (!this.ruta?.id || !this.rutaIniciada || this.finalizandoRuta) {
+      this.lanzarToast('Primero debes iniciar la ruta.', 'warning');
+      return;
+    }
+
+    this.finalizandoRuta = true;
+    this.notificationService.finalizarRuta(this.ruta.id).subscribe({
+      next: res => {
+        this.finalizandoRuta = false;
+        this.detenerTimer();
+        this.detenerSeguimientoGps();
+        this.rutaIniciada = false;
+        if (this.ruta) {
+          this.ruta.estado = 'finalizada';
+          this.ruta.finalizada_en = res?.ruta?.finalizada_en || new Date().toISOString();
+        }
+        this.destruirMapa();
+        this.cdr.markForCheck();
+        this.lanzarToast(res?.message || 'Ruta finalizada exitosamente.', 'success');
+        setTimeout(() => this.router.navigate(['/conductor/inicio']), 1000);
+      },
+      error: err => {
+        this.finalizandoRuta = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo finalizar la ruta.', 'danger');
+      }
+    });
+  }
+
+  get paradaActual(): ParadaRuta | null {
+    return this.paradaActualIndex < this.paradas.length
+      ? this.paradas[this.paradaActualIndex]
+      : null;
+  }
+
+  get completadasCount(): number {
+    return this.paradas.filter(p => this.paradaResuelta(p)).length;
+  }
+
+  private paradaResuelta(parada: ParadaRuta): boolean {
+    return parada.estado === 'completada'
+      || parada.estado === 'ausente'
+      || parada.estado === 'entregado';
+  }
+
+  marcarAusente(): void {
+    const actual = this.paradaActual;
+    if (!this.ruta?.id || !actual || this.marcandoAusente) return;
+    if (!confirm(`¿${actual.estudiante} no se presentó? Se avisará a su apoderado y se pasará a la siguiente parada.`)) {
+      return;
+    }
+
+    this.marcandoAusente = true;
+    this.notificationService.marcarAusente(this.ruta.id, actual.id).subscribe({
+      next: res => {
+        this.marcandoAusente = false;
+        this.avisoAbordaje = res?.message || `${actual.estudiante} marcado como ausente.`;
+        this.avisoFueraDeDomicilio = false;
+        this.cargarRutaAsignada();
+      },
+      error: err => {
+        this.marcandoAusente = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo marcar la ausencia.', 'danger');
+      }
+    });
+  }
+
+  get todasCompletadas(): boolean {
+    return this.paradas.length > 0 && this.completadasCount === this.paradas.length;
+  }
+
+  get tiempoFormateado(): string {
+    const mins = Math.floor(this.segundosTranscurridos / 60);
+    const secs = this.segundosTranscurridos % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  irAEscanearQR(): void {
+    this.router.navigate(['/conductor/escanear-qr']);
+  }
+
+  irAEscaneoFacial(): void {
+    this.router.navigate(['/conductor/escaneo-facial']);
+  }
+
+  irAEmergencia(): void {
+    this.router.navigate(['/conductor/emergencia']);
+  }
+
+  private iniciarTimer(iniciadaEn?: string | null): void {
+    this.detenerTimer();
+    const desdeBackend = iniciadaEn ? Date.parse(iniciadaEn) : NaN;
+    this.inicioRutaMs = Number.isFinite(desdeBackend) ? desdeBackend : Date.now();
+
+    const actualizar = () => {
+      this.segundosTranscurridos = Math.max(
+        0,
+        Math.floor((Date.now() - this.inicioRutaMs!) / 1000)
+      );
+      this.cdr.markForCheck();
+    };
+
+    actualizar();
+    this.intervalTimer = setInterval(actualizar, 1000);
+  }
+
+  private detenerTimer(): void {
+    if (this.intervalTimer) {
+      clearInterval(this.intervalTimer);
+      this.intervalTimer = null;
+    }
+  }
+
+  private iniciarSeguimientoGps(): void {
+    if (this.gpsWatchId !== undefined || !navigator.geolocation) {
+      return;
+    }
+
+    this.gpsWatchId = navigator.geolocation.watchPosition(
+      posicion => {
+        this.ultimaPosicionGps = {
+          latitud: posicion.coords.latitude,
+          longitud: posicion.coords.longitude,
+          precision: posicion.coords.accuracy
+        };
+        this.actualizarMarcadorFurgon(false);
+
+        const ahora = Date.now();
+        if (!this.ruta?.id || ahora - this.ultimoEnvioGpsMs < 10000) {
+          return;
+        }
+        this.ultimoEnvioGpsMs = ahora;
+        this.notificationService.actualizarUbicacionRuta(
+          this.ruta.id,
+          this.ultimaPosicionGps.latitud,
+          this.ultimaPosicionGps.longitud,
+          this.ultimaPosicionGps.precision
+        ).subscribe({
+          next: () => {
+            // Cada minuto se revisa si con la nueva posición conviene otro orden de paradas.
+            if (Date.now() - this.ultimoReordenMs >= 60000) {
+              this.ultimoReordenMs = Date.now();
+              this.refrescarOrdenParadas();
+            }
+          },
+          error: err => console.error('No se pudo publicar la ubicación GPS:', err)
+        });
+      },
+      error => {
+        console.error('No se pudo leer la ubicación GPS:', error);
+        this.lanzarToast('Activa el permiso de ubicación para compartir el recorrido.', 'warning');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+  }
+
+  private detenerSeguimientoGps(): void {
+    if (this.gpsWatchId !== undefined && navigator.geolocation) {
+      navigator.geolocation.clearWatch(this.gpsWatchId);
+    }
+    this.gpsWatchId = undefined;
+    this.ultimoEnvioGpsMs = 0;
+    this.ultimoReordenMs = 0;
+  }
+
+  private actualizarMarcadorFurgon(centrar: boolean): void {
+    if (!this.mapa || !this.ultimaPosicionGps) return;
+    const punto: L.LatLngExpression = [
+      this.ultimaPosicionGps.latitud,
+      this.ultimaPosicionGps.longitud
+    ];
+    if (this.marcadorFurgon) {
+      this.marcadorFurgon.setLatLng(punto);
+    } else {
+      const icono = L.divIcon({
+        className: 'route-pin van-pin',
+        html: '<span>🚌</span>',
+        iconSize: [38, 38],
+        iconAnchor: [19, 19]
+      });
+      this.marcadorFurgon = L.marker(punto, { icon: icono }).addTo(this.mapa);
+    }
+    if (centrar) {
+      this.mapa.setView(punto, 16);
+    }
+  }
+
+  private destruirMapa(): void {
+    if (this.mapa) {
+      this.mapa.remove();
+      this.mapa = undefined;
+    }
+    this.capaRuta = undefined;
+    this.marcadores = [];
+    this.marcadorFurgon = undefined;
+  }
+
+  private lanzarToast(mensaje: string, color = 'success'): void {
+    this.mensajeToast = mensaje;
+    this.colorToast = color;
+    this.mostrarToast = true;
+  }
+}

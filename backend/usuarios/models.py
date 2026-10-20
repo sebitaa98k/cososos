@@ -1,0 +1,542 @@
+from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import Q
+from uuid import uuid4
+
+
+def foto_estudiante_upload_to(instance, filename):
+    """Genera un nombre no predecible para el archivo privado."""
+    return f"fotos_estudiantes/{uuid4().hex}.jpg"
+
+def foto_apoderado_upload_to(instance, filename):
+    return f"fotos_apoderados/{uuid4().hex}.jpg"
+
+def foto_delegado_upload_to(instance, filename):
+    return f"fotos_delegados/{uuid4().hex}.jpg"
+
+def unir_direccion(*partes):
+    """Une calle y número, comuna y región omitiendo las partes vacías."""
+    return ', '.join(parte.strip() for parte in partes if parte and parte.strip())
+
+class Colegio(models.Model):
+    nombre = models.CharField(max_length=200, unique=True)
+    rbd = models.CharField(max_length=50, null=True, blank=True)
+    direccion = models.CharField(max_length=255, null=True, blank=True)
+    comuna = models.CharField(max_length=100, blank=True, default='')
+    region = models.CharField(max_length=100, blank=True, default='')
+    # Ubicación del establecimiento cuando la ruta no utiliza una sede.
+    latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    telefono = models.CharField(max_length=50, null=True, blank=True)
+    email_contacto = models.EmailField(null=True, blank=True)
+    activo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def direccion_completa(self):
+        return unir_direccion(self.direccion, self.comuna, self.region)
+
+
+class Sede(models.Model):
+    colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='sedes')
+    nombre = models.CharField(max_length=150)
+    direccion = models.CharField(max_length=255, null=True, blank=True)
+    comuna = models.CharField(max_length=100, blank=True, default='')
+    region = models.CharField(max_length=100, blank=True, default='')
+    latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    telefono = models.CharField(max_length=50, null=True, blank=True)
+    activa = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.colegio.nombre} - {self.nombre}"
+
+    @property
+    def direccion_completa(self):
+        return unir_direccion(self.direccion, self.comuna, self.region)
+
+
+class Usuario(AbstractUser):
+    ROLES = (
+        ('admin_plataforma', 'Administrador de Plataforma'),
+        ('admin_colegio', 'Administrador de Colegio'),
+        ('apoderado', 'Apoderado'),
+        ('conductor', 'Conductor'),
+        ('admin', 'Administrador'),
+        ('delegado', 'Delegado'),
+    )
+
+    email = models.EmailField(unique=True)
+    rol = models.CharField(max_length=30, choices=ROLES, default='apoderado')
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='usuarios'
+    )
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(rol='admin_plataforma') | Q(colegio__isnull=True),
+                name='admin_plataforma_sin_colegio',
+            ),
+            models.CheckConstraint(
+                condition=~Q(rol='admin_colegio') | Q(colegio__isnull=False),
+                name='admin_colegio_con_colegio',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.rol == 'admin_plataforma' and self.colegio_id is not None:
+            errors['colegio'] = 'El administrador de plataforma no debe tener un colegio fijo.'
+        if self.rol == 'admin_colegio':
+            if self.colegio_id is None:
+                errors['colegio'] = 'El administrador de colegio debe tener un colegio asignado.'
+            elif not self.colegio.activo:
+                errors['colegio'] = 'El administrador no puede asignarse a un colegio inactivo.'
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if not self.username:
+            self.username = self.email
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.email} ({self.get_rol_display()})"
+
+
+class PerfilApoderado(models.Model):
+    usuario = models.OneToOneField(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='perfil_apoderado'
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='apoderados'
+    )
+    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    telefono = models.CharField(max_length=20, null=True, blank=True)
+    foto = models.ImageField(
+        upload_to=foto_apoderado_upload_to,
+        null=True,
+        blank=True
+    )
+    embedding_facial = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Vector de características faciales SFace (128 floats)'
+    )
+    embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Apoderado: {self.usuario.get_full_name()} ({self.rut})"
+
+
+class PerfilConductor(models.Model):
+    usuario = models.OneToOneField(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='perfil_conductor'
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='conductores'
+    )
+    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    telefono = models.CharField(max_length=20, null=True, blank=True)
+    licencia_conducir = models.CharField(max_length=50, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Conductor: {self.usuario.get_full_name()} ({self.rut})"
+
+
+class PerfilDelegado(models.Model):
+    TIPOS = (
+        ('autorizado', 'Persona autorizada por apoderado'),
+        ('inspector', 'Inspector del establecimiento'),
+    )
+
+    usuario = models.OneToOneField(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='perfil_delegado'
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='delegados'
+    )
+    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    telefono = models.CharField(max_length=20, null=True, blank=True)
+    tipo_delegado = models.CharField(max_length=20, choices=TIPOS, default='autorizado')
+    foto = models.ImageField(
+        upload_to=foto_delegado_upload_to,
+        null=True,
+        blank=True
+    )
+    embedding_facial = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Vector de características faciales SFace (128 floats)'
+    )
+    embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Delegado: {self.usuario.get_full_name()} ({self.rut})"
+
+
+class DelegadoSede(models.Model):
+    sede = models.OneToOneField(Sede, on_delete=models.CASCADE, related_name='delegado_responsable')
+    delegado = models.ForeignKey(PerfilDelegado, on_delete=models.CASCADE, related_name='sedes_responsable')
+    activo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        if self.delegado.colegio_id and self.delegado.colegio_id != self.sede.colegio_id:
+            raise ValidationError({'delegado': 'El delegado debe pertenecer al colegio de la sede.'})
+
+
+class Estudiante(models.Model):
+    apoderado = models.ForeignKey(
+        PerfilApoderado,
+        on_delete=models.CASCADE,
+        related_name='estudiantes'
+    )
+    conductor = models.ForeignKey(
+        PerfilConductor,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='estudiantes_asignados'
+    )
+    nombre = models.CharField(max_length=150)
+    apellido = models.CharField(max_length=150)
+    rut = models.CharField(max_length=12, unique=True)
+    fecha_nacimiento = models.DateField()
+    colegio_texto_legacy = models.CharField(max_length=200, null=True, blank=True)
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='estudiantes'
+    )
+    sede = models.ForeignKey(
+        Sede,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='estudiantes'
+    )
+    curso = models.CharField(max_length=100)
+    direccion_principal = models.CharField(max_length=255)
+    comuna = models.CharField(max_length=100, blank=True, default='')
+    region = models.CharField(max_length=100, blank=True, default='')
+    latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    ubicacion_confirmada = models.BooleanField(default=False)
+    direccion_alternativa = models.CharField(max_length=255, null=True, blank=True)
+    persona_autorizada = models.CharField(max_length=200, null=True, blank=True)
+    rut_persona_autorizada = models.CharField(max_length=12, null=True, blank=True)
+    foto = models.ImageField(
+        upload_to=foto_estudiante_upload_to,
+        null=True,
+        blank=True,
+        help_text='Foto privada del estudiante; nunca se publica como archivo estático.'
+    )
+    embedding_facial = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Vector de características faciales SFace (128 floats)'
+    )
+    embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Estudiante: {self.nombre} {self.apellido} ({self.rut})"
+
+    @property
+    def direccion_completa(self):
+        return unir_direccion(self.direccion_principal, self.comuna, self.region)
+
+
+from django.utils import timezone
+from datetime import timedelta
+
+
+class CodigoRecuperacion(models.Model):
+
+    usuario = models.ForeignKey(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='codigos_recuperacion'
+    )
+
+    codigo = models.CharField(max_length=6)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    usado = models.BooleanField(default=False)
+
+    def esta_vigente(self):
+        return (
+            not self.usado
+            and timezone.now() <= self.creado_en + timedelta(minutes=10)
+        )
+
+    def __str__(self):
+        return f'{self.usuario.email} - {self.codigo}'
+
+
+class FCMToken(models.Model):
+    usuario = models.ForeignKey(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='fcm_tokens'
+    )
+    token = models.TextField(unique=True)
+    device_name = models.CharField(max_length=100, null=True, blank=True, default='Dispositivo Móvil')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"{self.usuario.email} - {self.device_name} ({'Activo' if self.is_active else 'Inactivo'})"
+
+
+class Notificacion(models.Model):
+    TIPOS = (
+        ('ruta_iniciada', 'Ruta Iniciada'),
+        ('estudiante_abordo', 'Estudiante Abordó'),
+        ('estudiante_llego', 'Estudiante Llegó'),
+        ('estudiante_ausente', 'Estudiante Ausente'),
+        ('ruta_finalizada', 'Ruta Finalizada'),
+        ('emergencia', 'Alerta de Emergencia'),
+        ('aviso_sistema', 'Aviso del Sistema'),
+    )
+
+    apoderado = models.ForeignKey(
+        PerfilApoderado,
+        on_delete=models.CASCADE,
+        related_name='notificaciones'
+    )
+    estudiante = models.ForeignKey(
+        Estudiante,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='notificaciones'
+    )
+    titulo = models.CharField(max_length=150)
+    mensaje = models.TextField()
+    tipo = models.CharField(max_length=30, choices=TIPOS, default='aviso_sistema')
+    leido = models.BooleanField(default=False)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"[{self.get_tipo_display()}] {self.apoderado.usuario.email}: {self.titulo}"
+
+
+class Furgon(models.Model):
+    ESTADOS = (
+        ('disponible', 'Disponible'),
+        ('en_ruta', 'En Ruta'),
+        ('mantenimiento', 'Mantenimiento'),
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='furgones'
+    )
+    sede = models.ForeignKey(
+        Sede,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='furgones'
+    )
+    patente = models.CharField(max_length=20, unique=True)
+    marca_modelo = models.CharField(max_length=100)
+    capacidad = models.IntegerField(default=15)
+    conductor_asignado = models.CharField(max_length=150, blank=True, default='')
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='disponible')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.patente} - {self.marca_modelo}"
+
+
+class Ruta(models.Model):
+    SENTIDOS = (
+        ('hacia_colegio', 'Hacia el colegio'),
+        ('desde_colegio', 'Desde el colegio'),
+    )
+    ESTADOS = (
+        ('activa', 'Activa'),
+        ('en_ruta', 'En ruta'),
+        ('finalizada', 'Finalizada'),
+        ('inactiva', 'Inactiva'),
+    )
+    nombre = models.CharField(max_length=150)
+    sentido = models.CharField(max_length=20, choices=SENTIDOS, default='hacia_colegio')
+    conductor = models.CharField(max_length=150, blank=True, default='')
+    colegio_texto_legacy = models.CharField(max_length=200, null=True, blank=True, default='')
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rutas'
+    )
+    sede = models.ForeignKey(
+        Sede,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rutas'
+    )
+    conductor_perfil = models.ForeignKey(
+        PerfilConductor,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rutas'
+    )
+    furgon = models.ForeignKey(
+        Furgon,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rutas'
+    )
+    estudiantes = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas'
+    )
+    estudiantes_abordados = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_abordadas',
+    )
+    estudiantes_entregados = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_entregadas',
+    )
+    paradas_completadas = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_con_parada_completada',
+    )
+    # Estudiantes que no se presentaron en su domicilio durante la ida.
+    estudiantes_ausentes = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_ausente',
+    )
+    origen_direccion = models.CharField(max_length=255, blank=True, default='')
+    destino_direccion = models.CharField(max_length=255, blank=True, default='')
+    origen_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    origen_longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    destino_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    destino_longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    estudiantes_count = models.IntegerField(default=0)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='activa')
+    iniciada_en = models.DateTimeField(null=True, blank=True)
+    finalizada_en = models.DateTimeField(null=True, blank=True)
+    ultima_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    ultima_longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    precision_gps_metros = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    ubicacion_actualizada_en = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.nombre} ({self.colegio.nombre if self.colegio else 'Sin Colegio'})"
+
+
+class Emergencia(models.Model):
+    CATEGORIAS = (
+        ('emergencia_ruta', 'Emergencia en Ruta'),
+        ('emergencia_estudiante', 'Emergencia de Estudiante'),
+    )
+
+    conductor = models.ForeignKey(
+        PerfilConductor,
+        on_delete=models.CASCADE,
+        related_name='emergencias_reportadas'
+    )
+    categoria = models.CharField(max_length=30, choices=CATEGORIAS, default='emergencia_ruta')
+    tipo_emergencia = models.CharField(max_length=100)
+    descripcion = models.TextField()
+    estudiante = models.ForeignKey(
+        Estudiante,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='emergencias'
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"[{self.get_categoria_display()}] {self.conductor.usuario.email} - {self.tipo_emergencia}"
+
+
+class CodigoQREntrega(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='codigos_qr_entrega')
+    estudiante = models.ForeignKey(
+        Estudiante, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='codigos_qr_entrega'
+    )
+    expira_en = models.DateTimeField()
+    usado_en = models.DateTimeField(null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en']

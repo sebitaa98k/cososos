@@ -1,0 +1,607 @@
+from usuarios.view_common import *  # noqa: F401,F403
+from usuarios.asignaciones import estudiantes_del_conductor
+from .abordaje import (
+    registrar_abordaje,
+    registrar_entrega,
+    ruta_en_curso_del_estudiante,
+    ruta_iniciada_del_estudiante,
+)
+import json
+from django.core import signing
+from django.db import transaction
+
+
+QR_SALT = 'rutas-seguras-entrega-v1'
+QR_DURACION_SEGUNDOS = 300
+QR_TIPOS = {
+    'abordaje': 'RUTAS_SEGURAS_ABORDAJE',
+    'entrega': 'RUTAS_SEGURAS_ENTREGA',
+}
+
+
+def obtener_conductor_autenticado(request):
+    if request.user.rol != 'conductor':
+        return None
+    return getattr(request.user, 'perfil_conductor', None)
+
+
+def obtener_codigo_qr_firmado(qr_payload, bloquear=False, proposito_esperado=None):
+    try:
+        contenido = json.loads(qr_payload) if isinstance(qr_payload, str) else qr_payload
+        token = contenido.get('token') if isinstance(contenido, dict) else None
+        if (
+            not isinstance(contenido, dict)
+            or contenido.get('tipo') not in QR_TIPOS.values()
+            or not token
+        ):
+            return None, 'El codigo QR no fue emitido por Rutas Seguras.'
+        firmado = signing.loads(token, salt=QR_SALT, max_age=QR_DURACION_SEGUNDOS)
+        proposito = firmado.get('proposito', 'entrega')
+        if proposito not in QR_TIPOS or contenido.get('tipo') != QR_TIPOS[proposito]:
+            return None, 'El codigo QR no fue emitido por Rutas Seguras.'
+        if proposito_esperado and proposito != proposito_esperado:
+            return None, f'El codigo QR no es valido para {proposito_esperado}.'
+        queryset = CodigoQREntrega.objects.select_related(
+            'usuario', 'estudiante', 'usuario__perfil_apoderado', 'usuario__perfil_delegado'
+        )
+        if bloquear:
+            queryset = queryset.select_for_update()
+        codigo = queryset.filter(pk=firmado.get('codigo_id')).first()
+    except (ValueError, TypeError, signing.BadSignature, signing.SignatureExpired):
+        return None, 'El codigo QR es invalido o ha expirado.'
+    if not codigo or codigo.usado_en:
+        return None, 'El codigo QR ya fue utilizado o no existe.'
+    if codigo.expira_en <= timezone.now():
+        return None, 'El codigo QR ha expirado.'
+    return codigo, None
+
+
+class GenerarQREntregaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.user.rol not in ('apoderado', 'delegado'):
+            return Response({'message': 'Solo apoderados y delegados pueden generar este QR.'}, status=403)
+
+        proposito = request.data.get('proposito', 'entrega')
+        if proposito not in QR_TIPOS:
+            return Response({'message': 'El propósito solicitado para el QR no es válido.'}, status=400)
+
+        estudiante = None
+        estudiante_id = request.data.get('estudiante_id')
+        if estudiante_id:
+            if not hasattr(request.user, 'perfil_apoderado'):
+                return Response({'message': 'Solo el apoderado puede generar un QR individual.'}, status=403)
+            estudiante = Estudiante.objects.filter(
+                pk=estudiante_id, apoderado=request.user.perfil_apoderado
+            ).first()
+            if not estudiante:
+                raise Http404
+        if proposito == 'abordaje' and estudiante is None:
+            return Response(
+                {'message': 'El QR de abordaje debe identificar a un estudiante.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        expira_en = timezone.now() + timedelta(seconds=QR_DURACION_SEGUNDOS)
+        codigo = CodigoQREntrega.objects.create(
+            usuario=request.user, estudiante=estudiante, expira_en=expira_en
+        )
+        token = signing.dumps(
+            {'codigo_id': str(codigo.id), 'proposito': proposito},
+            salt=QR_SALT,
+            compress=True,
+        )
+        return Response({
+            'qr_payload': json.dumps({'tipo': QR_TIPOS[proposito], 'token': token}),
+            'valido_hasta': int(expira_en.timestamp() * 1000),
+            'duracion_segundos': QR_DURACION_SEGUNDOS,
+            'proposito': proposito,
+        }, status=201)
+
+class RutaEscanearQRView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        conductor_perfil = obtener_conductor_autenticado(request)
+        if not conductor_perfil:
+            return Response({'message': 'Solo un conductor autorizado puede registrar escaneos.'}, status=status.HTTP_403_FORBIDDEN)
+        qr_payload = request.data.get('qr_payload')
+        codigo, error = obtener_codigo_qr_firmado(
+            qr_payload,
+            bloquear=True,
+            proposito_esperado='abordaje',
+        )
+        if error:
+            return Response({'message': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        estudiante = codigo.estudiante
+        if not estudiante or estudiante.apoderado.usuario_id != codigo.usuario_id:
+            return Response({'message': 'El QR no identifica a un estudiante autorizado.'}, status=400)
+
+        ruta = ruta_iniciada_del_estudiante(conductor_perfil, estudiante)
+        if not ruta:
+            return Response(
+                {'message': 'El estudiante no pertenece a la ruta activa del conductor.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        consumido = CodigoQREntrega.objects.filter(
+            pk=codigo.pk,
+            usado_en__isnull=True,
+            expira_en__gt=timezone.now(),
+        ).update(usado_en=timezone.now())
+        if consumido != 1:
+            return Response(
+                {'message': 'El codigo QR ya fue utilizado o ha expirado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        abordaje = registrar_abordaje(ruta, estudiante, metodo='qr')
+        notificacion = abordaje.pop('notificacion', None)
+
+        return Response({
+            'message': abordaje['mensaje'],
+            'estudiante': f"{estudiante.nombre} {estudiante.apellido}",
+            'abordaje': abordaje,
+            'notificacion': NotificacionSerializer(notificacion).data if notificacion else None
+        }, status=status.HTTP_200_OK)
+
+
+class EmergenciaCrearView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        conductor_perfil = obtener_conductor_autenticado(request)
+
+        if not conductor_perfil:
+            return Response({'message': 'Solo conductores autorizados pueden reportar emergencias.'}, status=status.HTTP_403_FORBIDDEN)
+
+        categoria = (request.data.get('categoria') or 'emergencia_ruta').strip()
+        tipo_emergencia = (request.data.get('tipo_emergencia') or request.data.get('tipo') or 'Emergencia General').strip()
+        descripcion = (request.data.get('descripcion') or request.data.get('detalle') or 'SituaciÃƒÂ³n reportada por el conductor').strip()
+        estudiante_id = request.data.get('estudiante_id')
+
+        # CASO A: Emergencia de Estudiante
+        if categoria == 'emergencia_estudiante' or estudiante_id:
+            if not estudiante_id:
+                return Response({'message': 'Debe seleccionar un estudiante para emergencias individuales.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            estudiante = estudiantes_del_conductor(conductor_perfil).filter(id=estudiante_id).first()
+            if not estudiante:
+                return Response({'message': 'El estudiante seleccionado no pertenece a tu furgÃƒÂ³n o ruta activa.'}, status=status.HTTP_403_FORBIDDEN)
+
+            emergencia_obj = Emergencia.objects.create(
+                conductor=conductor_perfil,
+                categoria='emergencia_estudiante',
+                tipo_emergencia=tipo_emergencia,
+                descripcion=descripcion,
+                estudiante=estudiante
+            )
+
+            titulo_notif = f"Ã°Å¸Å¡Â¨ Emergencia relacionada con {estudiante.nombre} {estudiante.apellido}"
+            mensaje_notif = (
+                f"Se ha reportado una emergencia relacionada con {estudiante.nombre} {estudiante.apellido}.\n"
+                f"Tipo: {tipo_emergencia}\n"
+                f"DescripciÃƒÂ³n: {descripcion}"
+            )
+
+            crear_y_despachar_notificacion(
+                apoderado=estudiante.apoderado,
+                titulo=titulo_notif,
+                mensaje=mensaje_notif,
+                tipo="emergencia",
+                estudiante=estudiante
+            )
+
+            return Response({
+                'message': f'Emergencia registrada para {estudiante.nombre} {estudiante.apellido}.',
+                'emergencia_id': emergencia_obj.id,
+                'estudiante': f"{estudiante.nombre} {estudiante.apellido}",
+                'notificados': 1
+            }, status=status.HTTP_200_OK)
+
+        # CASO B: Emergencia en Ruta (Global)
+        else:
+            estudiantes_ruta = estudiantes_del_conductor(conductor_perfil)
+            if not estudiantes_ruta.exists():
+                return Response({'message': 'No tienes estudiantes asignados para notificar.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            emergencia_obj = Emergencia.objects.create(
+                conductor=conductor_perfil,
+                categoria='emergencia_ruta',
+                tipo_emergencia=tipo_emergencia,
+                descripcion=descripcion
+            )
+
+            apoderados_unicos = set()
+            for est in estudiantes_ruta:
+                if est.apoderado:
+                    apoderados_unicos.add(est.apoderado)
+
+            titulo_notif = "Ã°Å¸Å¡Â¨ Emergencia durante la ruta"
+            mensaje_notif = (
+                f"Se ha reportado una emergencia durante el recorrido de transporte escolar.\n"
+                f"Tipo: {tipo_emergencia}\n"
+                f"DescripciÃƒÂ³n: {descripcion}"
+            )
+
+            cnt_notificados = 0
+            for apod in apoderados_unicos:
+                crear_y_despachar_notificacion(
+                    apoderado=apod,
+                    titulo=titulo_notif,
+                    mensaje=mensaje_notif,
+                    tipo="emergencia"
+                )
+                cnt_notificados += 1
+
+            return Response({
+                'message': 'Emergencia en ruta reportada y notificada exitosamente.',
+                'emergencia_id': emergencia_obj.id,
+                'notificados': cnt_notificados
+            }, status=status.HTTP_200_OK)
+
+class RutaEscaneoFacialView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        imagen_raw = request.data.get('imagen') or request.data.get('imagen_base64')
+        modo = request.data.get('modo', 'abordar')
+        confirmar = request.data.get('confirmar', False)
+
+        if not imagen_raw:
+            return Response({'message': 'Se requiere una imagen para procesar el escaneo facial.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        conductor_perfil = obtener_conductor_autenticado(request)
+
+        if not conductor_perfil:
+            return Response({'message': 'Acceso denegado. No se encontrÃƒÂ³ perfil de conductor asociado.'}, status=status.HTTP_403_FORBIDDEN)
+
+        from usuarios.face_recognition_service import procesar_identificacion_facial
+        resultado = procesar_identificacion_facial(conductor_perfil, imagen_raw, modo=modo)
+
+        if not resultado['coincidencia']:
+            return Response(resultado, status=status.HTTP_200_OK)
+
+        if confirmar:
+            estudiante_id = resultado.get('estudiante_id')
+            estudiante = estudiantes_del_conductor(conductor_perfil).filter(id=estudiante_id).first()
+
+            if estudiante:
+                if modo == 'abordar':
+                    titulo = "Ã°Å¸Å½â€™ Estudiante AbordÃƒÂ³ (VerificaciÃƒÂ³n Facial)"
+                    mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} ha abordado el furgÃƒÂ³n mediante reconocimiento facial!"
+                    tipo = "estudiante_abordo"
+                else:
+                    persona_recibe = resultado.get('nombre_identificado', 'Persona Autorizada')
+                    titulo = "Ã°Å¸ÂÂ  Estudiante LlegÃƒÂ³ (Entrega Facial)"
+                    mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} fue entregado(a) a {persona_recibe} mediante reconocimiento facial!"
+                    tipo = "estudiante_llego"
+
+                notificacion = None
+                if modo == 'abordar':
+                    ruta = ruta_en_curso_del_estudiante(conductor_perfil, estudiante)
+                    if not ruta:
+                        return Response({'message': 'El estudiante no pertenece a una ruta activa.'}, status=400)
+                    abordaje = registrar_abordaje(ruta, estudiante, metodo='facial')
+                    notificacion = abordaje.pop('notificacion', None)
+                    resultado['abordaje'] = abordaje
+                else:
+                    ruta = ruta_iniciada_del_estudiante(conductor_perfil, estudiante)
+                    if not ruta:
+                        return Response(
+                            {'message': 'El estudiante no pertenece a la ruta activa del conductor.'},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    try:
+                        resultado['entrega'] = registrar_entrega(ruta, estudiante)
+                    except ValueError as exc:
+                        return Response(
+                            {'message': str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    notificacion = crear_y_despachar_notificacion(
+                        apoderado=estudiante.apoderado,
+                        titulo=titulo,
+                        mensaje=mensaje,
+                        tipo=tipo,
+                        estudiante=estudiante
+                    )
+                resultado['evento_registrado'] = True
+                resultado['notificacion'] = NotificacionSerializer(notificacion).data if notificacion else None
+
+        return Response(resultado, status=status.HTTP_200_OK)
+
+class RutaConsultarQREntregaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        conductor = obtener_conductor_autenticado(request)
+        if not conductor:
+            return Response({'message': 'Solo un conductor autorizado puede validar el QR.'}, status=403)
+        qr_payload = request.data.get('qr_payload') or request.data.get('texto_qr')
+        codigo, error = obtener_codigo_qr_firmado(
+            qr_payload, proposito_esperado='entrega'
+        )
+        if error:
+            return Response({'message': error, 'valido': False}, status=400)
+
+        usuario = codigo.usuario
+        persona = None
+        rol = ''
+        if hasattr(usuario, 'perfil_apoderado'):
+            persona = usuario.perfil_apoderado
+            rol = 'Apoderado Titular'
+        elif hasattr(usuario, 'perfil_delegado'):
+            persona = usuario.perfil_delegado
+            rol = 'Delegado Autorizado'
+        if not persona:
+            return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
+
+        rut = persona.rut or ''
+        rut_normalizado = rut.replace('.', '').replace('-', '').upper()
+        estudiantes = estudiantes_del_conductor(conductor)
+        if codigo.estudiante_id:
+            estudiantes = estudiantes.filter(pk=codigo.estudiante_id)
+
+        autorizados = []
+        for estudiante in estudiantes.select_related('apoderado'):
+            es_apoderado = isinstance(persona, PerfilApoderado) and estudiante.apoderado_id == persona.id
+            rut_autorizado = (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper()
+            if es_apoderado or (rut_normalizado and rut_autorizado == rut_normalizado):
+                autorizados.append({
+                    'id': estudiante.id,
+                    'rut': estudiante.rut,
+                    'nombre': f'{estudiante.nombre} {estudiante.apellido}',
+                    'colegio': estudiante.colegio_id,
+                    'curso': estudiante.curso,
+                    'direccion': estudiante.direccion_completa,
+                    'seleccionado': True,
+                })
+        if not autorizados:
+            return Response({'message': 'El QR no autoriza estudiantes de este conductor.'}, status=400)
+        return Response({
+            'valido': True,
+            'persona': {'id': persona.id, 'rut': rut, 'nombre': usuario.get_full_name() or usuario.email, 'rol': rol},
+            'estudiantes': autorizados,
+        })
+
+
+class RutaConfirmarEntregaMultipleView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        estudiante_ids = request.data.get('estudiante_ids', [])
+        qr_payload = request.data.get('qr_payload')
+
+        if not estudiante_ids:
+            return Response({'message': 'Debes seleccionar al menos un estudiante para confirmar la entrega.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            estudiante_ids = [int(estudiante_id) for estudiante_id in estudiante_ids]
+        except (TypeError, ValueError):
+            return Response({'message': 'La selección contiene estudiantes inválidos.'}, status=400)
+
+        codigo, error = obtener_codigo_qr_firmado(
+            qr_payload, bloquear=True, proposito_esperado='entrega'
+        )
+        if error:
+            return Response({'message': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        persona_usuario = codigo.usuario
+        persona_perfil = getattr(persona_usuario, 'perfil_apoderado', None) or getattr(persona_usuario, 'perfil_delegado', None)
+        if not persona_perfil:
+            return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
+        persona_rut = persona_perfil.rut or ''
+        persona_nombre = persona_usuario.get_full_name() or persona_usuario.email
+
+        conductor_perfil = obtener_conductor_autenticado(request)
+
+        if not conductor_perfil:
+            return Response({'message': 'Acceso denegado. No se encontro perfil de conductor.'}, status=status.HTTP_403_FORBIDDEN)
+
+        ruta = (
+            Ruta.objects.select_for_update()
+            .filter(conductor_perfil=conductor_perfil, estado='en_ruta')
+            .order_by('id')
+            .first()
+        )
+        if not ruta:
+            return Response({'message': 'El conductor no tiene una ruta en recorrido.'}, status=400)
+
+        seleccionados = ruta.estudiantes.filter(id__in=estudiante_ids)
+        if codigo.estudiante_id:
+            seleccionados = seleccionados.filter(pk=codigo.estudiante_id)
+        rut_normalizado = persona_rut.replace('.', '').replace('-', '').upper()
+        autorizados_ids = []
+        for estudiante in seleccionados.select_related('apoderado'):
+            es_apoderado = isinstance(persona_perfil, PerfilApoderado) and estudiante.apoderado_id == persona_perfil.id
+            rut_autorizado = (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper()
+            if es_apoderado or (rut_normalizado and rut_autorizado == rut_normalizado):
+                autorizados_ids.append(estudiante.id)
+        if set(estudiante_ids) != set(autorizados_ids):
+            return Response({'message': 'La seleccion contiene estudiantes no autorizados por este QR.'}, status=403)
+
+        abordados_ids = set(
+            ruta.estudiantes_abordados.filter(id__in=estudiante_ids).values_list('id', flat=True)
+        )
+        if set(estudiante_ids) != abordados_ids:
+            return Response(
+                {'message': 'No se puede entregar un estudiante que no haya abordado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if ruta.estudiantes_entregados.filter(id__in=estudiante_ids).exists():
+            return Response({'message': 'Uno o más estudiantes ya fueron entregados.'}, status=400)
+
+        consumido = CodigoQREntrega.objects.filter(
+            pk=codigo.pk, usado_en__isnull=True, expira_en__gt=timezone.now()
+        ).update(usado_en=timezone.now())
+        if consumido != 1:
+            return Response({'message': 'El codigo QR ya fue utilizado o ha expirado.'}, status=400)
+
+        entregados_cnt = 0
+        notificaciones_creadas = []
+
+        seleccionados_por_id = {estudiante.id: estudiante for estudiante in seleccionados}
+        entregas = []
+        for est_id in estudiante_ids:
+            estudiante = seleccionados_por_id[est_id]
+            entregas.append(registrar_entrega(ruta, estudiante))
+
+            titulo = "Ã°Å¸ÂÂ  Estudiante LlegÃƒÂ³ (Entrega Confirmada)"
+            mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} ha llegado a su destino y fue entregado(a) a {persona_nombre}!"
+
+            notif = crear_y_despachar_notificacion(
+                apoderado=estudiante.apoderado,
+                titulo=titulo,
+                mensaje=mensaje,
+                tipo="estudiante_llego",
+                estudiante=estudiante
+            )
+            entregados_cnt += 1
+            notificaciones_creadas.append(NotificacionSerializer(notif).data)
+
+        if entregados_cnt == 0:
+            return Response({'message': 'No se pudo registrar la entrega de ningÃƒÂºn estudiante seleccionado.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({
+            'message': f"RecepciÃƒÂ³n confirmada: {entregados_cnt} estudiante(s)",
+            'estudiantes_entregados': entregados_cnt,
+            'entregas': entregas,
+            'notificaciones': notificaciones_creadas
+        }, status=status.HTTP_200_OK)
+
+
+class SeguimientoView(APIView):
+    """Entrega el recorrido y la última posición GPS reales de la ruta asociada."""
+
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _ruta_prioritaria(rutas):
+        for estado_ruta in ('en_ruta', 'activa', 'finalizada'):
+            ruta = rutas.filter(estado=estado_ruta).order_by('-iniciada_en', '-id').first()
+            if ruta:
+                return ruta
+        return rutas.order_by('-id').first()
+
+    def get(self, request):
+        user = request.user
+        colegio_id = get_colegio_id_for_request(request)
+        es_apoderado = hasattr(user, 'perfil_apoderado')
+        estudiantes = Estudiante.objects.select_related(
+            'apoderado__usuario', 'conductor__usuario', 'colegio', 'sede'
+        )
+
+        if es_apoderado:
+            estudiantes = estudiantes.filter(apoderado=user.perfil_apoderado)
+        elif hasattr(user, 'perfil_conductor'):
+            estudiantes = estudiantes.filter(
+                id__in=estudiantes_del_conductor(user.perfil_conductor).values('id')
+            )
+        elif hasattr(user, 'perfil_delegado'):
+            delegado_rut = (user.perfil_delegado.rut or '').replace('.', '').replace('-', '').upper().strip()
+            estudiantes = [
+                estudiante for estudiante in estudiantes
+                if delegado_rut
+                and delegado_rut == (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip()
+            ]
+            estudiante_ids = [estudiante.id for estudiante in estudiantes]
+            estudiantes = Estudiante.objects.filter(id__in=estudiante_ids)
+        else:
+            return Response(
+                {'message': 'El usuario no posee un perfil habilitado para seguimiento.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if colegio_id:
+            estudiantes = estudiantes.filter(colegio_id=colegio_id)
+
+        if es_apoderado:
+            estudiante_id = request.query_params.get('estudiante_id')
+            if estudiante_id:
+                try:
+                    estudiante_id = int(estudiante_id)
+                except (TypeError, ValueError):
+                    estudiante_id = None
+                estudiante = estudiantes.filter(pk=estudiante_id).first() if estudiante_id else None
+                if not estudiante:
+                    return Response(
+                        {'message': 'Estudiante no encontrado.'},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+                estudiantes = estudiantes.filter(pk=estudiante.pk)
+            elif estudiantes.count() > 1:
+                return Response(
+                    {'message': 'Debe seleccionar un estudiante para consultar su seguimiento.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        rutas = Ruta.objects.select_related(
+            'colegio', 'sede', 'conductor_perfil__usuario', 'furgon'
+        ).prefetch_related(
+            'estudiantes__apoderado__usuario', 'paradas_completadas'
+        ).filter(estudiantes__in=estudiantes).distinct()
+        ruta = self._ruta_prioritaria(rutas)
+        if not ruta:
+            return Response(
+                {'message': 'No existe una ruta asociada a los estudiantes del usuario.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        estudiante = estudiantes.filter(rutas=ruta).order_by('id').first()
+        if not estudiante:
+            return Response(
+                {'message': 'No se encontró un estudiante asociado a esta ruta.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        conductor = ruta.conductor_perfil or estudiante.conductor
+        conductor_usuario = conductor.usuario if conductor else None
+        conductor_info = {
+            'id': conductor.id if conductor else 0,
+            'nombre': (
+                conductor_usuario.get_full_name() or conductor_usuario.email
+                if conductor_usuario else 'Conductor no asignado'
+            ),
+            'telefono': conductor.telefono if conductor else None,
+        }
+
+        estados = {
+            'activa': 'no_iniciada',
+            'en_ruta': 'en_camino',
+            'finalizada': 'finalizada',
+            'inactiva': 'pausada',
+        }
+        ruta_serializada = RutaSerializer(ruta).data
+        tiene_gps = ruta.ultima_latitud is not None and ruta.ultima_longitud is not None
+        completadas = set(ruta.paradas_completadas.values_list('id', flat=True))
+        puntos_pendientes = [
+            punto for punto in ruta_serializada.get('puntos_recorrido', [])
+            if punto.get('tipo') != 'estudiante' or punto.get('id') not in completadas
+        ]
+
+        return Response({
+            'estudiante': {
+                'id': estudiante.id,
+                'nombre': f'{estudiante.nombre} {estudiante.apellido}'.strip(),
+            },
+            'conductor': conductor_info,
+            'ruta': {
+                'id': ruta.id,
+                'nombre': ruta.nombre,
+                'estado': estados.get(ruta.estado, 'no_iniciada'),
+                'puntos_recorrido': puntos_pendientes,
+            },
+            'ubicacion': {
+                'latitud': float(ruta.ultima_latitud) if tiene_gps else None,
+                'longitud': float(ruta.ultima_longitud) if tiene_gps else None,
+                'precision_metros': float(ruta.precision_gps_metros) if ruta.precision_gps_metros is not None else None,
+                'ultima_actualizacion': (
+                    ruta.ubicacion_actualizada_en.isoformat()
+                    if ruta.ubicacion_actualizada_en else None
+                ),
+            },
+            'llegada_estimada': None,
+        })

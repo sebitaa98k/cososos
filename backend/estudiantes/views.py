@@ -1,0 +1,291 @@
+from usuarios.view_common import *  # noqa: F401,F403
+
+class EstudianteSinAsignarListView(APIView):
+    permission_classes = [IsAdministrador]
+
+    def get(self, request):
+        colegio_id = get_colegio_id_for_request(request)
+        estudiantes = Estudiante.objects.filter(conductor__isnull=True)
+        if colegio_id:
+            estudiantes = estudiantes.filter(colegio_id=colegio_id)
+        serializer = EstudianteSerializer(estudiantes, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class EstudianteListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.rol in ['admin_plataforma', 'admin_colegio'] or request.user.is_superuser or request.user.is_staff:
+            colegio_id = get_colegio_id_for_request(request)
+            estudiantes = Estudiante.objects.all()
+            if colegio_id:
+                estudiantes = estudiantes.filter(colegio_id=colegio_id)
+            estudiantes = estudiantes.order_by('-id')
+        elif hasattr(request.user, 'perfil_apoderado'):
+            estudiantes = Estudiante.objects.filter(apoderado=request.user.perfil_apoderado).order_by('-id')
+        else:
+            return Response({'message': 'No tiene permisos para consultar estudiantes.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = EstudianteSerializer(estudiantes, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        if request.user.rol in ['admin_plataforma', 'admin_colegio'] or request.user.is_superuser or request.user.is_staff:
+            target_colegio_id = get_colegio_id_for_request(request) or request.data.get('colegio_id')
+            data = request.data.copy()
+            if target_colegio_id:
+                data['colegio'] = target_colegio_id
+            if not data.get('colegio'):
+                return Response({
+                    'message': 'Error al registrar el estudiante.',
+                    'errors': {'colegio': ['Debe seleccionar el colegio del estudiante.']}
+                }, status=status.HTTP_400_BAD_REQUEST)
+            if not data.get('apoderado'):
+                return Response({
+                    'message': 'Error al registrar el estudiante.',
+                    'errors': {'apoderado': ['Debe seleccionar un apoderado responsable.']}
+                }, status=status.HTTP_400_BAD_REQUEST)
+            serializer = EstudianteSerializer(data=data)
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    'message': 'Estudiante registrado exitosamente.',
+                    'estudiante': serializer.data
+                }, status=status.HTTP_201_CREATED)
+            return Response({
+                'message': 'Error al registrar el estudiante.',
+                'errors': serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not hasattr(request.user, 'perfil_apoderado'):
+            return Response({
+                'message': 'El usuario autenticado no tiene un perfil de apoderado asignado.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        data = request.data.copy()
+        selected_colegio = data.get('colegio') or data.get('colegio_id')
+        if selected_colegio:
+            data['colegio'] = selected_colegio
+        elif request.user.perfil_apoderado.colegio_id:
+            data['colegio'] = request.user.perfil_apoderado.colegio_id
+
+        selected_sede = data.get('sede') or data.get('sede_id')
+        if selected_sede:
+            data['sede'] = selected_sede
+
+        foto_rostro = request.FILES.get('foto')
+        if not foto_rostro:
+            return Response({
+                'message': 'Antes de registrar al estudiante, toma una foto de su rostro.',
+                'errors': {'foto': ['La captura facial es obligatoria para registrar al estudiante.']},
+                'requiere_captura_facial': True,
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = EstudianteSerializer(data=data)
+        if serializer.is_valid():
+            foto_bytes = foto_rostro.read()
+            foto_rostro.seek(0)
+            from usuarios.biometric_config import BIOMETRIC_PIPELINE_VERSION
+            from usuarios.face_recognition_service import FaceRecognitionEngine
+            exito, resultado = FaceRecognitionEngine().procesar_foto_estudiante(foto_bytes)
+            if not exito:
+                return Response({
+                    'message': resultado,
+                    'errors': {'foto': [resultado]},
+                    'requiere_captura_facial': True,
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            serializer.save(
+                apoderado=request.user.perfil_apoderado,
+                embedding_facial=resultado,
+                embedding_facial_version=BIOMETRIC_PIPELINE_VERSION,
+            )
+            return Response({
+                'message': 'Estudiante registrado exitosamente.',
+                'estudiante': serializer.data,
+                'tiene_biometria': True,
+            }, status=status.HTTP_201_CREATED)
+        return Response({
+            'message': 'Error al registrar el estudiante.',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class EstudianteDetailView(APIView):
+    """Permite consultar, modificar y eliminar un estudiante respetando las reglas de rol y colegio."""
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, request, estudiante_id):
+        if request.user.rol in ['admin_plataforma', 'admin_colegio'] or request.user.is_superuser or request.user.is_staff:
+            colegio_id = get_colegio_id_for_request(request)
+            qs = Estudiante.objects.filter(id=estudiante_id)
+            if colegio_id:
+                qs = qs.filter(colegio_id=colegio_id)
+            try:
+                return qs.get()
+            except Estudiante.DoesNotExist:
+                raise Http404
+        elif hasattr(request.user, 'perfil_apoderado'):
+            try:
+                return Estudiante.objects.get(id=estudiante_id, apoderado=request.user.perfil_apoderado)
+            except Estudiante.DoesNotExist:
+                raise Http404
+        raise Http404
+
+    def get(self, request, estudiante_id):
+        estudiante = self.get_object(request, estudiante_id)
+        return Response(EstudianteSerializer(estudiante).data, status=status.HTTP_200_OK)
+
+    def patch(self, request, estudiante_id):
+        estudiante = self.get_object(request, estudiante_id)
+        is_admin = request.user.rol in ['admin_plataforma', 'admin_colegio'] or request.user.is_superuser or request.user.is_staff
+
+        data = request.data.copy()
+        if request.user.rol == 'admin_colegio':
+            data['colegio'] = request.user.colegio_id
+
+        serializer_class = EstudianteSerializer if is_admin else EstudianteUpdateSerializer
+        serializer = serializer_class(
+            estudiante,
+            data=data,
+            partial=True
+        )
+        if not serializer.is_valid():
+            return Response({
+                'message': 'Error al actualizar el estudiante.',
+                'errors': serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer.save()
+        return Response({
+            'message': 'InformaciÃƒÂ³n del estudiante actualizada.',
+            'estudiante': EstudianteSerializer(estudiante).data
+        }, status=status.HTTP_200_OK)
+
+    def put(self, request, estudiante_id):
+        return self.patch(request, estudiante_id)
+
+    def delete(self, request, estudiante_id):
+        estudiante = self.get_object(request, estudiante_id)
+        estudiante.delete()
+        return Response({'message': 'Estudiante eliminado correctamente.'}, status=status.HTTP_200_OK)
+
+
+class EstudianteFotoView(APIView):
+    """Entrega la foto privada solo al apoderado dueÃƒÂ±o del estudiante."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, estudiante_id):
+        if not hasattr(request.user, 'perfil_apoderado'):
+            raise Http404
+        try:
+            estudiante = Estudiante.objects.get(
+                id=estudiante_id,
+                apoderado=request.user.perfil_apoderado
+            )
+        except Estudiante.DoesNotExist:
+            # No revela si existe un estudiante perteneciente a otra cuenta.
+            raise Http404
+        if not estudiante.foto:
+            raise Http404
+
+        respuesta = FileResponse(estudiante.foto.open('rb'), content_type='image/jpeg')
+        respuesta['Cache-Control'] = 'private, no-store, max-age=0'
+        respuesta['X-Content-Type-Options'] = 'nosniff'
+        return respuesta
+
+
+
+
+##RECUPERAR CONTRASEÃƒâ€˜A
+
+class RegistrarRostroView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, estudiante_id):
+        # 1. Obtener los bytes de la imagen (vÃƒÂ­a archivo subido multipart o string base64)
+        imagen_bytes = None
+
+        archivo = request.FILES.get('foto') or request.FILES.get('imagen')
+        if archivo:
+            from usuarios.biometric_config import (
+                ALLOWED_BIOMETRIC_CONTENT_TYPES,
+                MAX_BIOMETRIC_IMAGE_BYTES,
+            )
+            if archivo.content_type.lower() not in ALLOWED_BIOMETRIC_CONTENT_TYPES:
+                return Response(
+                    {'message': 'Formato no admitido. Selecciona una imagen JPG, JPEG o PNG.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if archivo.size > MAX_BIOMETRIC_IMAGE_BYTES:
+                return Response(
+                    {'message': 'La imagen supera el máximo permitido de 5 MB.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            imagen_bytes = archivo.read()
+        else:
+            imagen_bytes = request.data.get('imagen') or request.data.get('foto')
+
+        if not imagen_bytes:
+            return Response(
+                {'message': 'Se requiere seleccionar una fotografÃƒÂ­a para generar el registro biomÃƒÂ©trico.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        estudiantes = Estudiante.objects.filter(id=estudiante_id)
+        if request.user.rol in ['admin_plataforma', 'admin_colegio'] or request.user.is_superuser:
+            colegio_id = get_colegio_id_for_request(request)
+            if colegio_id:
+                estudiantes = estudiantes.filter(colegio_id=colegio_id)
+        elif hasattr(request.user, 'perfil_apoderado'):
+            estudiantes = estudiantes.filter(apoderado=request.user.perfil_apoderado)
+        else:
+            return Response(
+                {'message': 'No tiene permisos para registrar la biometria de este estudiante.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        estudiante = estudiantes.first()
+        if not estudiante:
+            return Response({'message': 'Estudiante no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        from usuarios.biometric_config import BIOMETRIC_PIPELINE_VERSION
+        from usuarios.face_recognition_service import FaceRecognitionEngine
+        if isinstance(imagen_bytes, str):
+            import base64
+            import binascii
+            if ',' in imagen_bytes:
+                imagen_bytes = imagen_bytes.split(',', 1)[1]
+            try:
+                imagen_bytes = base64.b64decode(imagen_bytes, validate=True)
+            except (binascii.Error, ValueError):
+                return Response(
+                    {'message': 'La imagen biométrica no tiene un formato válido.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        engine = FaceRecognitionEngine()
+        exito, resultado = engine.procesar_foto_estudiante(imagen_bytes)
+
+        if not exito:
+            return Response({'message': resultado}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Guardar la foto privada y el embedding de la misma captura.
+        from django.core.files.base import ContentFile
+        foto_anterior = estudiante.foto.name if estudiante.foto else None
+        foto_normalizada = EstudianteSerializer._normalizar_foto(
+            ContentFile(imagen_bytes, name='rostro.jpg')
+        )
+        estudiante.foto.save('foto.jpg', foto_normalizada, save=False)
+        estudiante.embedding_facial = resultado
+        estudiante.embedding_facial_version = BIOMETRIC_PIPELINE_VERSION
+        estudiante.save(update_fields=['foto', 'embedding_facial', 'embedding_facial_version', 'updated_at'])
+        if foto_anterior and foto_anterior != estudiante.foto.name:
+            estudiante.foto.storage.delete(foto_anterior)
+
+        return Response({
+            'message': f"Ã‚Â¡Rostro de {estudiante.nombre} {estudiante.apellido} procesado y vector biomÃƒÂ©trico guardado exitosamente!",
+            'estudiante_id': estudiante.id,
+            'tiene_biometria': True,
+            'pipeline_biometrico': BIOMETRIC_PIPELINE_VERSION,
+        }, status=status.HTTP_200_OK)

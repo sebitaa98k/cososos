@@ -1,0 +1,173 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
+
+export interface ColegioItem {
+  id: number;
+  nombre: string;
+  rbd?: string;
+  activo?: boolean;
+}
+
+export interface SedeItem {
+  id: number;
+  colegio: number;
+  nombre: string;
+  activa?: boolean;
+  latitud?: number | string | null;
+  longitud?: number | string | null;
+}
+
+export interface Estudiante {
+  id?: number;
+  nombre: string;
+  apellido: string;
+  rut: string;
+  fecha_nacimiento: string;
+  colegio?: string | number;
+  colegio_id?: number;
+  colegio_nombre?: string;
+  sede?: number;
+  sede_id?: number;
+  sede_nombre?: string;
+  curso: string;
+  direccion_principal: string;
+  comuna?: string;
+  region?: string;
+  /** Calle y número, comuna y región en un solo texto (solo lectura). */
+  direccion_completa?: string;
+  latitud?: number | string | null;
+  longitud?: number | string | null;
+  ubicacion_confirmada?: boolean;
+  direccion_alternativa?: string;
+  persona_autorizada?: string;
+  rut_persona_autorizada?: string;
+  tiene_foto?: boolean;
+  tiene_biometria?: boolean;
+  apoderado_nombre?: string;
+  apoderado_telefono?: string;
+  conductor?: number;
+  conductor_nombre?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface EstudianteCreateResponse {
+  message: string;
+  estudiante: Estudiante;
+}
+
+export interface EstudianteUpdateResponse {
+  message: string;
+  estudiante: Estudiante;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class EstudianteService {
+
+  private apiUrl = environment.apiUrl;
+
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) { }
+
+  private getAuthHeaders(contentType: 'json' | 'multipart' = 'json'): HttpHeaders {
+    const token = this.authService.getToken();
+    let headers = new HttpHeaders({
+      'Authorization': token ? `Token ${token}` : ''
+    });
+    if (contentType === 'json') {
+      headers = headers.set('Content-Type', 'application/json');
+    }
+    return headers;
+  }
+
+  obtenerColegiosActivos(): Observable<ColegioItem[]> {
+    return this.http.get<ColegioItem[]>(
+      `${this.apiUrl}/colegios/`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  obtenerSedesActivas(colegioId: number): Observable<SedeItem[]> {
+    return this.http.get<SedeItem[]>(
+      `${this.apiUrl}/colegios/${colegioId}/sedes/`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  obtenerEstudiantes(): Observable<Estudiante[]> {
+    return this.http.get<Estudiante[]>(
+      `${this.apiUrl}/estudiantes/`,
+      {
+        headers: this.getAuthHeaders()
+      }
+    );
+  }
+
+  obtenerEstudiantesConductor(conductorId: number): Observable<Estudiante[]> {
+    return this.http.get<Estudiante[]>(
+      `${this.apiUrl}/conductores/${conductorId}/estudiantes/`,
+      {
+        headers: this.getAuthHeaders()
+      }
+    );
+  }
+
+  obtenerEstudiante(id: number): Observable<Estudiante> {
+    return this.http.get<Estudiante>(
+      `${this.apiUrl}/estudiantes/${id}/`,
+      {
+        headers: this.getAuthHeaders()
+      }
+    );
+  }
+
+  actualizarEstudiante(
+    id: number,
+    estudiante: Partial<Estudiante>
+  ): Observable<EstudianteUpdateResponse> {
+    return this.http.patch<EstudianteUpdateResponse>(
+      `${this.apiUrl}/estudiantes/${id}/`,
+      estudiante,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  crearEstudiante(estudiante: Estudiante, foto?: File): Observable<EstudianteCreateResponse> {
+    const datos = new FormData();
+    Object.entries(estudiante).forEach(([clave, valor]) => {
+      if (valor !== undefined && valor !== null) {
+        datos.append(clave, String(valor));
+      }
+    });
+    if (foto) {
+      datos.append('foto', foto, foto.name);
+    }
+    return this.http.post<EstudianteCreateResponse>(`${this.apiUrl}/estudiantes/`, datos, {
+      // El navegador agrega el boundary correcto de multipart/form-data.
+      headers: this.getAuthHeaders('multipart')
+    });
+  }
+
+  registrarBiometriaEstudiante(id: number, foto: File): Observable<{
+    message: string;
+    estudiante_id: number;
+    tiene_biometria: boolean;
+  }> {
+    const datos = new FormData();
+    datos.append('foto', foto, foto.name || 'rostro.jpg');
+    return this.http.post<{
+      message: string;
+      estudiante_id: number;
+      tiene_biometria: boolean;
+    }>(`${this.apiUrl}/estudiantes/${id}/registrar-rostro/`, datos, {
+      headers: this.getAuthHeaders('multipart')
+    });
+  }
+}

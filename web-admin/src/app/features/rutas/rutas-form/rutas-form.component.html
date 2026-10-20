@@ -1,0 +1,126 @@
+<div class="form-container">
+  <div class="form-header">
+    <h2>{{ isEditMode() ? 'Editar ruta' : 'Crear nueva ruta' }}</h2>
+    <p>Configura el colegio o sede de destino, el sentido del recorrido, el vehículo y sus estudiantes.</p>
+  </div>
+
+  @if (errorMensaje()) {
+    <div class="form-alert" role="alert">{{ errorMensaje() }}</div>
+  }
+
+  <form [formGroup]="rutaForm" (ngSubmit)="onSubmit()" class="form-card">
+    <div class="form-section">
+      <h3>Información general</h3>
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label for="nombre">Nombre de la ruta</label>
+          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej: Ruta 01 - Zona Norte" />
+        </div>
+        <div class="form-group">
+          <label for="colegio">Colegio</label>
+          <select id="colegio" formControlName="colegio" (change)="onColegioChange()">
+            <option [ngValue]="null">Seleccionar colegio</option>
+            @for (colegio of colegios(); track colegio.id) {
+              <option [ngValue]="colegio.id">{{ colegio.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sede">Sede (opcional)</label>
+          <select id="sede" formControlName="sede">
+            <option [ngValue]="null">Usar dirección del colegio</option>
+            @for (sede of sedes(); track sede.id) {
+              <option [ngValue]="sede.id">{{ sede.nombre }}{{ sede.direccion ? ' - ' + sede.direccion : '' }}{{ sede.comuna ? ', ' + sede.comuna : '' }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="conductor">Conductor</label>
+          <select id="conductor" formControlName="conductor_id">
+            <option [ngValue]="null">Seleccionar conductor</option>
+            @for (conductor of conductoresDisponibles(); track conductor.id) {
+              <option [ngValue]="conductor.perfil_id">{{ conductor.nombre_completo || conductor.email }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="furgon">Furgón</label>
+          <select id="furgon" formControlName="furgon">
+            <option [ngValue]="null">Seleccionar furgón</option>
+            @for (furgon of furgonesDisponibles(); track furgon.id) {
+              <option [ngValue]="furgon.id">{{ furgon.patente }} · {{ furgon.capacidad }} cupos</option>
+            }
+          </select>
+        </div>
+        <div class="form-group full-width">
+          <label for="estudiantes">Estudiantes asignados</label>
+          <select id="estudiantes" formControlName="estudiantes" multiple size="6">
+            @for (estudiante of estudiantesDisponibles(); track estudiante.id) {
+              <option [ngValue]="estudiante.id">{{ estudiante.nombre }} {{ estudiante.apellido }} · {{ estudiante.curso }}</option>
+            }
+          </select>
+          <span class="field-hint">Solo aparecen estudiantes del colegio con ubicación confirmada por su apoderado. Puedes seleccionar varios con Ctrl o Cmd.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>Recorrido</h3>
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label for="sentido">Sentido de la ruta</label>
+          <select id="sentido" formControlName="sentido">
+            <option value="hacia_colegio">Hacia el colegio</option>
+            <option value="desde_colegio">Desde el colegio</option>
+          </select>
+        </div>
+
+        @if (sedeSeleccionada(); as sede) {
+          <div class="location-summary full-width">
+            <strong>{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Destino automático' : 'Origen automático' }}: {{ sede.nombre }}</strong>
+            <span>{{ sede.direccion ? sede.direccion + (sede.comuna ? ', ' + sede.comuna : '') : 'Sin dirección registrada' }}</span>
+            <span>Coordenadas sede: {{ sede.latitud ?? 'pendiente' }}, {{ sede.longitud ?? 'pendiente' }}</span>
+          </div>
+        } @else if (colegioSeleccionado(); as colegio) {
+          <div class="location-summary full-width">
+            <strong>{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Destino automático' : 'Origen automático' }}: {{ colegio.nombre }}</strong>
+            <span>{{ colegio.direccion ? colegio.direccion + (colegio.comuna ? ', ' + colegio.comuna : '') : 'Sin dirección registrada' }}</span>
+            <span>Coordenadas colegio: {{ colegio.latitud ?? 'pendiente' }}, {{ colegio.longitud ?? 'pendiente' }}</span>
+            @if (colegio.latitud == null || colegio.longitud == null) {
+              <span class="field-error">El colegio necesita coordenadas antes de crear rutas sin sede.</span>
+            }
+          </div>
+        }
+
+        <div class="location-summary full-width">
+          <strong>Direcciones de estudiantes</strong>
+          <span>
+            Las direcciones y coordenadas se toman desde la ubicación confirmada por cada apoderado.
+            El administrador no debe volver a buscarlas ni modificarlas desde la ruta.
+          </span>
+        </div>
+
+        <div class="form-group">
+          <label for="estado">Estado</label>
+          <select id="estado" formControlName="estado">
+            <option value="activa">Activa</option>
+            <option value="inactiva">Inactiva</option>
+            @if (isEditMode()) {
+              <option value="finalizada">Finalizada</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+
+    @if (rutaForm.invalid && rutaForm.touched) {
+      <span class="field-error">Completa todos los campos obligatorios y revisa las coordenadas.</span>
+    }
+    <div class="form-actions">
+      <button type="button" class="btn-secondary" (click)="cancelar()">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="guardando() || cargando()">
+        {{ guardando() ? 'Guardando…' : (isEditMode() ? 'Actualizar' : 'Guardar') }}
+      </button>
+    </div>
+  </form>
+</div>

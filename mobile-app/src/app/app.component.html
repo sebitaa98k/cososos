@@ -1,0 +1,132 @@
+<ion-app
+  [class.delegate-mode]="usuario?.rol === 'delegado'"
+  [class.parent-mode]="usuario?.rol === 'apoderado'"
+  [class.driver-mode]="usuario?.rol === 'conductor'">
+
+  @if (estaAutenticado) {
+    <ion-menu contentId="main-content" menuId="main-menu" type="overlay">
+      <ion-content>
+        <div class="sidebar-container">
+          <ion-menu-toggle autoHide="false">
+            <div
+              class="sidebar-header clickable-header"
+              [routerLink]="usuario?.rol === 'conductor' ? ['/conductor/perfil'] : (usuario?.rol === 'delegado' ? ['/delegado/perfil'] : ['/apoderado/perfil'])"
+              title="Ver mi perfil">
+              <div class="user-avatar"><ion-icon name="person-outline"></ion-icon></div>
+              <div class="user-info">
+                <span class="user-role">{{ usuario?.rol === 'conductor' ? 'Conductor' : (usuario?.rol === 'delegado' ? 'Delegado' : 'Apoderado') }}</span>
+                <h3>{{ usuario?.first_name || 'Usuario' }} {{ usuario?.last_name || '' }}</h3>
+                <p>{{ usuario?.email || '' }}</p>
+              </div>
+            </div>
+          </ion-menu-toggle>
+
+          <div class="menu-items">
+            @if (usuario?.rol === 'conductor') {
+              <p class="menu-section-label">HERRAMIENTAS</p>
+              <ion-menu-toggle autoHide="false">
+                <a [routerLink]="['/conductor/escanear-qr']" class="menu-item" routerLinkActive="active">
+                  <ion-icon name="qr-code-outline" class="item-icon"></ion-icon><span>Escanear QR</span>
+                </a>
+              </ion-menu-toggle>
+            } @else if (usuario?.rol === 'apoderado') {
+              <p class="menu-section-label">GESTIONES</p>
+              <ion-menu-toggle autoHide="false">
+                <a [routerLink]="['/agregar-hijo']" class="menu-item" routerLinkActive="active">
+                  <ion-icon name="person-add-outline" class="item-icon"></ion-icon><span>Agregar hijo</span>
+                </a>
+              </ion-menu-toggle>
+              <ion-menu-toggle autoHide="false">
+                <a [routerLink]="['/apoderado/mi-qr']" class="menu-item" routerLinkActive="active">
+                  <ion-icon name="qr-code-outline" class="item-icon"></ion-icon><span>Mi QR</span>
+                </a>
+              </ion-menu-toggle>
+              <ion-menu-toggle autoHide="false">
+                <a [routerLink]="['/apoderado/contrato']" class="menu-item" routerLinkActive="active">
+                  <ion-icon name="document-text-outline" class="item-icon"></ion-icon><span>Contrato</span>
+                </a>
+              </ion-menu-toggle>
+            } @else {
+              <p class="menu-section-label">CUENTA</p>
+              <div class="sidebar-note">
+                <ion-icon name="shield-checkmark-outline"></ion-icon>
+                <div>
+                  <strong>Cuenta verificada</strong>
+                  <span>Usa la barra inferior para navegar.</span>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="sidebar-footer">
+            <button class="logout-btn" type="button" (click)="cerrarSesion()">
+              <ion-icon name="log-out-outline" class="item-icon"></ion-icon><span>Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+      </ion-content>
+    </ion-menu>
+  }
+
+  <ion-router-outlet id="main-content"></ion-router-outlet>
+
+  @if (estaAutenticado && usuario?.rol === 'delegado') {
+    <nav class="delegate-bottom-nav" aria-label="Navegación principal del delegado">
+      <a [routerLink]="['/delegado/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <ion-icon name="home-outline"></ion-icon><span>Inicio</span>
+      </a>
+      <a [routerLink]="['/delegado/seguimiento']" routerLinkActive="active">
+        <ion-icon name="navigate-outline"></ion-icon><span>Ruta</span>
+      </a>
+      <a [routerLink]="['/delegado/mi-qr']" routerLinkActive="active">
+        <ion-icon name="qr-code-outline"></ion-icon><span>Mi QR</span>
+      </a>
+      <a [routerLink]="['/delegado/perfil']" routerLinkActive="active">
+        <ion-icon name="person-outline"></ion-icon><span>Perfil</span>
+      </a>
+    </nav>
+  }
+
+  @if (estaAutenticado && usuario?.rol === 'apoderado') {
+    <nav class="parent-bottom-nav" aria-label="Navegación principal del apoderado">
+      <a [routerLink]="['/apoderado/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <ion-icon name="home-outline"></ion-icon><span>Inicio</span>
+      </a>
+      <a [routerLink]="['/apoderado/mis-hijos']" routerLinkActive="active">
+        <ion-icon name="people-outline"></ion-icon><span>Mis hijos</span>
+      </a>
+      <a [routerLink]="['/apoderado/seguimiento']" routerLinkActive="active">
+        <ion-icon name="navigate-outline"></ion-icon><span>Ruta</span>
+      </a>
+      <a [routerLink]="['/apoderado/notificaciones']" routerLinkActive="active" class="notification-tab">
+        <ion-icon name="notifications-outline"></ion-icon><span>Avisos</span>
+        @if ((notificationService.unreadCount$ | async); as count) {
+          @if (count > 0) { <strong class="nav-badge">{{ count > 9 ? '9+' : count }}</strong> }
+        }
+      </a>
+      <a [routerLink]="['/apoderado/perfil']" routerLinkActive="active">
+        <ion-icon name="person-outline"></ion-icon><span>Perfil</span>
+      </a>
+    </nav>
+  }
+
+  @if (estaAutenticado && usuario?.rol === 'conductor') {
+    <nav class="driver-bottom-nav" aria-label="Navegación principal del conductor">
+      <a [routerLink]="['/conductor/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <ion-icon name="home-outline"></ion-icon><span>Inicio</span>
+      </a>
+      <a [routerLink]="['/conductor/ruta-activa']" routerLinkActive="active">
+        <ion-icon name="navigate-outline"></ion-icon><span>Ruta</span>
+      </a>
+      <a [routerLink]="['/conductor/escaneo-facial']" routerLinkActive="active" class="scan-tab">
+        <span class="scan-icon"><ion-icon name="scan-outline"></ion-icon></span><span>Facial</span>
+      </a>
+      <a [routerLink]="['/conductor/emergencia']" routerLinkActive="active" class="emergency-tab">
+        <ion-icon name="warning-outline"></ion-icon><span>Emergencia</span>
+      </a>
+      <a [routerLink]="['/conductor/perfil']" routerLinkActive="active">
+        <ion-icon name="person-outline"></ion-icon><span>Perfil</span>
+      </a>
+    </nav>
+  }
+</ion-app>

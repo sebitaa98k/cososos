@@ -1,0 +1,59 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# =========================
+# Django
+# =========================
+db.sqlite3
+*.sqlite3
+media/
+backend/private_media/
+staticfiles/
+backend/pruebas_faciales_locales/
+
+# =========================
+# Variables de entorno
+# =========================
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Credenciales privadas de Firebase Admin (nunca versionar)
+firebase-service-account*.json
+service-account*.json
+backend/secrets/
+
+# =========================
+# Node / Angular / Ionic
+# =========================
+node_modules/
+dist/
+.angular/
+
+# =========================
+# IDE
+# =========================
+.vscode/
+.idea/
+
+# =========================
+# Sistema operativo
+# =========================
+.DS_Store
+Thumbs.db
+
+# Herramientas de desarrollo / agentes
+AGENTS
+
+# Firebase Android config
+mobile-app/android/app/google-services.json
