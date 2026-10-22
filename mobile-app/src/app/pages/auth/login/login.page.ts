@@ -23,6 +23,7 @@ import {
 
 import { AuthService } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
+import { NotificationService } from '../../../services/notification.service';
 
 addIcons({
   personOutline,
@@ -63,6 +64,7 @@ export class LoginPage implements OnInit {
     private router: Router,
     private authService: AuthService,
     private pushNotificationService: PushNotificationService,
+    private notificationService: NotificationService,
     private toastController: ToastController,
     private location: Location
   ) {
@@ -123,6 +125,9 @@ export class LoginPage implements OnInit {
         }
 
         await this.pushNotificationService.inicializarPushNotifications();
+        // Alertas dentro de la app (no requieren Firebase): deben partir al iniciar sesión,
+        // no solo al recargar la página.
+        this.notificationService.iniciarPolling();
 
         await this.mostrarToast(
           `¡Bienvenido/a ${res.usuario.first_name}!`,

@@ -997,3 +997,22 @@
   background: #fef3c7;
   color: #92400e;
 }
+
+
+/* Aviso del apoderado: hoy no asiste */
+.stop-card.not-attending-stop {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.stop-status.not-attending {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.not-attending-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: #92400e;
+}

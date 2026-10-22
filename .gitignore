@@ -31,6 +31,7 @@ backend/pruebas_faciales_locales/
 # Credenciales privadas de Firebase Admin (nunca versionar)
 firebase-service-account*.json
 service-account*.json
+*service-account*.json
 backend/secrets/
 
 # =========================

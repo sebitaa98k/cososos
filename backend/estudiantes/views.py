@@ -1,4 +1,12 @@
 from usuarios.view_common import *  # noqa: F401,F403
+from usuarios.inasistencias import (
+    InasistenciaError,
+    cancelar_inasistencia,
+    estado_asistencia,
+    interpretar_fecha,
+    interpretar_tramos,
+    marcar_inasistencia,
+)
 
 class EstudianteSinAsignarListView(APIView):
     permission_classes = [IsAdministrador]
@@ -289,3 +297,59 @@ class RegistrarRostroView(APIView):
             'tiene_biometria': True,
             'pipeline_biometrico': BIOMETRIC_PIPELINE_VERSION,
         }, status=status.HTTP_200_OK)
+
+
+class InasistenciasEstudianteView(APIView):
+    """
+    El apoderado avisa que hoy o mañana no enviará a su hijo en el furgón (ida, vuelta o ambos),
+    o cancela el aviso ("sí asistirá"). La ruta del conductor lo considera de inmediato.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def _estudiante_del_apoderado(self, request, estudiante_id):
+        perfil = getattr(request.user, 'perfil_apoderado', None)
+        if request.user.rol != 'apoderado' or perfil is None:
+            return None, Response(
+                {'message': 'Solo el apoderado puede avisar inasistencias.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        estudiante = Estudiante.objects.filter(pk=estudiante_id, apoderado=perfil).first()
+        if not estudiante:
+            return None, Response({'message': 'Estudiante no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+        return estudiante, None
+
+    def get(self, request, estudiante_id):
+        estudiante, error = self._estudiante_del_apoderado(request, estudiante_id)
+        if error:
+            return error
+        return Response(estado_asistencia(estudiante))
+
+    def post(self, request, estudiante_id):
+        estudiante, error = self._estudiante_del_apoderado(request, estudiante_id)
+        if error:
+            return error
+        try:
+            fecha = interpretar_fecha(request.data.get('fecha'))
+            tramos = interpretar_tramos(request.data.get('tramo'))
+            mensaje = marcar_inasistencia(
+                estudiante, fecha, tramos,
+                motivo=str(request.data.get('motivo') or '').strip(),
+                usuario=request.user,
+            )
+        except InasistenciaError as exc:
+            return Response({'message': str(exc), **estado_asistencia(estudiante)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': mensaje, **estado_asistencia(estudiante)})
+
+    def delete(self, request, estudiante_id):
+        estudiante, error = self._estudiante_del_apoderado(request, estudiante_id)
+        if error:
+            return error
+        datos = request.query_params or request.data
+        try:
+            fecha = interpretar_fecha(datos.get('fecha'))
+            tramos = interpretar_tramos(datos.get('tramo'))
+            mensaje = cancelar_inasistencia(estudiante, fecha, tramos)
+        except InasistenciaError as exc:
+            return Response({'message': str(exc), **estado_asistencia(estudiante)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': mensaje, **estado_asistencia(estudiante)})

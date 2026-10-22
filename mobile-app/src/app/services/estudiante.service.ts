@@ -38,6 +38,8 @@ export interface Estudiante {
   region?: string;
   /** Calle y número, comuna y región en un solo texto (solo lectura). */
   direccion_completa?: string;
+  /** Aviso de inasistencia del apoderado para hoy. */
+  asistencia_hoy?: { no_asiste_ida: boolean; no_asiste_vuelta: boolean };
   latitud?: number | string | null;
   longitud?: number | string | null;
   ubicacion_confirmada?: boolean;
@@ -57,6 +59,30 @@ export interface Estudiante {
 export interface EstudianteCreateResponse {
   message: string;
   estudiante: Estudiante;
+}
+
+export type TramoAsistencia = 'ida' | 'vuelta';
+
+export interface EstadoTramoAsistencia {
+  no_asiste: boolean;
+  tiene_ruta: boolean;
+  /** Motivo por el que hoy ya no se puede cambiar (null = se puede). */
+  bloqueo: string | null;
+}
+
+export interface DiaAsistencia {
+  fecha: string;
+  etiqueta: string;
+  motivo: string;
+  ida: EstadoTramoAsistencia;
+  vuelta: EstadoTramoAsistencia;
+}
+
+export interface EstadoAsistencia {
+  estudiante_id: number;
+  estudiante_nombre: string;
+  dias: DiaAsistencia[];
+  message?: string;
 }
 
 export interface EstudianteUpdateResponse {
@@ -116,6 +142,38 @@ export class EstudianteService {
       {
         headers: this.getAuthHeaders()
       }
+    );
+  }
+
+  /** Avisos de inasistencia de hoy y mañana ("no lo envío en el furgón"). */
+  obtenerAsistencia(id: number): Observable<EstadoAsistencia> {
+    return this.http.get<EstadoAsistencia>(
+      `${this.apiUrl}/estudiantes/${id}/inasistencias/`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  avisarInasistencia(
+    id: number,
+    fecha: string,
+    tramo: TramoAsistencia | 'ambos',
+    motivo = ''
+  ): Observable<EstadoAsistencia> {
+    return this.http.post<EstadoAsistencia>(
+      `${this.apiUrl}/estudiantes/${id}/inasistencias/`,
+      { fecha, tramo, motivo },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  cancelarInasistencia(
+    id: number,
+    fecha: string,
+    tramo: TramoAsistencia | 'ambos'
+  ): Observable<EstadoAsistencia> {
+    return this.http.delete<EstadoAsistencia>(
+      `${this.apiUrl}/estudiantes/${id}/inasistencias/`,
+      { headers: this.getAuthHeaders(), params: { fecha, tramo } }
     );
   }
 

@@ -59,7 +59,7 @@ export interface ParadaRuta {
   direccion: string;
   personaAutorizada: string;
   relacion: string;
-  estado: 'actual' | 'pendiente' | 'completada' | 'ausente' | 'entregado';
+  estado: 'actual' | 'pendiente' | 'completada' | 'ausente' | 'entregado' | 'no_asiste';
   latitud: number;
   longitud: number;
 }
@@ -94,9 +94,11 @@ interface RutaConductor {
     persona_autorizada?: string;
     apoderado_nombre?: string;
     completada?: boolean;
-    estado?: 'pendiente' | 'completada' | 'ausente' | 'entregado';
+    estado?: 'pendiente' | 'completada' | 'ausente' | 'entregado' | 'no_asiste';
     abordo?: boolean;
     entregado?: boolean;
+    /** Aviso del apoderado: hoy no usa el furgón en este tramo. */
+    no_asiste?: boolean;
   }>;
 }
 
@@ -138,7 +140,8 @@ export class RutaActivaPage implements OnDestroy {
   private gpsWatchId?: number;
   private ultimoEnvioGpsMs = 0;
   private ultimaPosicionGps?: { latitud: number; longitud: number; precision?: number };
-  private ultimoReordenMs = 0;
+  /** Consulta periódica de la ruta: avisos de inasistencia y cambios de orden. */
+  private consultaRutaTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private router: Router,
@@ -171,13 +174,32 @@ export class RutaActivaPage implements OnDestroy {
   ngOnDestroy(): void {
     this.detenerTimer();
     this.detenerSeguimientoGps();
+    this.detenerConsultaRuta();
     this.destruirMapa();
   }
 
   ionViewWillLeave(): void {
     this.detenerTimer();
     this.detenerSeguimientoGps();
+    this.detenerConsultaRuta();
     this.destruirMapa();
+  }
+
+  ionViewDidEnter(): void {
+    this.iniciarConsultaRuta();
+  }
+
+  /** Cada 15 s revisa si un apoderado avisó inasistencia (o la revirtió) y si cambió el orden. */
+  private iniciarConsultaRuta(): void {
+    this.detenerConsultaRuta();
+    this.consultaRutaTimer = setInterval(() => this.refrescarRuta(), 15000);
+  }
+
+  private detenerConsultaRuta(): void {
+    if (this.consultaRutaTimer) {
+      clearInterval(this.consultaRutaTimer);
+      this.consultaRutaTimer = null;
+    }
   }
 
   cargarRutaAsignada(): void {
@@ -223,7 +245,9 @@ export class RutaActivaPage implements OnDestroy {
       relacion: 'Contacto',
       estado: e.estado === 'entregado'
         ? 'entregado'
-        : (e.estado === 'ausente' ? 'ausente' : (e.completada ? 'completada' : 'pendiente')),
+        : (e.estado === 'ausente'
+          ? 'ausente'
+          : (e.completada ? 'completada' : (e.estado === 'no_asiste' ? 'no_asiste' : 'pendiente'))),
       latitud: Number(e.latitud),
       longitud: Number(e.longitud)
     }));
@@ -236,27 +260,66 @@ export class RutaActivaPage implements OnDestroy {
   }
 
   /**
-   * A medida que el furgón avanza, el orden óptimo puede cambiar (otro niño queda más cerca).
-   * Se consulta el orden actualizado y solo se redibuja si cambió.
+   * Consulta la ruta sin recargar la pantalla. Detecta:
+   * - avisos de inasistencia de apoderados (o su anulación), aunque la ruta esté en curso;
+   * - cambios en el orden óptimo a medida que el furgón avanza.
+   * Solo redibuja si algo cambió.
    */
-  private refrescarOrdenParadas(): void {
+  private refrescarRuta(): void {
+    const ocupado = this.cargandoParadas || this.iniciandoRuta || this.finalizandoRuta
+      || this.confirmandoParada || this.marcandoAusente;
+    if (!this.ruta || ocupado) return;
+
     this.notificationService.obtenerMiRuta().subscribe({
       next: (ruta: RutaConductor) => {
-        if (ruta.estado !== 'en_ruta') return;
-        const firma = (r?: RutaConductor) =>
-          (r?.paradas || []).filter(p => !p.completada).map(p => p.estudiante_id).join(',');
-        const cambio = firma(ruta) !== firma(this.ruta);
+        const anterior = this.ruta;
+        if (!anterior || ruta.id !== anterior.id || ruta.estado !== anterior.estado) {
+          // La ruta cambió desde otro lado (inició, finalizó o se reasignó): recarga completa.
+          this.cargarRutaAsignada();
+          return;
+        }
+
+        const avisos = this.cambiosDeAsistencia(anterior, ruta);
+        const firma = (r: RutaConductor) =>
+          (r.paradas || []).filter(p => p.estado === 'pendiente').map(p => p.estudiante_id).join(',');
+        const cambioOrden = firma(ruta) !== firma(anterior);
+        const actualAntes = this.paradaActual?.id;
         this.ruta = ruta;
-        if (!cambio) return;
+        if (!cambioOrden && !avisos.length) return;
+
         this.aplicarParadas(ruta);
         this.cdr.detectChanges();
-        setTimeout(() => this.mostrarMapaRuta(), 0);
-        if (this.paradaActual) {
+        if (this.rutaIniciada) {
+          setTimeout(() => this.mostrarMapaRuta(), 0);
+        }
+
+        if (avisos.length) {
+          const siguiente = this.paradaActual
+            ? `Siguiente: ${this.paradaActual.estudiante}.`
+            : (this.rutaIniciada && this.esIda ? 'Dirigiéndose al colegio.' : '');
+          this.avisoAbordaje = `${avisos.join(' ')} ${siguiente}`.trim();
+          this.avisoFueraDeDomicilio = true;
+          this.lanzarToast(avisos.join(' '), 'warning');
+        } else if (this.rutaIniciada && this.paradaActual && this.paradaActual.id !== actualAntes) {
           this.lanzarToast(`Recorrido reordenado: ahora el más cercano es ${this.paradaActual.estudiante}.`, 'success');
         }
       },
-      error: err => console.error('No se pudo actualizar el orden de paradas:', err)
+      error: err => console.error('No se pudo actualizar la ruta:', err)
     });
+  }
+
+  private cambiosDeAsistencia(anterior: RutaConductor, actual: RutaConductor): string[] {
+    const estadoAnterior = new Map((anterior.paradas || []).map(p => [p.estudiante_id, p.estado]));
+    const avisos: string[] = [];
+    for (const parada of actual.paradas || []) {
+      const antes = estadoAnterior.get(parada.estudiante_id);
+      if (parada.estado === 'no_asiste' && antes !== 'no_asiste') {
+        avisos.push(`⚠️ ${parada.estudiante_nombre} no asistirá hoy (aviso del apoderado).`);
+      } else if (antes === 'no_asiste' && parada.estado === 'pendiente') {
+        avisos.push(`${parada.estudiante_nombre} sí asistirá: volvió al recorrido.`);
+      }
+    }
+    return avisos;
   }
 
   /** Posición actual para que el recorrido se ordene desde el inicio (máx. 5 s de espera). */
@@ -516,7 +579,8 @@ export class RutaActivaPage implements OnDestroy {
   private paradaResuelta(parada: ParadaRuta): boolean {
     return parada.estado === 'completada'
       || parada.estado === 'ausente'
-      || parada.estado === 'entregado';
+      || parada.estado === 'entregado'
+      || parada.estado === 'no_asiste';
   }
 
   marcarAusente(): void {
@@ -612,13 +676,7 @@ export class RutaActivaPage implements OnDestroy {
           this.ultimaPosicionGps.longitud,
           this.ultimaPosicionGps.precision
         ).subscribe({
-          next: () => {
-            // Cada minuto se revisa si con la nueva posición conviene otro orden de paradas.
-            if (Date.now() - this.ultimoReordenMs >= 60000) {
-              this.ultimoReordenMs = Date.now();
-              this.refrescarOrdenParadas();
-            }
-          },
+          // El orden según la nueva posición lo recoge la consulta periódica de la ruta.
           error: err => console.error('No se pudo publicar la ubicación GPS:', err)
         });
       },
@@ -636,7 +694,6 @@ export class RutaActivaPage implements OnDestroy {
     }
     this.gpsWatchId = undefined;
     this.ultimoEnvioGpsMs = 0;
-    this.ultimoReordenMs = 0;
   }
 
   private actualizarMarcadorFurgon(centrar: boolean): void {

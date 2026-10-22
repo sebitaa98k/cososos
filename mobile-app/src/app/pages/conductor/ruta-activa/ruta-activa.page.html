@@ -169,7 +169,7 @@
 
           @if (esIda && rutaIniciada) {
             <h3>Dirigiéndose al colegio</h3>
-            <p>Todos los estudiantes ya subieron o fueron marcados como ausentes. Dirígete a {{ destinoNombre }} y presiona "Finalizar ruta" al llegar.</p>
+            <p>Todos los estudiantes ya subieron, fueron marcados como ausentes o no asisten hoy. Dirígete a {{ destinoNombre }} y presiona "Finalizar ruta" al llegar.</p>
           } @else {
             <h3>¡Todas las paradas han sido completadas!</h3>
             <p>Puedes presionar "Finalizar ruta" para dar por concluido el recorrido de hoy.</p>
@@ -268,7 +268,7 @@
 
         @for (parada of paradas; track parada.id) {
 
-          <article class="stop-card" [class.active-stop]="parada.estado === 'actual'" [class.completed-stop]="parada.estado === 'completada' || parada.estado === 'ausente' || parada.estado === 'entregado'">
+          <article class="stop-card" [class.active-stop]="parada.estado === 'actual'" [class.completed-stop]="parada.estado === 'completada' || parada.estado === 'ausente' || parada.estado === 'entregado'" [class.not-attending-stop]="parada.estado === 'no_asiste'">
 
             <div class="stop-indicator">
               <span>{{ parada.numero }}</span>
@@ -285,15 +285,20 @@
                   [class.current]="parada.estado === 'actual'"
                   [class.pending]="parada.estado === 'pendiente'"
                   [class.completed]="parada.estado === 'completada'"
-                  [class.absent]="parada.estado === 'ausente'">
+                  [class.absent]="parada.estado === 'ausente'"
+                  [class.not-attending]="parada.estado === 'no_asiste'">
 
-                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? 'No se presentó' : 'Pendiente'))) }}
+                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? 'No se presentó' : (parada.estado === 'no_asiste' ? 'No asiste hoy' : 'Pendiente')))) }}
 
                 </span>
 
               </div>
 
               <p>{{ parada.direccion }} &bull; {{ parada.colegioOCurso }}</p>
+
+              @if (parada.estado === 'no_asiste') {
+                <span class="not-attending-note">Su apoderado avisó que hoy no usará el furgón. No pases por su casa.</span>
+              }
 
               <span class="receiver-small">
                 Recibe: {{ parada.personaAutorizada }} ({{ parada.relacion }})

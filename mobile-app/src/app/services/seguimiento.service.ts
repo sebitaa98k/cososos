@@ -8,6 +8,8 @@ export interface Seguimiento {
   estudiante: {
     id: number;
     nombre: string;
+    /** Aviso del apoderado: hoy no usa el furgón en este tramo. */
+    no_asiste_hoy?: boolean;
   };
   conductor: {
     id: number;

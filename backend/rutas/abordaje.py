@@ -8,6 +8,7 @@ fuera de su domicilio.
 """
 from django.db import transaction
 
+from usuarios.inasistencias import anular_por_abordaje, ids_no_asisten
 from usuarios.models import Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion
@@ -67,12 +68,30 @@ def registrar_entrega(ruta, estudiante):
 
 
 def paradas_pendientes(ruta):
-    """Estudiantes que aún no suben, en el mismo orden óptimo en que se muestran las paradas."""
+    """
+    Estudiantes que aún no suben, en el mismo orden óptimo en que se muestran las paradas.
+    Quienes tienen aviso de inasistencia del apoderado no son parte del recorrido.
+    """
     completadas = set(ruta.paradas_completadas.values_list('id', flat=True))
+    no_asisten = ids_no_asisten(ruta)
     return [
         estudiante for estudiante in estudiantes_en_orden(ruta)
-        if estudiante.id not in completadas
+        if estudiante.id not in completadas and estudiante.id not in no_asisten
     ]
+
+
+def _aviso_al_apoderado_por_subida_con_aviso(estudiante, via):
+    nombre = nombre_estudiante(estudiante)
+    return crear_y_despachar_notificacion(
+        apoderado=estudiante.apoderado,
+        titulo='Subió al furgón',
+        mensaje=(
+            f'{nombre} subió al furgón (verificado por {via}) aunque habías avisado que hoy '
+            'no lo usaría. Se anuló tu aviso de inasistencia.'
+        ),
+        tipo='estudiante_abordo',
+        estudiante=estudiante,
+    )
 
 
 def info_parada(estudiante):
@@ -111,17 +130,24 @@ def registrar_abordaje(ruta, estudiante, metodo='facial'):
     """
     nombre = nombre_estudiante(estudiante)
 
+    via = METODOS.get(metodo, metodo)
+
     if not es_recorrido_de_ida(ruta):
         # Vuelta, o ruta aún no iniciada: se mantiene el registro simple de abordaje.
         ruta.estudiantes_abordados.add(estudiante)
+        tenia_aviso = anular_por_abordaje(ruta, estudiante)
+        notificacion = _aviso_al_apoderado_por_subida_con_aviso(estudiante, via) if tenia_aviso else None
+        aviso = ' Tenía aviso de inasistencia: se anuló y se avisó a su apoderado.' if tenia_aviso else ''
         return {
-            'mensaje': f'{nombre} subió al furgón.',
+            'mensaje': f'{nombre} subió al furgón.{aviso}',
             'estudiante_id': estudiante.id,
             'estudiante_nombre': nombre,
             'fuera_de_domicilio': False,
+            'tenia_aviso_inasistencia': tenia_aviso,
             'ya_registrado': False,
             'siguiente_parada': None,
             'todas_completadas': False,
+            'notificacion': notificacion,
         }
 
     with transaction.atomic():
@@ -148,10 +174,27 @@ def registrar_abordaje(ruta, estudiante, metodo='facial'):
         ruta.estudiantes_abordados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
         ruta.estudiantes_ausentes.remove(estudiante)
+        # Si el apoderado había avisado que no asistiría, el rostro/QR confirma que sí está.
+        tenia_aviso = anular_por_abordaje(ruta, estudiante)
         pendientes = [pendiente for pendiente in pendientes if pendiente.id != estudiante.id]
         resumen = resumen_siguiente(ruta, pendientes)
 
-    via = METODOS.get(metodo, metodo)
+    if tenia_aviso:
+        notificacion = _aviso_al_apoderado_por_subida_con_aviso(estudiante, via)
+        return {
+            'mensaje': (
+                f'{nombre} subió. Tenía aviso de inasistencia: se anuló y se avisó a su apoderado. '
+                f'{texto_siguiente(resumen)}'
+            ),
+            'estudiante_id': estudiante.id,
+            'estudiante_nombre': nombre,
+            'fuera_de_domicilio': fuera_de_domicilio,
+            'tenia_aviso_inasistencia': True,
+            'ya_registrado': False,
+            'notificacion': notificacion,
+            **resumen,
+        }
+
     if fuera_de_domicilio:
         titulo = 'Subió fuera de su domicilio'
         mensaje_apoderado = (
@@ -176,6 +219,7 @@ def registrar_abordaje(ruta, estudiante, metodo='facial'):
         'estudiante_id': estudiante.id,
         'estudiante_nombre': nombre,
         'fuera_de_domicilio': fuera_de_domicilio,
+        'tenia_aviso_inasistencia': False,
         'ya_registrado': False,
         'notificacion': notificacion,
         **resumen,

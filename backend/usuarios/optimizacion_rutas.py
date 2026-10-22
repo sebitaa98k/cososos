@@ -13,6 +13,8 @@ que la distancia por calles en la gran mayoría de los casos.
 from itertools import combinations
 from math import asin, cos, radians, sin, sqrt
 
+from .inasistencias import ids_no_asisten
+
 # Hasta este número de paradas se calcula el orden exacto (Held-Karp).
 MAX_PARADAS_EXACTO = 10
 
@@ -125,7 +127,8 @@ def estudiantes_en_orden(ruta):
     """
     Estudiantes de la ruta en el orden en que se muestran y visitan: primero los que
     ya subieron o fueron marcados ausentes, luego los pendientes en orden óptimo
-    desde la posición actual del conductor.
+    desde la posición actual del conductor y al final los que hoy no asisten
+    (aviso del apoderado), que no forman parte del recorrido.
     """
     if not ruta.pk:
         return []
@@ -140,7 +143,10 @@ def estudiantes_en_orden(ruta):
     )
     hechos = [por_id[i] for i in orden_resueltos if i in por_id]
     resueltos = set(orden_resueltos)
-    pendientes = [estudiante for estudiante in estudiantes if estudiante.id not in resueltos]
+    no_asisten = ids_no_asisten(ruta)
+    sin_resolver = [estudiante for estudiante in estudiantes if estudiante.id not in resueltos]
+    pendientes = [estudiante for estudiante in sin_resolver if estudiante.id not in no_asisten]
+    ausentes_por_aviso = [estudiante for estudiante in sin_resolver if estudiante.id in no_asisten]
 
     establecimiento = _coordenadas(ruta.sede) if ruta.sede_id else _coordenadas(ruta.colegio)
     if ruta.sentido == 'desde_colegio':
@@ -154,10 +160,10 @@ def estudiantes_en_orden(ruta):
     clave = (tuple(e.id for e in pendientes), origen, destino)
     cache = getattr(ruta, '_orden_paradas_cache', None)
     if cache and cache[0] == clave:
-        return hechos + cache[1]
+        return hechos + cache[1] + ausentes_por_aviso
 
     con_ubicacion = [(e, _coordenadas(e)) for e in pendientes if _coordenadas(e)]
     sin_ubicacion = [e for e in pendientes if not _coordenadas(e)]
     ordenados = ordenar_paradas(con_ubicacion, origen=origen, destino=destino) + sin_ubicacion
     ruta._orden_paradas_cache = (clave, ordenados)
-    return hechos + ordenados
+    return hechos + ordenados + ausentes_por_aviso

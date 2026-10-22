@@ -75,6 +75,11 @@
 
       <div class="content-container">
 
+        <!-- ASISTENCIA AL FURGÓN (hoy / mañana) -->
+        @if (estudiante.id) {
+          <app-asistencia-hijo [estudianteId]="estudiante.id" [nombre]="estudiante.nombre"></app-asistencia-hijo>
+        }
+
 
         <!-- INFORMACIÓN PERSONAL -->
 

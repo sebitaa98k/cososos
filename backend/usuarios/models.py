@@ -540,3 +540,32 @@ class CodigoQREntrega(models.Model):
 
     class Meta:
         ordering = ['-creado_en']
+
+
+class InasistenciaEstudiante(models.Model):
+    """Aviso del apoderado: el estudiante no usará el furgón ese día (ida, vuelta o ambos)."""
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name='inasistencias')
+    fecha = models.DateField()
+    ida = models.BooleanField(default=False)
+    vuelta = models.BooleanField(default=False)
+    motivo = models.CharField(max_length=200, blank=True, default='')
+    creado_por = models.ForeignKey(
+        Usuario,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='inasistencias_registradas',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-fecha']
+        constraints = [
+            models.UniqueConstraint(fields=['estudiante', 'fecha'], name='inasistencia_unica_por_dia'),
+        ]
+
+    def __str__(self):
+        tramos = [nombre for nombre, activo in (('ida', self.ida), ('vuelta', self.vuelta)) if activo]
+        return f'{self.estudiante} - {self.fecha} ({", ".join(tramos) or "asiste"})'

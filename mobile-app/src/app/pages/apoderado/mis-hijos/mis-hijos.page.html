@@ -131,6 +131,13 @@
                 <span>{{ estudiante.conductor_nombre ? 'Furgón: ' + estudiante.conductor_nombre : 'Sin conductor asignado' }}</span>
               </div>
 
+              @if (estudiante.asistencia_hoy?.no_asiste_ida || estudiante.asistencia_hoy?.no_asiste_vuelta) {
+                <div class="absence-tag">
+                  Hoy no usa el furgón
+                  ({{ estudiante.asistencia_hoy?.no_asiste_ida && estudiante.asistencia_hoy?.no_asiste_vuelta ? 'ida y vuelta' : (estudiante.asistencia_hoy?.no_asiste_ida ? 'ida' : 'vuelta') }})
+                </div>
+              }
+
             </div>
 
           </div>

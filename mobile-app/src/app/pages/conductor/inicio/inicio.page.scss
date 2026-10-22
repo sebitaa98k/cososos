@@ -683,3 +683,13 @@
   }
 
 }
+
+/* Aviso del apoderado: hoy no asiste */
+.student-status.status-absent {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.student-status.status-absent span {
+  background: #9ca3af;
+}

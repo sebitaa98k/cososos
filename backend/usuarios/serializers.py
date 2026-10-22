@@ -5,6 +5,7 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
+from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
 from .models import Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
 
@@ -196,13 +197,17 @@ class RutaSerializer(serializers.ModelSerializer):
         ausentes = {estudiante.id for estudiante in obj.estudiantes_ausentes.all()} if obj.pk else set()
         abordados = {estudiante.id for estudiante in obj.estudiantes_abordados.all()} if obj.pk else set()
         entregados = {estudiante.id for estudiante in obj.estudiantes_entregados.all()} if obj.pk else set()
+        no_asisten = ids_no_asisten(obj)
 
         def estado_parada(estudiante_id):
             if estudiante_id in entregados:
                 return 'entregado'
             if estudiante_id in ausentes:
                 return 'ausente'
-            return 'completada' if estudiante_id in completadas else 'pendiente'
+            if estudiante_id in completadas:
+                return 'completada'
+            # Aviso del apoderado: hoy no usa el furgón en este tramo.
+            return 'no_asiste' if estudiante_id in no_asisten else 'pendiente'
 
         return [
             {
@@ -218,6 +223,7 @@ class RutaSerializer(serializers.ModelSerializer):
                 'estado': estado_parada(estudiante.id),
                 'abordo': estudiante.id in abordados,
                 'entregado': estudiante.id in entregados,
+                'no_asiste': estudiante.id in no_asisten and estudiante.id not in completadas,
                 'curso': estudiante.curso,
                 'persona_autorizada': estudiante.persona_autorizada,
                 'rut_persona_autorizada': estudiante.rut_persona_autorizada,
@@ -251,6 +257,7 @@ class RutaSerializer(serializers.ModelSerializer):
 
     def get_puntos_recorrido(self, obj):
         estudiantes = self._estudiantes_ordenados(obj)
+        no_asisten = ids_no_asisten(obj)
         alumnos = [
             {
                 'tipo': 'estudiante',
@@ -264,6 +271,7 @@ class RutaSerializer(serializers.ModelSerializer):
             if estudiante.ubicacion_confirmada
             and estudiante.latitud is not None
             and estudiante.longitud is not None
+            and estudiante.id not in no_asisten
         ]
         destino = self._punto_establecimiento(obj.colegio, obj.sede)
         if obj.sentido == 'desde_colegio':
@@ -879,6 +887,7 @@ class ApoderadoSerializer(serializers.ModelSerializer):
 
 class EstudianteSerializer(serializers.ModelSerializer):
     tiene_foto = serializers.SerializerMethodField(read_only=True)
+    asistencia_hoy = serializers.SerializerMethodField(read_only=True)
     nombre_completo = serializers.SerializerMethodField(read_only=True)
     apoderado_nombre = serializers.SerializerMethodField(read_only=True)
     apoderado_telefono = serializers.SerializerMethodField(read_only=True)
@@ -902,9 +911,10 @@ class EstudianteSerializer(serializers.ModelSerializer):
             'rut_persona_autorizada', 'foto', 'tiene_foto',
             'apoderado', 'apoderado_nombre', 'apoderado_telefono',
             'conductor', 'conductor_id', 'conductor_nombre',
+            'asistencia_hoy',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'tiene_foto', 'direccion_completa', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'tiene_foto', 'direccion_completa', 'asistencia_hoy', 'created_at', 'updated_at']
         extra_kwargs = {
             'foto': {'write_only': True, 'required': False, 'allow_null': True},
             'apoderado': {'required': False, 'allow_null': True}
@@ -966,6 +976,16 @@ class EstudianteSerializer(serializers.ModelSerializer):
 
     def get_tiene_foto(self, obj):
         return bool(obj.foto)
+
+    def get_asistencia_hoy(self, obj):
+        """Aviso de inasistencia del apoderado para hoy (False = sí usa el furgón)."""
+        if not obj.pk:
+            return {'no_asiste_ida': False, 'no_asiste_vuelta': False}
+        aviso = obj.inasistencias.filter(fecha=hoy_chile()).first()
+        return {
+            'no_asiste_ida': bool(aviso and aviso.ida),
+            'no_asiste_vuelta': bool(aviso and aviso.vuelta),
+        }
 
     def get_nombre_completo(self, obj):
         return f"{obj.nombre} {obj.apellido}".strip()

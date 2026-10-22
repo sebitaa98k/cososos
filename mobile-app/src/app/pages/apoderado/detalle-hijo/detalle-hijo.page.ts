@@ -33,6 +33,7 @@ import {
   EstudianteService,
   Estudiante
 } from '../../../services/estudiante.service';
+import { AsistenciaHijoComponent } from '../../../components/asistencia-hijo/asistencia-hijo.component';
 import {
   SelectorUbicacionComponent,
   UbicacionSeleccionada
@@ -70,7 +71,8 @@ addIcons({
     IonIcon,
     IonSpinner,
     IonMenuToggle,
-    SelectorUbicacionComponent
+    SelectorUbicacionComponent,
+    AsistenciaHijoComponent
   ]
 })
 export class DetalleHijoPage implements OnInit {

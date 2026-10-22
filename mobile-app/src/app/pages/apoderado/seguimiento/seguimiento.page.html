@@ -97,6 +97,13 @@
            ESTADO DE LA RUTA
       ====================================== -->
 
+    @if (seguimiento.estudiante.no_asiste_hoy) {
+      <div class="absence-banner">
+        Avisaste que hoy {{ seguimiento.estudiante.nombre }} no usa el furgón en este recorrido:
+        el conductor no pasará por él. Puedes revertirlo en "Mis hijos" → detalle.
+      </div>
+    }
+
     <div class="status-card">
 
       <div class="status-indicator">

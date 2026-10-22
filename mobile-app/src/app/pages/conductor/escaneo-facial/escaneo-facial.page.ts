@@ -70,6 +70,7 @@ export interface ResultadoAbordaje {
   mensaje: string;
   estudiante_nombre: string;
   fuera_de_domicilio: boolean;
+  tenia_aviso_inasistencia?: boolean;
   ya_registrado: boolean;
   todas_completadas: boolean;
   siguiente_parada: { estudiante_id: number; estudiante_nombre: string; direccion: string } | null;
@@ -261,7 +262,8 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
         this.confirmado = !!res.evento_registrado;
         const abordaje = res.abordaje;
         if (abordaje) {
-          this.lanzarToast(abordaje.mensaje, abordaje.fuera_de_domicilio ? 'warning' : 'success');
+          const advertencia = abordaje.fuera_de_domicilio || abordaje.tenia_aviso_inasistencia;
+          this.lanzarToast(abordaje.mensaje, advertencia ? 'warning' : 'success');
           this.volverTimer = setTimeout(() => this.volverARuta(), ESPERA_VOLVER_MS);
         }
       },
@@ -292,7 +294,10 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     const abordaje = this.resultadoBackend?.abordaje;
     this.router.navigate(['/conductor/ruta-activa'], {
       state: abordaje
-        ? { avisoAbordaje: abordaje.mensaje, fueraDeDomicilio: abordaje.fuera_de_domicilio }
+        ? {
+            avisoAbordaje: abordaje.mensaje,
+            fueraDeDomicilio: abordaje.fuera_de_domicilio || !!abordaje.tenia_aviso_inasistencia
+          }
         : {}
     });
   }

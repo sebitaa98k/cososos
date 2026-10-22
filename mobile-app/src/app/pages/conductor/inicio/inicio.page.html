@@ -148,9 +148,9 @@
 
               </div>
 
-              <span class="student-status" [class.status-pending]="!parada.completada" [class.status-route]="parada.completada">
+              <span class="student-status" [class.status-pending]="!parada.completada && !parada.noAsiste" [class.status-route]="parada.completada" [class.status-absent]="parada.noAsiste">
                 <span></span>
-                {{ parada.completada ? 'Completada' : 'Pendiente' }}
+                {{ parada.completada ? 'Completada' : (parada.noAsiste ? 'No asiste hoy' : 'Pendiente') }}
               </span>
 
             </article>

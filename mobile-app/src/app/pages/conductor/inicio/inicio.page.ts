@@ -39,6 +39,8 @@ export interface ParadaInicio {
   personaAutorizada: string;
   rutPersonaAutorizada: string;
   completada: boolean;
+  /** Aviso del apoderado: hoy no usa el furgón en este tramo. */
+  noAsiste: boolean;
 }
 
 addIcons({
@@ -113,7 +115,8 @@ export class InicioPage implements OnInit {
           apoderadoNombre: parada.apoderado_nombre || '',
           personaAutorizada: parada.persona_autorizada || '',
           rutPersonaAutorizada: parada.rut_persona_autorizada || '',
-          completada: ruta.estado === 'en_ruta' && !!parada.completada
+          completada: ruta.estado === 'en_ruta' && !!parada.completada,
+          noAsiste: parada.estado === 'no_asiste'
         }));
         this.cargandoEstudiantes = false;
       },
@@ -152,7 +155,7 @@ export class InicioPage implements OnInit {
   }
 
   get proximaParada(): ParadaInicio | null {
-    return this.paradas.find(parada => !parada.completada) || null;
+    return this.paradas.find(parada => !parada.completada && !parada.noAsiste) || null;
   }
 
   get estadoRutaTexto(): string {

@@ -81,6 +81,9 @@ export class NotificationService {
    */
   iniciarPolling(intervalMs: number = 8000): void {
     this.detenerPolling();
+    // Cada sesión parte de cero: las notificaciones que ya existen no se muestran como nuevas.
+    this.knownIds.clear();
+    this.inicializadoPrimeraVez = false;
     const token = localStorage.getItem('auth_token');
     if (!token) return;
 

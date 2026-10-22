@@ -1,5 +1,6 @@
 from usuarios.view_common import *  # noqa: F401,F403
 from usuarios.asignaciones import estudiantes_del_conductor
+from usuarios.inasistencias import ids_no_asisten
 from .abordaje import (
     registrar_abordaje,
     registrar_entrega,
@@ -586,6 +587,8 @@ class SeguimientoView(APIView):
             'estudiante': {
                 'id': estudiante.id,
                 'nombre': f'{estudiante.nombre} {estudiante.apellido}'.strip(),
+                # Aviso del apoderado: hoy no usa el furgón en este tramo.
+                'no_asiste_hoy': estudiante.id in ids_no_asisten(ruta),
             },
             'conductor': conductor_info,
             'ruta': {

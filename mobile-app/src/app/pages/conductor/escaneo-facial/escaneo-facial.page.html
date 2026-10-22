@@ -162,10 +162,13 @@
 
         <!-- Abordaje registrado automáticamente: "Juan subió. Siguiente: Pepito." -->
         <div class="boarding-result" *ngIf="resultadoBackend.abordaje as abordaje"
-          [class.outside-home]="abordaje.fuera_de_domicilio">
+          [class.outside-home]="abordaje.fuera_de_domicilio || abordaje.tenia_aviso_inasistencia">
           <ion-icon [name]="abordaje.fuera_de_domicilio ? 'alert-circle-outline' : 'checkmark-done-circle-outline'"></ion-icon>
           <h4>{{ abordaje.ya_registrado ? abordaje.estudiante_nombre + ' ya estaba a bordo' : abordaje.estudiante_nombre + ' subió' }}</h4>
-          <p *ngIf="abordaje.fuera_de_domicilio && !abordaje.ya_registrado">
+          <p *ngIf="abordaje.tenia_aviso_inasistencia">
+            Su apoderado había avisado que hoy no usaría el furgón: el aviso se anuló y se le notificó que subió.
+          </p>
+          <p *ngIf="abordaje.fuera_de_domicilio && !abordaje.ya_registrado && !abordaje.tenia_aviso_inasistencia">
             No era el siguiente en la ruta: se avisó a su apoderado que subió fuera de su domicilio y su parada se quitó del recorrido.
           </p>
           <p class="next-up" *ngIf="abordaje.siguiente_parada">
