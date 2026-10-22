@@ -430,7 +430,7 @@
           @if (modoEdicion) {
             <div class="biometric-photo-editor">
               <strong>Foto y biometría</strong>
-              <p>La cámara se abre en el navegador; puedes seleccionar iVCam si está conectada.</p>
+              <p>Toma una foto o selecciona una imagen JPG, PNG o WebP de hasta 5 MB. Debe aparecer un solo rostro.</p>
               @if (vistaPreviaBiometrica) {
                 <img [src]="vistaPreviaBiometrica" alt="Vista previa de la nueva foto biométrica">
                 <ion-button fill="clear" color="danger" type="button" (click)="quitarFotoBiometrica()">
@@ -443,6 +443,15 @@
                   <ion-icon name="camera-outline" slot="start"></ion-icon>
                   {{ estudiante.tiene_biometria ? 'Volver a escanear rostro' : 'Abrir cámara' }}
                 </ion-button>
+                <ion-button fill="outline" type="button" (click)="archivoBiometrico.click()">
+                  Seleccionar desde galería
+                </ion-button>
+                <input
+                  #archivoBiometrico
+                  class="photo-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  (change)="seleccionarFotoBiometrica($event)">
               }
               @if (camaraAbierta) {
                 <div class="camera-capture-panel">

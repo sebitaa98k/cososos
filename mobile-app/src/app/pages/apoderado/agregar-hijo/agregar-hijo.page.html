@@ -81,7 +81,7 @@
       </div>
 
       <p class="section-description">
-        Toma una foto frontal del rostro. La imagen se guardará de forma privada y se
+        Toma o selecciona una foto frontal del rostro. La imagen se guardará de forma privada y se
         usará para crear la biometría del estudiante.
       </p>
 
@@ -97,12 +97,21 @@
 
         <div>
           <strong>Foto y biometría del estudiante <span>(obligatoria)</span></strong>
-          <p>Se usará la cámara conectada al PC (por ejemplo, iVCam). Centra un rostro y busca buena luz.</p>
+          <p>Usa la cámara o selecciona una imagen JPG, PNG o WebP de hasta 5 MB. Debe aparecer un solo rostro.</p>
           @if (!camaraAbierta) {
             <ion-button class="photo-button" type="button" (click)="abrirCamara()">
               <ion-icon name="camera-outline" slot="start"></ion-icon>
               {{ vistaPreviaFoto ? 'Volver a tomar foto' : 'Abrir cámara' }}
             </ion-button>
+            <ion-button class="photo-button" fill="outline" type="button" (click)="archivoFoto.click()">
+              Seleccionar desde galería
+            </ion-button>
+            <input
+              #archivoFoto
+              class="photo-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="seleccionarFoto($event)">
           }
         </div>
       </div>

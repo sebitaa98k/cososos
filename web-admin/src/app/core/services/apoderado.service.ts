@@ -59,6 +59,7 @@ export class ApoderadoService {
     usuario: string;
     telefono: string;
     password?: string;
+    estudiantes?: Estudiante[];
   }): Observable<any> {
     return this.http.post<any>(this.apiUrl, apoderadoData);
   }

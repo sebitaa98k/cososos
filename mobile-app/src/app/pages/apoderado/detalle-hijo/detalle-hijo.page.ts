@@ -97,7 +97,7 @@ export class DetalleHijoPage implements OnInit {
     private estudianteService: EstudianteService,
     private toastController: ToastController
   ) {
-      addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline});}
+      addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline,closeOutline,cameraOutline});}
 
 
   ngOnInit() {
@@ -318,6 +318,28 @@ export class DetalleHijoPage implements OnInit {
     this.fotoBiometrica = new File([imagen], 'rostro-estudiante.jpg', { type: 'image/jpeg' });
     this.vistaPreviaBiometrica = URL.createObjectURL(this.fotoBiometrica);
     this.cerrarCamara();
+  }
+
+  async seleccionarFotoBiometrica(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+
+    const formatosPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!formatosPermitidos.includes(archivo.type.toLowerCase())) {
+      await this.mostrarToast('Formato no admitido. Selecciona una imagen JPG, PNG o WebP.', 'warning');
+      return;
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+      await this.mostrarToast('La foto supera el máximo permitido de 5 MB.', 'warning');
+      return;
+    }
+
+    this.cerrarCamara();
+    this.limpiarVistaPreviaBiometrica();
+    this.fotoBiometrica = archivo;
+    this.vistaPreviaBiometrica = URL.createObjectURL(archivo);
   }
 
   cancelarCaptura(): void {

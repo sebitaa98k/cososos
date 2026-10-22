@@ -125,3 +125,55 @@ class RegistroEstudianteAdminTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('apoderado', response.data['errors'])
+
+
+class RegistroApoderadoConEstudiantesTests(APITestCase):
+    def setUp(self):
+        self.colegio = Colegio.objects.create(nombre='Colegio Apoderados', activo=True)
+        self.admin = Usuario.objects.create_user(
+            username='admin-apoderados@test.cl',
+            email='admin-apoderados@test.cl',
+            password='clave-segura',
+            rol='admin_colegio',
+            colegio=self.colegio,
+        )
+        self.client.force_authenticate(self.admin)
+
+    def test_crea_apoderado_y_estudiante_en_la_misma_solicitud(self):
+        response = self.client.post('/api/apoderados/', {
+            'nombre_completo': 'María Apoderada',
+            'rut': '11111111-1',
+            'usuario': 'maria-apoderada@test.cl',
+            'telefono': '912345678',
+            'estudiantes': [{
+                'nombre_completo': 'Lucas Apoderado',
+                'rut': '22222222-2',
+                'fecha_nacimiento': '2015-05-10',
+                'curso': '5 Básico',
+                'colegio': 'texto mostrado por el formulario',
+                'direccion_retiro': 'Calle de Prueba 123',
+                'comuna': 'Santiago',
+                'region': 'Metropolitana de Santiago',
+                'latitud': -33.4489,
+                'longitud': -70.6693,
+            }],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        apoderado = Usuario.objects.get(email='maria-apoderada@test.cl')
+        estudiante = Estudiante.objects.get(rut='22222222-2')
+        self.assertEqual(estudiante.apoderado_id, apoderado.perfil_apoderado.id)
+        self.assertEqual(estudiante.colegio_id, self.colegio.id)
+        self.assertEqual(response.data['apoderado']['estudiantes'][0]['rut'], '22222222-2')
+
+    def test_error_de_estudiante_revierte_tambien_el_apoderado(self):
+        response = self.client.post('/api/apoderados/', {
+            'nombre_completo': 'Apoderado Inválido',
+            'rut': '33333333-3',
+            'usuario': 'rollback@test.cl',
+            'telefono': '912345678',
+            'estudiantes': [{'nombre_completo': 'Hijo Incompleto'}],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Usuario.objects.filter(email='rollback@test.cl').exists())

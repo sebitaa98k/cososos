@@ -1,4 +1,5 @@
 from usuarios.view_common import *  # noqa: F401,F403
+from django.db import transaction
 
 class RegistroApoderadoView(APIView):
     permission_classes = [AllowAny]
@@ -32,6 +33,7 @@ class ApoderadoListCreateView(APIView):
 
     def post(self, request):
         data = request.data.copy()
+        estudiantes_data = data.pop('estudiantes', [])
         target_colegio_id = get_colegio_id_for_request(request) or data.get('colegio_id')
         if target_colegio_id:
             data['colegio_id'] = target_colegio_id
@@ -47,10 +49,55 @@ class ApoderadoListCreateView(APIView):
 
         serializer = RegistroApoderadoSerializer(data=data)
         if serializer.is_valid():
-            usuario = serializer.save()
-            user_data = ApoderadoSerializer(usuario).data
+            try:
+                with transaction.atomic():
+                    usuario = serializer.save()
+                    perfil = usuario.perfil_apoderado
+
+                    for index, estudiante_data in enumerate(estudiantes_data):
+                        estudiante_data = dict(estudiante_data)
+                        nombre_completo = estudiante_data.pop('nombre_completo', '').strip()
+                        if nombre_completo and not estudiante_data.get('nombre'):
+                            partes = nombre_completo.split(' ', 1)
+                            estudiante_data['nombre'] = partes[0]
+                            estudiante_data['apellido'] = partes[1] if len(partes) > 1 else ''
+
+                        direccion = estudiante_data.pop('direccion_retiro', None)
+                        if direccion is not None:
+                            estudiante_data['direccion_principal'] = direccion
+
+                        # El formulario de apoderados mostraba el colegio como texto. La
+                        # asociación real siempre debe provenir del colegio autorizado.
+                        estudiante_data.pop('colegio', None)
+                        if target_colegio_id:
+                            estudiante_data['colegio'] = target_colegio_id
+                        estudiante_data.pop('estado_matricula', None)
+                        estudiante_data.pop('activo', None)
+                        estudiante_data['apoderado'] = perfil.id
+                        estudiante_data['ubicacion_confirmada'] = (
+                            estudiante_data.get('latitud') is not None
+                            and estudiante_data.get('longitud') is not None
+                        )
+
+                        estudiante_serializer = EstudianteSerializer(data=estudiante_data)
+                        if not estudiante_serializer.is_valid():
+                            raise ValidationError({
+                                'estudiantes': {index: estudiante_serializer.errors}
+                            })
+                        estudiante_serializer.save()
+
+                    user_data = ApoderadoSerializer(
+                        usuario,
+                        context={'colegio_id': target_colegio_id}
+                    ).data
+            except ValidationError as exc:
+                return Response({
+                    'message': 'Error al registrar los estudiantes del apoderado.',
+                    'errors': exc.detail
+                }, status=status.HTTP_400_BAD_REQUEST)
+
             return Response({
-                'message': 'Apoderado registrado exitosamente.',
+                'message': 'Apoderado y estudiantes registrados exitosamente.',
                 'apoderado': user_data
             }, status=status.HTTP_201_CREATED)
         return Response({
@@ -161,4 +208,3 @@ class CambiarPasswordView(APIView):
 
         apoderado.delete()
         return Response({'message': 'Apoderado eliminado correctamente.'}, status=status.HTTP_200_OK)
-

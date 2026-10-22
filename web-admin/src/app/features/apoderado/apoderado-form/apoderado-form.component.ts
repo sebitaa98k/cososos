@@ -157,7 +157,10 @@ initApoderadoForm(): void {
     nombre_completo: this.apoderadoForm.value.nombre_completo,
     rut: this.apoderadoForm.value.rut,
     usuario: this.apoderadoForm.value.correo,
-    telefono: this.apoderadoForm.value.telefono
+    telefono: this.apoderadoForm.value.telefono,
+    // En creación el backend guarda apoderado e hijos en una sola transacción.
+    // Los ids de esta lista son solamente temporales y no se envían.
+    estudiantes: this.estudiantesList.map(({ id, ...estudiante }) => estudiante)
   };
 
   if (this.isEditMode && this.apoderadoId) {

@@ -233,7 +233,7 @@ export class AgregarHijoPage implements OnInit {
 
     if (!this.fotoSeleccionada) {
       this.capturaPendienteDeGuardar = true;
-      this.errorMensaje = 'Toma una foto frontal del rostro del estudiante para registrar su biometría.';
+      this.errorMensaje = 'Toma o selecciona una foto frontal del rostro del estudiante para registrar su biometría.';
       await this.mostrarToast(this.errorMensaje, 'warning');
       await this.abrirCamara();
       return;
@@ -447,6 +447,30 @@ export class AgregarHijoPage implements OnInit {
       this.capturaPendienteDeGuardar = false;
       void this.guardarEstudiante();
     }
+  }
+
+  async seleccionarFoto(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+
+    const formatosPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!formatosPermitidos.includes(archivo.type.toLowerCase())) {
+      await this.mostrarToast('Formato no admitido. Selecciona una imagen JPG, PNG o WebP.', 'warning');
+      return;
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+      await this.mostrarToast('La foto supera el máximo permitido de 5 MB.', 'warning');
+      return;
+    }
+
+    this.cerrarCamara();
+    this.limpiarVistaPrevia();
+    this.fotoSeleccionada = archivo;
+    this.vistaPreviaFoto = URL.createObjectURL(archivo);
+    this.errorMensaje = '';
+    this.capturaPendienteDeGuardar = false;
   }
 
   cancelarCaptura(): void {
