@@ -68,7 +68,7 @@ def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
 
 def get_colegio_id_for_request(request):
     """
-    Determina el colegio_id para filtrar o asociar datos segÃƒÂºn las reglas de seguridad:
+    Determina el colegio_id para filtrar o asociar datos según las reglas de seguridad:
     - Para 'admin_colegio': OBLIGATORIAMENTE se usa request.user.colegio_id.
     - Para 'admin_plataforma': Se usa el colegio_id especificado en X-Colegio-ID header o query param 'colegio_id' (si existe).
     - Para otros usuarios: Se usa request.user.colegio_id si existe.
@@ -100,4 +100,3 @@ def get_colegio_id_for_request(request):
         return None
 
     return user.colegio_id
-

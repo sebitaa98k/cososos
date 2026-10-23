@@ -160,7 +160,7 @@ class EmergenciaCrearView(APIView):
 
         categoria = (request.data.get('categoria') or 'emergencia_ruta').strip()
         tipo_emergencia = (request.data.get('tipo_emergencia') or request.data.get('tipo') or 'Emergencia General').strip()
-        descripcion = (request.data.get('descripcion') or request.data.get('detalle') or 'SituaciÃƒÂ³n reportada por el conductor').strip()
+        descripcion = (request.data.get('descripcion') or request.data.get('detalle') or 'Situación reportada por el conductor').strip()
         estudiante_id = request.data.get('estudiante_id')
 
         # CASO A: Emergencia de Estudiante
@@ -170,7 +170,7 @@ class EmergenciaCrearView(APIView):
 
             estudiante = estudiantes_del_conductor(conductor_perfil).filter(id=estudiante_id).first()
             if not estudiante:
-                return Response({'message': 'El estudiante seleccionado no pertenece a tu furgÃƒÂ³n o ruta activa.'}, status=status.HTTP_403_FORBIDDEN)
+                return Response({'message': 'El estudiante seleccionado no pertenece a tu furgón o ruta activa.'}, status=status.HTTP_403_FORBIDDEN)
 
             emergencia_obj = Emergencia.objects.create(
                 conductor=conductor_perfil,
@@ -180,11 +180,11 @@ class EmergenciaCrearView(APIView):
                 estudiante=estudiante
             )
 
-            titulo_notif = f"Ã°Å¸Å¡Â¨ Emergencia relacionada con {estudiante.nombre} {estudiante.apellido}"
+            titulo_notif = f" Emergencia relacionada con {estudiante.nombre} {estudiante.apellido}"
             mensaje_notif = (
                 f"Se ha reportado una emergencia relacionada con {estudiante.nombre} {estudiante.apellido}.\n"
                 f"Tipo: {tipo_emergencia}\n"
-                f"DescripciÃƒÂ³n: {descripcion}"
+                f"Descripción: {descripcion}"
             )
 
             crear_y_despachar_notificacion(
@@ -220,11 +220,11 @@ class EmergenciaCrearView(APIView):
                 if est.apoderado:
                     apoderados_unicos.add(est.apoderado)
 
-            titulo_notif = "Ã°Å¸Å¡Â¨ Emergencia durante la ruta"
+            titulo_notif = " Emergencia durante la ruta"
             mensaje_notif = (
                 f"Se ha reportado una emergencia durante el recorrido de transporte escolar.\n"
                 f"Tipo: {tipo_emergencia}\n"
-                f"DescripciÃƒÂ³n: {descripcion}"
+                f"Descripción: {descripcion}"
             )
 
             cnt_notificados = 0
@@ -257,7 +257,7 @@ class RutaEscaneoFacialView(APIView):
         conductor_perfil = obtener_conductor_autenticado(request)
 
         if not conductor_perfil:
-            return Response({'message': 'Acceso denegado. No se encontrÃƒÂ³ perfil de conductor asociado.'}, status=status.HTTP_403_FORBIDDEN)
+            return Response({'message': 'Acceso denegado. No se encontró perfil de conductor asociado.'}, status=status.HTTP_403_FORBIDDEN)
 
         from usuarios.face_recognition_service import procesar_identificacion_facial
         resultado = procesar_identificacion_facial(conductor_perfil, imagen_raw, modo=modo)
@@ -271,13 +271,13 @@ class RutaEscaneoFacialView(APIView):
 
             if estudiante:
                 if modo == 'abordar':
-                    titulo = "Ã°Å¸Å½â€™ Estudiante AbordÃƒÂ³ (VerificaciÃƒÂ³n Facial)"
-                    mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} ha abordado el furgÃƒÂ³n mediante reconocimiento facial!"
+                    titulo = " Estudiante Aborda (Verificacion Facial)"
+                    mensaje = f"¡{estudiante.nombre} {estudiante.apellido} ha abordado el furgón mediante reconocimiento facial!"
                     tipo = "estudiante_abordo"
                 else:
                     persona_recibe = resultado.get('nombre_identificado', 'Persona Autorizada')
-                    titulo = "Ã°Å¸ÂÂ  Estudiante LlegÃƒÂ³ (Entrega Facial)"
-                    mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} fue entregado(a) a {persona_recibe} mediante reconocimiento facial!"
+                    titulo = "🏠 Estudiante Llegó (Entrega Facial)"
+                    mensaje = f"¡{estudiante.nombre} {estudiante.apellido} fue entregado(a) a {persona_recibe} mediante reconocimiento facial!"
                     tipo = "estudiante_llego"
 
                 notificacion = None
@@ -450,8 +450,8 @@ class RutaConfirmarEntregaMultipleView(APIView):
             estudiante = seleccionados_por_id[est_id]
             entregas.append(registrar_entrega(ruta, estudiante))
 
-            titulo = "Ã°Å¸ÂÂ  Estudiante LlegÃƒÂ³ (Entrega Confirmada)"
-            mensaje = f"Ã‚Â¡{estudiante.nombre} {estudiante.apellido} ha llegado a su destino y fue entregado(a) a {persona_nombre}!"
+            titulo = "🏠 Estudiante Llegó (Entrega Confirmada)"
+            mensaje = f"¡{estudiante.nombre} {estudiante.apellido} ha llegado a su destino y fue entregado(a) a {persona_nombre}!"
 
             notif = crear_y_despachar_notificacion(
                 apoderado=estudiante.apoderado,
@@ -464,10 +464,10 @@ class RutaConfirmarEntregaMultipleView(APIView):
             notificaciones_creadas.append(NotificacionSerializer(notif).data)
 
         if entregados_cnt == 0:
-            return Response({'message': 'No se pudo registrar la entrega de ningÃƒÂºn estudiante seleccionado.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message': 'No se pudo registrar la entrega de ningún estudiante seleccionado.'}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
-            'message': f"RecepciÃƒÂ³n confirmada: {entregados_cnt} estudiante(s)",
+            'message': f"Recepción confirmada: {entregados_cnt} estudiante(s)",
             'estudiantes_entregados': entregados_cnt,
             'entregas': entregas,
             'notificaciones': notificaciones_creadas

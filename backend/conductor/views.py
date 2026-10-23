@@ -217,7 +217,7 @@ class ConductorDetailView(APIView):
         if email and email.lower().strip() != conductor.email:
             new_email = email.lower().strip()
             if Usuario.objects.filter(email=new_email).exclude(id=conductor.id).exists():
-                return Response({'message': 'El correo electrÃƒÂ³nico ya estÃƒÂ¡ registrado.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'message': 'El correo electrónico ya está registrado.'}, status=status.HTTP_400_BAD_REQUEST)
             conductor.email = new_email
             conductor.username = new_email
 

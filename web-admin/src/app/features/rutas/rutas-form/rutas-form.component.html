@@ -53,13 +53,44 @@
           </select>
         </div>
         <div class="form-group full-width">
-          <label for="estudiantes">Estudiantes asignados</label>
-          <select id="estudiantes" formControlName="estudiantes" multiple size="6">
-            @for (estudiante of estudiantesDisponibles(); track estudiante.id) {
-              <option [ngValue]="estudiante.id">{{ estudiante.nombre }} {{ estudiante.apellido }} · {{ estudiante.curso }}</option>
-            }
-          </select>
-          <span class="field-hint">Solo aparecen estudiantes del colegio con ubicación confirmada por su apoderado. Puedes seleccionar varios con Ctrl o Cmd.</span>
+          <label id="estudiantes-label">Estudiantes asignados</label>
+          <div class="students-selector" role="group" aria-labelledby="estudiantes-label">
+            <div class="students-selector-header">
+              <strong>
+                {{ estudiantesSeleccionados().length }}
+                {{ estudiantesSeleccionados().length === 1 ? 'estudiante seleccionado' : 'estudiantes seleccionados' }}
+              </strong>
+              @if (estudiantesDisponibles().length > 1) {
+                <label class="select-all-option">
+                  <input
+                    type="checkbox"
+                    [checked]="todosSeleccionados()"
+                    [indeterminate]="algunosSeleccionados()"
+                    (change)="alternarTodos($event)">
+                  <span>Seleccionar todos</span>
+                </label>
+              }
+            </div>
+
+            <div class="students-list">
+              @for (estudiante of estudiantesDisponibles(); track estudiante.id) {
+                <label class="student-option" [class.selected]="estudianteSeleccionado(estudiante.id)">
+                  <input
+                    type="checkbox"
+                    [checked]="estudianteSeleccionado(estudiante.id)"
+                    (change)="alternarEstudiante(estudiante.id, $event)">
+                  <span class="student-check" aria-hidden="true"></span>
+                  <span class="student-info">
+                    <strong>{{ estudiante.nombre }} {{ estudiante.apellido }}</strong>
+                    <small>{{ estudiante.curso || 'Curso no informado' }}</small>
+                  </span>
+                </label>
+              } @empty {
+                <div class="students-empty">No hay estudiantes disponibles para este colegio.</div>
+              }
+            </div>
+          </div>
+          <span class="field-hint">Solo aparecen estudiantes del colegio con ubicación confirmada por su apoderado.</span>
         </div>
       </div>
     </div>

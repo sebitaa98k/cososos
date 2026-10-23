@@ -131,6 +131,46 @@ export class RutasFormComponent implements OnInit {
     );
   }
 
+  estudiantesSeleccionados(): number[] {
+    return (this.rutaForm.get('estudiantes')?.value || []).map(Number);
+  }
+
+  estudianteSeleccionado(estudianteId: number): boolean {
+    return this.estudiantesSeleccionados().includes(estudianteId);
+  }
+
+  alternarEstudiante(estudianteId: number, event: Event): void {
+    const seleccionado = (event.target as HTMLInputElement).checked;
+    const ids = new Set(this.estudiantesSeleccionados());
+    seleccionado ? ids.add(estudianteId) : ids.delete(estudianteId);
+    const control = this.rutaForm.get('estudiantes');
+    control?.setValue([...ids]);
+    control?.markAsDirty();
+    control?.markAsTouched();
+  }
+
+  todosSeleccionados(): boolean {
+    const disponibles = this.estudiantesDisponibles();
+    return disponibles.length > 0 && disponibles.every(e => this.estudianteSeleccionado(e.id));
+  }
+
+  algunosSeleccionados(): boolean {
+    const cantidad = this.estudiantesDisponibles()
+      .filter(e => this.estudianteSeleccionado(e.id)).length;
+    return cantidad > 0 && cantidad < this.estudiantesDisponibles().length;
+  }
+
+  alternarTodos(event: Event): void {
+    const seleccionar = (event.target as HTMLInputElement).checked;
+    const disponiblesIds = new Set(this.estudiantesDisponibles().map(e => e.id));
+    const ids = new Set(this.estudiantesSeleccionados());
+    disponiblesIds.forEach(id => seleccionar ? ids.add(id) : ids.delete(id));
+    const control = this.rutaForm.get('estudiantes');
+    control?.setValue([...ids]);
+    control?.markAsDirty();
+    control?.markAsTouched();
+  }
+
   onSubmit(): void {
     if (this.rutaForm.invalid) {
       this.rutaForm.markAllAsTouched();

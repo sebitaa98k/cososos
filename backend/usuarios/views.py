@@ -1,4 +1,6 @@
 from .view_common import *  # noqa: F401,F403
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 class DashboardStatsView(APIView):
     permission_classes = [IsAdministrador]
@@ -29,6 +31,41 @@ class DashboardStatsView(APIView):
 
         # Para consultas en contexto de colegio (admin_colegio o filtro por colegio), incluir alertas operativas del colegio
         if colegio_id:
+            delegados_qs = queryset_usuarios_por_colegio(
+                Usuario.objects.filter(rol='delegado', is_superuser=False, is_staff=False),
+                colegio_id,
+                'delegado',
+            )
+
+            zona_santiago = ZoneInfo('America/Santiago')
+            hoy_santiago = timezone.now().astimezone(zona_santiago).date()
+            inicio_dia = datetime.combine(hoy_santiago, time.min, tzinfo=zona_santiago)
+            fin_dia = datetime.combine(hoy_santiago, time.max, tzinfo=zona_santiago)
+
+            rutas_en_recorrido = rutas_qs.filter(estado='en_ruta')
+            estudiantes_a_bordo = Estudiante.objects.filter(
+                rutas_abordadas__in=rutas_en_recorrido,
+                colegio_id=colegio_id,
+            ).distinct().count()
+            recorridos_completados = rutas_qs.filter(
+                finalizada_en__range=(inicio_dia, fin_dia),
+            ).count()
+            incidencias_hoy = Emergencia.objects.filter(
+                conductor__colegio_id=colegio_id,
+                creado_en__range=(inicio_dia, fin_dia),
+            ).count()
+
+            data['colegio_nombre'] = Colegio.objects.filter(
+                pk=colegio_id,
+            ).values_list('nombre', flat=True).first()
+            data['delegados'] = delegados_qs.count()
+            data['operacion_hoy'] = {
+                'rutas_en_recorrido': rutas_en_recorrido.count(),
+                'estudiantes_a_bordo': estudiantes_a_bordo,
+                'recorridos_completados': recorridos_completados,
+                'incidencias': incidencias_hoy,
+            }
+
             embeddings = estudiantes_qs.values_list('embedding_facial', flat=True)
             sin_biometria = sum(1 for emb in embeddings if not (emb and len(emb) == 128))
 
@@ -61,4 +98,3 @@ class DashboardStatsView(APIView):
             data['colegios'] = Colegio.objects.count()
 
         return Response(data, status=status.HTTP_200_OK)
-

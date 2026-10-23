@@ -59,5 +59,4 @@ class FurgonDetailView(APIView):
     def delete(self, request, pk):
         furgon = self.get_object(request, pk)
         furgon.delete()
-        return Response({'message': 'FurgÃƒÂ³n eliminado.'}, status=status.HTTP_204_NO_CONTENT)
-
+        return Response({'message': 'Furgón eliminado.'}, status=status.HTTP_204_NO_CONTENT)

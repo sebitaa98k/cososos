@@ -142,7 +142,7 @@ class ApoderadoDetailView(APIView):
         if email and email.lower().strip() != apoderado.email:
             new_email = email.lower().strip()
             if Usuario.objects.filter(email=new_email).exclude(id=apoderado.id).exists():
-                return Response({'message': 'El correo electrÃƒÂ³nico ya estÃƒÂ¡ registrado.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'message': 'El correo electrónico ya está registrado.'}, status=status.HTTP_400_BAD_REQUEST)
             apoderado.email = new_email
             apoderado.username = new_email
 
@@ -177,27 +177,27 @@ class CambiarPasswordView(APIView):
             raise Http404
 
         if request.user.id != apoderado.id and not request.user.is_staff:
-            return Response({'message': 'No tiene permisos para modificar la contraseÃƒÂ±a de este usuario.'}, status=status.HTTP_403_FORBIDDEN)
+            return Response({'message': 'No tiene permisos para modificar la contraseña de este usuario.'}, status=status.HTTP_403_FORBIDDEN)
 
         password_actual = request.data.get('password_actual', '')
         nueva_password = request.data.get('nueva_password', '')
 
         if not password_actual or not nueva_password:
-            return Response({'message': 'Debe ingresar la contraseÃƒÂ±a actual y la nueva contraseÃƒÂ±a.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message': 'Debe ingresar la contraseña actual y la nueva contraseña.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if not apoderado.check_password(password_actual):
-            return Response({'message': 'La contraseÃƒÂ±a actual es incorrecta.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message': 'La contraseña actual es incorrecta.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if apoderado.check_password(nueva_password) or password_actual == nueva_password:
-            return Response({'message': 'La nueva contraseÃƒÂ±a no puede ser igual a la contraseÃƒÂ±a anterior.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message': 'La nueva contraseña no puede ser igual a la contraseña anterior.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if len(nueva_password) < 6:
-            return Response({'message': 'La nueva contraseÃƒÂ±a debe tener al menos 6 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message': 'La nueva contraseña debe tener al menos 6 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
 
         apoderado.set_password(nueva_password)
         apoderado.save()
 
-        return Response({'message': 'ContraseÃƒÂ±a actualizada exitosamente.'}, status=status.HTTP_200_OK)
+        return Response({'message': 'Contraseña actualizada exitosamente.'}, status=status.HTTP_200_OK)
 
 
     def delete(self, request, apoderado_id):

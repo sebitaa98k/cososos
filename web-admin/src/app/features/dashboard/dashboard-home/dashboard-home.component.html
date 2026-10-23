@@ -1,13 +1,32 @@
 <!-- Vista Principal del Dashboard -->
 <div class="dashboard-page fade-in">
-  <!-- Título y subtítulo del panel -->
   <div class="dashboard-header">
-    <h2>Panel Principal</h2>
-    <p>Resumen general del sistema de transporte escolar</p>
+    <div>
+      <h2>Dashboard</h2>
+      @if (colegioNombre()) {
+        <p>Resumen general de la operación de {{ colegioNombre() }}</p>
+      } @else {
+        <p>Resumen general del sistema de transporte escolar</p>
+      }
+    </div>
+    <div class="dashboard-date" aria-live="polite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+        <path d="M16 2v4M8 2v4M3 10h18"></path>
+      </svg>
+      <div>
+        <strong>{{ fechaActual() }}</strong>
+        <span>Última actualización: {{ horaActualizacion() }}</span>
+      </div>
+    </div>
   </div>
 
-  <!-- Rejilla de tarjetas de resumen (Métricas) -->
-  <div class="stats-grid">
+  <section class="records-section" aria-labelledby="records-title">
+    <div class="records-heading">
+      <h3 id="records-title">{{ colegioNombre() ? 'Registros del colegio' : 'Registros generales' }}</h3>
+      <p>Acceso rápido a la información principal</p>
+    </div>
+    <div class="stats-grid">
     @for (stat of stats(); track stat.title) {
       <div class="stat-card glass-panel clickable" [routerLink]="stat.route" title="Ver {{ stat.title }}">
         <!-- Icono representativo con color de acento -->
@@ -62,6 +81,12 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
               </svg>
             }
+            @case ('shield') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            }
           }
         </div>
 
@@ -72,11 +97,12 @@
         </div>
       </div>
     }
-  </div>
+    </div>
+  </section>
 
   <!-- Sección Alertas y Pendientes (Exclusivo para Admin Colegio) -->
   @if (alertas()) {
-    <div class="alerts-section">
+    <div class="alerts-section" [class.all-clear-section]="totalAlertas() === 0">
       <div class="section-header">
         <div class="section-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -276,5 +302,59 @@
         }
       </div>
     </div>
+  }
+
+  @if (operacionHoy(); as operacion) {
+    <section class="operation-section" aria-labelledby="operation-title">
+      <div class="operation-heading">
+        <div>
+          <h3 id="operation-title">Operación de hoy</h3>
+          <p>Estado actual del transporte escolar en este colegio</p>
+        </div>
+      </div>
+
+      <div class="operation-grid">
+        <article class="operation-item routes">
+          <div class="operation-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="15" rx="3"></rect>
+              <path d="M3 11h18M7 19v2M17 19v2"></path>
+            </svg>
+          </div>
+          <div><strong>{{ operacion.rutas_en_recorrido }}</strong><span>Rutas en recorrido</span></div>
+        </article>
+
+        <article class="operation-item students">
+          <div class="operation-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </div>
+          <div><strong>{{ operacion.estudiantes_a_bordo }}</strong><span>Estudiantes a bordo</span></div>
+        </article>
+
+        <article class="operation-item completed">
+          <div class="operation-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <path d="m8 12 3 3 5-6"></path>
+            </svg>
+          </div>
+          <div><strong>{{ operacion.recorridos_completados }}</strong><span>Recorridos completados hoy</span></div>
+        </article>
+
+        <article class="operation-item incidents">
+          <div class="operation-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v6l4 2"></path>
+            </svg>
+          </div>
+          <div><strong>{{ operacion.incidencias }}</strong><span>Incidencias de hoy</span></div>
+        </article>
+      </div>
+    </section>
   }
 </div>

@@ -21,6 +21,14 @@ export class DelegadoFormComponent implements OnInit {
   sedes: Sede[] = [];
   sedesCargadas = false;
 
+  get tituloFormulario(): string {
+    const esDelegadoColegio = this.delegadoForm?.value.tipo_delegado === 'sede';
+    if (this.isEditMode) {
+      return esDelegadoColegio ? 'Editar delegado del colegio' : 'Editar persona autorizada';
+    }
+    return esDelegadoColegio ? 'Registrar delegado del colegio' : 'Registrar persona autorizada';
+  }
+
   constructor(
     private fb: FormBuilder,
     private router: Router,

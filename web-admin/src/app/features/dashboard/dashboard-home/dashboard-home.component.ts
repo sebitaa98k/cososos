@@ -25,12 +25,22 @@ export interface DashboardAlerts {
 
 export interface DashboardStatsResponse {
   colegios?: number;
+  colegio_nombre?: string | null;
   estudiantes: number;
   conductores: number;
   apoderados: number;
   furgones: number;
   rutas: number;
+  delegados?: number;
   alertas?: DashboardAlerts;
+  operacion_hoy?: DashboardOperation;
+}
+
+export interface DashboardOperation {
+  rutas_en_recorrido: number;
+  estudiantes_a_bordo: number;
+  recorridos_completados: number;
+  incidencias: number;
 }
 
 @Component({
@@ -42,6 +52,7 @@ export interface DashboardStatsResponse {
 })
 export class DashboardHomeComponent implements OnInit, OnDestroy {
   private subscription?: Subscription;
+  private clockSubscription?: Subscription;
   private readonly apiUrl = 'http://127.0.0.1:8000/api/dashboard/stats/';
   private colegioService = inject(ColegioService);
   protected authService = inject(AuthService);
@@ -49,6 +60,27 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
 
   isAdminColegio = computed(() => this.authService.currentUser()?.role === 'ADMIN_COLEGIO');
   alertas = signal<DashboardAlerts | null>(null);
+  operacionHoy = signal<DashboardOperation | null>(null);
+  colegioNombre = signal<string | null>(this.authService.currentUser()?.colegioNombre ?? null);
+  ahora = signal(new Date());
+  ultimaActualizacion = signal<Date | null>(null);
+
+  fechaActual = computed(() => new Intl.DateTimeFormat('es-CL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(this.ahora()));
+
+  horaActualizacion = computed(() => {
+    const fecha = this.ultimaActualizacion();
+    return fecha ? new Intl.DateTimeFormat('es-CL', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).format(fecha) : '--:--:--';
+  });
 
   totalAlertas = computed(() => {
     const a = this.alertas();
@@ -116,6 +148,8 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
       next: (data) => this.processStatsResponse(data),
       error: (err) => console.error('Error al actualizar estadísticas del dashboard:', err)
     });
+
+    this.clockSubscription = timer(0, 1000).subscribe(() => this.ahora.set(new Date()));
   }
 
   ngOnDestroy(): void {
@@ -123,6 +157,7 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
     if (this.subscription) {
       this.subscription.unsubscribe();
     }
+    this.clockSubscription?.unsubscribe();
   }
 
   private fetchStatsNow(): void {
@@ -135,10 +170,17 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
   private processStatsResponse(data: DashboardStatsResponse): void {
     if (!data) return;
 
+    this.ultimaActualizacion.set(new Date());
+    if (data.colegio_nombre) {
+      this.colegioNombre.set(data.colegio_nombre);
+    }
+
     if (data.alertas && (this.isAdminColegio() || this.colegioService.selectedColegioId())) {
       this.alertas.set(data.alertas);
+      this.operacionHoy.set(data.operacion_hoy ?? null);
     } else {
       this.alertas.set(null);
+      this.operacionHoy.set(null);
     }
 
     const newCards: StatCard[] = [];
@@ -163,7 +205,17 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
       { key: 'apoderados', title: 'Apoderados', count: data.apoderados ?? 0, icon: 'users', colorClass: 'purple', route: '/apoderados' }
     );
 
+    if (data.delegados !== undefined && data.delegados !== null) {
+      newCards.push({
+        key: 'delegados',
+        title: 'Delegados',
+        count: data.delegados,
+        icon: 'shield',
+        colorClass: 'primary',
+        route: '/delegados'
+      });
+    }
+
     this.stats.set(newCards);
   }
 }
-

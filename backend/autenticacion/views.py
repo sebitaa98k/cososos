@@ -10,12 +10,12 @@ class LoginView(APIView):
             token, _ = Token.objects.get_or_create(user=usuario)
             user_data = UsuarioResponseSerializer(usuario).data
             return Response({
-                'message': 'Inicio de sesiÃƒÂ³n exitoso.',
+                'message': 'Inicio de sesión exitoso.',
                 'token': token.key,
                 'usuario': user_data
             }, status=status.HTTP_200_OK)
         return Response({
-            'message': 'Error en inicio de sesiÃƒÂ³n.',
+            'message': 'Error en inicio de sesión.',
             'errors': serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
 
@@ -28,13 +28,13 @@ class AdminLoginView(APIView):
         if serializer.is_valid():
             usuario = serializer.validated_data['user']
 
-            # RESTRICCIÃƒâ€œN EXCLUSIVA A ROLES ADMINISTRATIVOS
+            # RESTRICCIÓN EXCLUSIVA A ROLES ADMINISTRATIVOS
             if usuario.rol not in ['admin_plataforma', 'admin_colegio'] and not usuario.is_superuser and not usuario.is_staff:
                 return Response({
                     'message': 'Acceso denegado. Este portal es exclusivo para usuarios administrativos.'
                 }, status=status.HTTP_403_FORBIDDEN)
 
-            # Para admin_colegio, verificar asignaciÃƒÂ³n a colegio
+            # Para admin_colegio, verificar asignación a colegio
             if usuario.rol == 'admin_colegio' and not usuario.colegio_id:
                 return Response({
                     'message': 'El usuario administrador no tiene un colegio asignado.'
@@ -43,7 +43,7 @@ class AdminLoginView(APIView):
             token, _ = Token.objects.get_or_create(user=usuario)
             user_data = UsuarioResponseSerializer(usuario).data
             return Response({
-                'message': 'Inicio de sesiÃƒÂ³n administrativo exitoso.',
+                'message': 'Inicio de sesión administrativo exitoso.',
                 'token': token.key,
                 'usuario': user_data
             }, status=status.HTTP_200_OK)
@@ -64,7 +64,7 @@ class SolicitarRecuperacionView(APIView):
         if not email:
             return Response(
                 {
-                    'message': 'Ingresa tu correo electrÃƒÂ³nico.'
+                    'message': 'Ingresa tu correo electrónico.'
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
@@ -75,7 +75,7 @@ class SolicitarRecuperacionView(APIView):
             return Response(
                 {
                     'message':
-                        'El servicio de correo no estÃƒÂ¡ configurado.'
+                        'El servicio de correo no está configurado.'
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
@@ -122,7 +122,7 @@ class SolicitarRecuperacionView(APIView):
                             </h1>
 
                             <h2>
-                                Recuperar contraseÃƒÂ±a
+                                Recuperar contraseña
                             </h2>
 
                             <p>
@@ -162,7 +162,7 @@ class SolicitarRecuperacionView(APIView):
                             </p>
 
                             <p>
-                                Tu ruta escolar, mas segura. Ã°Å¸Å¡Å’
+                                Tu ruta escolar, más segura. 🚌
                             </p>
 
                         </div>
@@ -316,4 +316,3 @@ class ConfirmarRecuperacionView(APIView):
             'message':
                 'Contraseña actualizada correctamente.'
         })
-

@@ -5,8 +5,8 @@
         ← Volver
       </a>
       <div>
-        <h2>{{ isEditMode ? 'Editar Delegado Autorizado' : 'Registrar Nuevo Delegado' }}</h2>
-        <p>{{ isEditMode ? 'Modifica los datos del delegado registrado.' : 'Ingresa los datos personales del delegado. El sistema vinculará automáticamente al alumno si su RUT ya fue registrado por el apoderado.' }}</p>
+        <h2>{{ tituloFormulario }}</h2>
+        <p>{{ isEditMode ? 'Actualiza los datos y el tipo de la persona registrada.' : 'Registra una persona autorizada para retiro o un delegado del establecimiento.' }}</p>
       </div>
     </div>
   </div>
@@ -15,16 +15,51 @@
     <form [formGroup]="delegadoForm" (ngSubmit)="onSubmit()">
 
       <div class="form-grid">
-        <div class="form-group col-span-2">
-          <label for="tipo_delegado">Tipo de delegado</label>
-          <select id="tipo_delegado" formControlName="tipo_delegado">
-            <option value="autorizado">Persona autorizada por apoderado</option>
-            <option value="sede">Inspector / delegado responsable</option>
-          </select>
+        <fieldset class="delegate-type-section col-span-2">
+          <legend>Tipo de delegado</legend>
+          <p class="field-help" id="delegate-type-help">Selecciona el rol que tendrá esta persona dentro de Rutas Seguras.</p>
+
+          <div class="delegate-type-grid" aria-describedby="delegate-type-help">
+            <label class="delegate-type-option">
+              <input type="radio" formControlName="tipo_delegado" value="autorizado" />
+              <span class="delegate-type-card">
+                <span class="delegate-type-icon" aria-hidden="true">
+                  <svg class="delegate-option-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M2 21v-2a7 7 0 0 1 14 0v2"></path>
+                    <path d="m16 11 2 2 4-4"></path>
+                  </svg>
+                </span>
+                <span class="delegate-type-copy">
+                  <strong>Persona autorizada para retiro</strong>
+                  <span>Persona registrada por un apoderado y autorizada para recibir al estudiante.</span>
+                </span>
+                <span class="selection-indicator" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="delegate-type-option">
+              <input type="radio" formControlName="tipo_delegado" value="sede" />
+              <span class="delegate-type-card">
+                <span class="delegate-type-icon" aria-hidden="true">
+                  <svg class="delegate-option-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 21h18M5 21V8l7-5 7 5v13"></path>
+                    <path d="M9 21v-6h6v6M9 10h.01M15 10h.01"></path>
+                  </svg>
+                </span>
+                <span class="delegate-type-copy">
+                  <strong>Delegado del colegio</strong>
+                  <span>Personal del establecimiento autorizado para apoyar la supervisión y entrega de estudiantes.</span>
+                </span>
+                <span class="selection-indicator" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+
           @if (sedesCargadas && sedes.length === 0 && delegadoForm.value.tipo_delegado === 'sede') {
-            <span class="error-text">El inspector quedara asociado al colegio, sin una sede asignada.</span>
+            <span class="context-note">El delegado quedará asociado al colegio, sin una sede específica.</span>
           }
-        </div>
+        </fieldset>
 
         @if (delegadoForm.value.tipo_delegado === 'sede' && sedes.length > 0) {
           <div class="form-group col-span-2">
@@ -116,7 +151,7 @@
           Cancelar
         </button>
         <button type="submit" class="btn-primary" [disabled]="isSubmitting">
-          {{ isSubmitting ? 'Guardando...' : (isEditMode ? 'Actualizar Delegado' : 'Guardar Delegado') }}
+          {{ isSubmitting ? 'Guardando...' : (isEditMode ? 'Actualizar' : 'Registrar') }}
         </button>
       </div>
 

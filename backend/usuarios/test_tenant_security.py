@@ -1,10 +1,14 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from .models import Colegio, Estudiante, PerfilApoderado, Sede, Usuario
+from .models import (
+    Colegio, Emergencia, Estudiante, PerfilApoderado, PerfilConductor,
+    PerfilDelegado, Ruta, Sede, Usuario,
+)
 
 
 class TenantEndpointSecurityTests(TestCase):
@@ -68,3 +72,67 @@ class TenantEndpointSecurityTests(TestCase):
             {'estudiante_id': self.estudiante_b.id}, format='json',
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_dashboard_operacional_aisla_metricas_por_colegio(self):
+        conductor_a_user = Usuario.objects.create_user(
+            username='dashboard-conductor-a@example.com', email='dashboard-conductor-a@example.com',
+            password='Password123!', rol='conductor', colegio=self.colegio_a,
+        )
+        conductor_b_user = Usuario.objects.create_user(
+            username='dashboard-conductor-b@example.com', email='dashboard-conductor-b@example.com',
+            password='Password123!', rol='conductor', colegio=self.colegio_b,
+        )
+        conductor_a = PerfilConductor.objects.create(usuario=conductor_a_user, colegio=self.colegio_a)
+        conductor_b = PerfilConductor.objects.create(usuario=conductor_b_user, colegio=self.colegio_b)
+
+        ruta_a = Ruta.objects.create(
+            nombre='Ruta A en curso', colegio=self.colegio_a,
+            conductor_perfil=conductor_a, estado='en_ruta', iniciada_en=timezone.now(),
+        )
+        ruta_a.estudiantes.add(self.estudiante_a)
+        ruta_a.estudiantes_abordados.add(self.estudiante_a)
+        ruta_b = Ruta.objects.create(
+            nombre='Ruta B en curso', colegio=self.colegio_b,
+            conductor_perfil=conductor_b, estado='en_ruta', iniciada_en=timezone.now(),
+        )
+        ruta_b.estudiantes.add(self.estudiante_b)
+        ruta_b.estudiantes_abordados.add(self.estudiante_b)
+        Ruta.objects.create(
+            nombre='Ruta A finalizada', colegio=self.colegio_a, estado='finalizada',
+            finalizada_en=timezone.now(),
+        )
+        Ruta.objects.create(
+            nombre='Ruta A antigua', colegio=self.colegio_a, estado='finalizada',
+            finalizada_en=timezone.now() - timedelta(days=2),
+        )
+
+        Emergencia.objects.create(
+            conductor=conductor_a, tipo_emergencia='Retraso', descripcion='Incidencia A',
+        )
+        Emergencia.objects.create(
+            conductor=conductor_b, tipo_emergencia='Retraso', descripcion='Incidencia B',
+        )
+
+        delegado_a_user = Usuario.objects.create_user(
+            username='dashboard-delegado-a@example.com', email='dashboard-delegado-a@example.com',
+            password='Password123!', rol='delegado', colegio=self.colegio_a,
+        )
+        delegado_b_user = Usuario.objects.create_user(
+            username='dashboard-delegado-b@example.com', email='dashboard-delegado-b@example.com',
+            password='Password123!', rol='delegado', colegio=self.colegio_b,
+        )
+        PerfilDelegado.objects.create(usuario=delegado_a_user, colegio=self.colegio_a, rut='18.111.111-1')
+        PerfilDelegado.objects.create(usuario=delegado_b_user, colegio=self.colegio_b, rut='18.222.222-2')
+
+        self.autenticar(self.admin_a)
+        response = self.client.get('/api/dashboard/stats/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['colegio_nombre'], self.colegio_a.nombre)
+        self.assertEqual(response.data['delegados'], 1)
+        self.assertEqual(response.data['operacion_hoy'], {
+            'rutas_en_recorrido': 1,
+            'estudiantes_a_bordo': 1,
+            'recorridos_completados': 1,
+            'incidencias': 1,
+        })

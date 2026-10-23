@@ -1,12 +1,12 @@
 <!-- Layout Principal de la Aplicación con Barra Lateral y Cabecera -->
-<div class="app-layout">
+<div class="app-layout" [class.sidebar-collapsed]="sidebarCollapsed()">
   <!-- Fondo oscuro para cierre de menú lateral en dispositivos móviles -->
   @if (sidebarOpen()) {
     <div class="sidebar-backdrop" (click)="closeSidebar()"></div>
   }
 
   <!-- BARRA LATERAL (Side Menu) -->
-  <aside class="sidebar" [class.open]="sidebarOpen()">
+  <aside class="sidebar" [class.open]="sidebarOpen()" [class.collapsed]="sidebarCollapsed()">
     <!-- Cabecera del Sidebar con Nombre de la Plataforma -->
     <div class="sidebar-header">
       <div class="brand">
@@ -30,6 +30,20 @@
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
       </button>
+      <button
+        class="collapse-sidebar-btn"
+        type="button"
+        (click)="toggleSidebarCollapsed()"
+        [attr.aria-label]="sidebarCollapsed() ? 'Desplegar menú' : 'Colapsar menú'"
+        [attr.title]="sidebarCollapsed() ? 'Desplegar menú' : 'Colapsar menú'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          @if (sidebarCollapsed()) {
+            <polyline points="9 18 15 12 9 6"></polyline>
+          } @else {
+            <polyline points="15 18 9 12 15 6"></polyline>
+          }
+        </svg>
+      </button>
     </div>
 
     <!-- Navegación: Botones del Side Menu -->
@@ -42,6 +56,7 @@
             [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
             class="nav-link"
             (click)="closeSidebar()"
+            [attr.title]="sidebarCollapsed() ? item.label : null"
           >
             <div class="nav-link-content">
               <span class="nav-icon">
@@ -172,35 +187,25 @@
         <!-- Selector Global de Colegio (SOLO VISIBLE PARA ADMINISTRADOR DE PLATAFORMA) -->
         @if (esAdminPlataforma()) {
           <div class="colegio-selector-wrapper">
-            <label for="colegio-context-select" class="selector-label">🏫 Colegio Contexto:</label>
+            <label for="colegio-context-select" class="selector-label" aria-label="Contexto de colegio">🏫</label>
             <select
               id="colegio-context-select"
               class="colegio-select"
               [ngModel]="colegioService.selectedColegioId()"
               (change)="onColegioChange($event)"
             >
-              <option [value]="null">🏢 Todos los Colegios (Global)</option>
+              <option [value]="null">Todos los colegios</option>
               @for (col of colegioService.colegiosList(); track col.id) {
-                <option [value]="col.id">🏫 {{ col.nombre }}</option>
+                <option [value]="col.id">{{ col.nombre }}</option>
               }
             </select>
           </div>
         } @else if (user()?.role === 'ADMIN_COLEGIO') {
           <!-- Badge estático para Administrador de Colegio (SIN SELECTOR) -->
           <div class="colegio-badge-wrapper">
-            <span class="colegio-badge">🏫 Colegio: <strong>{{ user()?.colegioNombre || 'Mi Colegio' }}</strong></span>
+            <span class="colegio-badge"><span aria-hidden="true">🏫</span> <strong>{{ user()?.colegioNombre || 'Mi Colegio' }}</strong></span>
           </div>
         }
-
-        <div class="header-user">
-          <div class="header-user-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
-            </svg>
-          </div>
-          <span>{{ user()?.name || 'Administrador' }}</span>
-        </div>
       </div>
     </header>
 

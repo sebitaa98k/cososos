@@ -80,11 +80,6 @@
 
       </div>
 
-      <p class="section-description">
-        Toma o selecciona una foto frontal del rostro. La imagen se guardará de forma privada y se
-        usará para crear la biometría del estudiante.
-      </p>
-
       <div class="photo-upload">
         @if (vistaPreviaFoto) {
           <img [src]="vistaPreviaFoto" alt="Vista previa de la foto seleccionada">
@@ -95,17 +90,23 @@
           <ion-icon name="camera-outline"></ion-icon>
         }
 
-        <div>
-          <strong>Foto y biometría del estudiante <span>(obligatoria)</span></strong>
-          <p>Usa la cámara o selecciona una imagen JPG, PNG o WebP de hasta 5 MB. Debe aparecer un solo rostro.</p>
+        <div class="photo-content">
+          <div class="photo-heading">
+            <strong>Foto del estudiante</strong>
+            <span>Necesaria para el reconocimiento facial</span>
+          </div>
+          <p class="photo-description">Agrega una foto frontal, clara y con un solo rostro.</p>
           @if (!camaraAbierta) {
-            <ion-button class="photo-button" type="button" (click)="abrirCamara()">
-              <ion-icon name="camera-outline" slot="start"></ion-icon>
-              {{ vistaPreviaFoto ? 'Volver a tomar foto' : 'Abrir cámara' }}
-            </ion-button>
-            <ion-button class="photo-button" fill="outline" type="button" (click)="archivoFoto.click()">
-              Seleccionar desde galería
-            </ion-button>
+            <div class="photo-actions">
+              <ion-button class="photo-button" type="button" (click)="abrirCamara()">
+                <ion-icon name="camera-outline" slot="start"></ion-icon>
+                Tomar foto
+              </ion-button>
+              <ion-button class="photo-button photo-button-secondary" type="button" (click)="archivoFoto.click()">
+                <ion-icon name="images-outline" slot="start"></ion-icon>
+                Elegir de galería
+              </ion-button>
+            </div>
             <input
               #archivoFoto
               class="photo-input"
@@ -113,6 +114,7 @@
               accept="image/jpeg,image/png,image/webp"
               (change)="seleccionarFoto($event)">
           }
+          <small class="photo-formats">JPG, PNG o WebP · Máximo 5 MB</small>
         </div>
       </div>
 

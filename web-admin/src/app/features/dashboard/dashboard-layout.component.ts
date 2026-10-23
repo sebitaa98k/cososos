@@ -23,6 +23,7 @@ export class DashboardLayoutComponent implements OnInit {
   protected colegioService = inject(ColegioService);
 
   sidebarOpen = signal(false);
+  sidebarCollapsed = signal(false);
 
   user = computed(() => this.authService.currentUser());
   esAdminPlataforma = computed(() => {
@@ -37,21 +38,35 @@ export class DashboardLayoutComponent implements OnInit {
 
     if (this.esAdminPlataforma()) {
       baseNav.push({ label: 'Colegios', route: '/colegios', icon: 'building' });
+      baseNav.push(
+        { label: 'Estudiantes', route: '/estudiantes', icon: 'graduation-cap' },
+        { label: 'Apoderados', route: '/apoderados', icon: 'users' },
+        { label: 'Conductores', route: '/conductores', icon: 'steering-wheel' },
+        { label: 'Delegados', route: '/delegados', icon: 'shield' },
+        { label: 'Furgones', route: '/furgones', icon: 'bus' },
+        { label: 'Rutas', route: '/rutas', icon: 'map-pin' }
+      );
+    } else {
+      baseNav.push(
+        { label: 'Apoderados', route: '/apoderados', icon: 'users' },
+        { label: 'Estudiantes', route: '/estudiantes', icon: 'graduation-cap' },
+        { label: 'Conductores', route: '/conductores', icon: 'steering-wheel' },
+        { label: 'Furgones', route: '/furgones', icon: 'bus' },
+        { label: 'Rutas', route: '/rutas', icon: 'map-pin' },
+        { label: 'Delegados', route: '/delegados', icon: 'shield' }
+      );
     }
-
-    baseNav.push(
-      { label: 'Estudiantes', route: '/estudiantes', icon: 'graduation-cap' },
-      { label: 'Apoderados', route: '/apoderados', icon: 'users' },
-      { label: 'Conductores', route: '/conductores', icon: 'steering-wheel' },
-      { label: 'Delegados', route: '/delegados', icon: 'shield' },
-      { label: 'Furgones', route: '/furgones', icon: 'bus' },
-      { label: 'Rutas', route: '/rutas', icon: 'map-pin' }
-    );
 
     return baseNav;
   });
 
   ngOnInit(): void {
+    try {
+      this.sidebarCollapsed.set(localStorage.getItem(this.sidebarStorageKey()) === 'true');
+    } catch {
+      this.sidebarCollapsed.set(false);
+    }
+
     if (this.esAdminPlataforma()) {
       void this.colegioService.getColegios().catch(error => {
         console.error('No fue posible cargar el selector global de colegios:', error);
@@ -72,11 +87,24 @@ export class DashboardLayoutComponent implements OnInit {
     this.sidebarOpen.update(val => !val);
   }
 
+  toggleSidebarCollapsed(): void {
+    this.sidebarCollapsed.update(value => !value);
+    try {
+      localStorage.setItem(this.sidebarStorageKey(), String(this.sidebarCollapsed()));
+    } catch {
+      // El layout sigue funcionando aunque el navegador bloquee localStorage.
+    }
+  }
+
   closeSidebar(): void {
     this.sidebarOpen.set(false);
   }
 
   logout(): void {
     this.authService.logout();
+  }
+
+  private sidebarStorageKey(): string {
+    return `rutas-seguras:sidebar-collapsed:${this.user()?.role || 'admin'}`;
   }
 }

@@ -543,10 +543,10 @@ ion-textarea {
 
 .photo-upload {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 16px;
   margin: -5px 0 20px;
-  padding: 14px;
+  padding: 18px;
   border: 1px dashed var(--borde);
   border-radius: 15px;
   background: var(--fondo);
@@ -572,37 +572,73 @@ ion-textarea {
   object-fit: cover;
 }
 
-.photo-upload > div {
+.photo-content {
   min-width: 0;
   flex: 1;
 }
 
-.photo-upload strong {
+.photo-heading strong {
   display: block;
   color: var(--texto-principal);
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.3;
 }
 
-.photo-upload strong span,
-.photo-upload p {
-  color: var(--texto-secundario);
+.photo-heading span {
+  display: block;
+  margin-top: 2px;
+  color: var(--verde-rutas);
   font-size: 11px;
+  font-weight: 600;
+}
+
+.photo-description {
+  color: var(--texto-secundario);
+  font-size: 12px;
   font-weight: 400;
 }
 
-.photo-upload p {
-  margin: 4px 0 9px;
+.photo-description {
+  margin: 9px 0 12px;
+  line-height: 1.45;
+}
+
+.photo-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .photo-button {
-  display: inline-block;
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: var(--verde-rutas);
-  color: #fff;
-  cursor: pointer;
+  min-width: 0;
+  min-height: 38px;
+  margin: 0;
+  --background: var(--verde-rutas);
+  --background-hover: var(--verde-rutas-oscuro);
+  --background-activated: var(--verde-rutas-oscuro);
+  --color: #fff;
+  --border-radius: 10px;
+  --box-shadow: none;
+  --padding-start: 12px;
+  --padding-end: 12px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 650;
+  text-transform: none;
+}
+
+.photo-button-secondary {
+  --background: var(--verde-suave);
+  --background-hover: #dcece9;
+  --background-activated: #dcece9;
+  --color: var(--verde-rutas-oscuro);
+}
+
+.photo-formats {
+  display: block;
+  margin-top: 10px;
+  color: var(--texto-secundario);
+  font-size: 10px;
+  line-height: 1.3;
 }
 
 .photo-input {
@@ -612,10 +648,32 @@ ion-textarea {
   opacity: 0;
 }
 
-.photo-upload ion-button {
-  --padding-start: 0;
-  --padding-end: 0;
-  margin: 0;
+.photo-upload > ion-button {
+  margin: -6px -6px 0 -8px;
+}
+
+@media (max-width: 430px) {
+  .photo-upload {
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .photo-upload > ion-icon,
+  .photo-upload img {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+  }
+
+  .photo-upload > ion-icon {
+    padding: 13px;
+    font-size: 26px;
+  }
+
+  .photo-actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 
 .camera-capture-panel {

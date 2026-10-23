@@ -190,7 +190,7 @@ class DelegadoAdminDetailView(APIView):
         if email and email.lower().strip() != delegado.email:
             new_email = email.lower().strip()
             if Usuario.objects.filter(email=new_email).exclude(id=delegado.id).exists():
-                return Response({'message': 'El correo electrÃƒÂ³nico ya estÃƒÂ¡ registrado.'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'message': 'El correo electrónico ya está registrado.'}, status=status.HTTP_400_BAD_REQUEST)
             delegado.email = new_email
             delegado.username = new_email
 
@@ -267,4 +267,3 @@ class DelegadoDesvincularEstudianteView(APIView):
         return Response({
             'message': f'Estudiante {estudiante.nombre} {estudiante.apellido} desvinculado exitosamente.'
         }, status=status.HTTP_200_OK)
-

@@ -64,6 +64,8 @@
     5px 0 25px rgba(30, 75, 69, 0.10);
 
   transition:
+    width 0.3s ease,
+    min-width 0.3s ease,
     transform 0.3s ease;
 }
 
@@ -73,6 +75,7 @@
 ========================================= */
 
 .sidebar-header {
+  position: relative;
   min-height: 86px;
 
   display: flex;
@@ -82,6 +85,37 @@
   padding: 20px 20px;
 
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.collapse-sidebar-btn {
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: var(--rs-sidebar-dark);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(20, 65, 60, 0.22);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.collapse-sidebar-btn:hover {
+  background: #1d4541;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.collapse-sidebar-btn svg {
+  width: 17px;
+  height: 17px;
 }
 
 .brand {
@@ -228,8 +262,11 @@
 }
 
 .nav-label {
+  overflow: hidden;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
 }
 
 .nav-link:hover {
@@ -389,6 +426,68 @@
 
   display: flex;
   flex-direction: column;
+
+  transition: width 0.3s ease, margin-left 0.3s ease;
+}
+
+@media (min-width: 701px) {
+  .sidebar.collapsed {
+    width: 82px;
+    min-width: 82px;
+  }
+
+  .sidebar.collapsed .sidebar-header {
+    justify-content: center;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .sidebar.collapsed .brand {
+    justify-content: center;
+  }
+
+  .sidebar.collapsed .brand-info,
+  .sidebar.collapsed .nav-label,
+  .sidebar.collapsed .user-details,
+  .sidebar.collapsed .logout-btn span {
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sidebar.collapsed .sidebar-nav-container {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .sidebar.collapsed .nav-link-content {
+    justify-content: center;
+    gap: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .sidebar.collapsed .sidebar-footer {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .sidebar.collapsed .user-card {
+    justify-content: center;
+    gap: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .sidebar.collapsed .logout-btn {
+    gap: 0;
+    padding: 0;
+  }
+
+  .app-layout.sidebar-collapsed .main-wrapper {
+    width: calc(100% - 82px);
+    margin-left: 82px;
+  }
 }
 
 
@@ -433,38 +532,63 @@
 .header-right {
   display: flex;
   align-items: center;
+  min-width: 0;
+  margin-left: 40px;
 }
 
-.header-user {
+.colegio-selector-wrapper,
+.colegio-badge {
   display: flex;
   align-items: center;
-
-  gap: 9px;
-
-  color: var(--rs-text);
-
+  gap: 10px;
+  min-width: 0;
+  color: var(--rs-text-dark);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
 }
 
-.header-user-icon {
-  width: 36px;
-  height: 36px;
+.selector-label {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 1;
+}
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.colegio-select {
+  width: clamp(190px, 24vw, 300px);
+  height: 40px;
+  min-width: 0;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--rs-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--rs-background);
+  color: var(--rs-text-dark);
+  font: inherit;
+  cursor: pointer;
+}
 
-  color: var(--rs-primary);
+.colegio-select:focus {
+  border-color: var(--rs-primary);
+  box-shadow: 0 0 0 3px rgba(63, 129, 120, 0.12);
+}
 
+.colegio-badge-wrapper {
+  min-width: 0;
+}
+
+.colegio-badge {
+  max-width: min(42vw, 440px);
+  padding: 9px 14px;
+  border: 1px solid var(--rs-border);
+  border-radius: 10px;
   background: var(--rs-primary-light);
-
-  border-radius: 50%;
+  color: var(--rs-primary-dark);
 }
 
-.header-user-icon svg {
-  width: 18px;
-  height: 18px;
+.colegio-badge strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 
@@ -574,6 +698,10 @@
     display: flex;
   }
 
+  .collapse-sidebar-btn {
+    display: none;
+  }
+
   .main-wrapper {
     width: 100%;
 
@@ -594,13 +722,25 @@
     font-size: 13px;
   }
 
-  .header-user span {
-    display: none;
+  .header-right {
+    margin-left: 14px;
   }
 
-  .header-user-icon {
-    width: 35px;
-    height: 35px;
+  .colegio-badge {
+    max-width: 42vw;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .colegio-selector-wrapper {
+    gap: 6px;
+  }
+
+  .colegio-select {
+    width: min(42vw, 210px);
+    height: 36px;
+    padding-left: 9px;
+    font-size: 11px;
   }
 
   .content-container {
@@ -634,5 +774,20 @@
 
   .content-container {
     padding: 16px 12px;
+  }
+
+  .header-title {
+    max-width: 115px;
+    line-height: 1.15;
+  }
+
+  .selector-label {
+    display: none;
+  }
+
+  .colegio-select,
+  .colegio-badge {
+    max-width: 40vw;
+    width: 40vw;
   }
 }

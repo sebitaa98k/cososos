@@ -167,7 +167,7 @@ class EstudianteDetailView(APIView):
 
         serializer.save()
         return Response({
-            'message': 'InformaciÃƒÂ³n del estudiante actualizada.',
+            'message': 'Información del estudiante actualizada.',
             'estudiante': EstudianteSerializer(estudiante).data
         }, status=status.HTTP_200_OK)
 
@@ -181,7 +181,7 @@ class EstudianteDetailView(APIView):
 
 
 class EstudianteFotoView(APIView):
-    """Entrega la foto privada solo al apoderado dueÃƒÂ±o del estudiante."""
+    """Entrega la foto privada solo al apoderado dueño del estudiante."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request, estudiante_id):
@@ -206,13 +206,13 @@ class EstudianteFotoView(APIView):
 
 
 
-##RECUPERAR CONTRASEÃƒâ€˜A
+## RECUPERAR CONTRASEÑA
 
 class RegistrarRostroView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, estudiante_id):
-        # 1. Obtener los bytes de la imagen (vÃƒÂ­a archivo subido multipart o string base64)
+        # 1. Obtener los bytes de la imagen (vía archivo subido multipart o string base64)
         imagen_bytes = None
 
         archivo = request.FILES.get('foto') or request.FILES.get('imagen')
@@ -237,7 +237,7 @@ class RegistrarRostroView(APIView):
 
         if not imagen_bytes:
             return Response(
-                {'message': 'Se requiere seleccionar una fotografÃƒÂ­a para generar el registro biomÃƒÂ©trico.'},
+                {'message': 'Se requiere seleccionar una fotografía para generar el registro biométrico.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -292,7 +292,7 @@ class RegistrarRostroView(APIView):
             estudiante.foto.storage.delete(foto_anterior)
 
         return Response({
-            'message': f"Ã‚Â¡Rostro de {estudiante.nombre} {estudiante.apellido} procesado y vector biomÃƒÂ©trico guardado exitosamente!",
+            'message': f"¡Rostro de {estudiante.nombre} {estudiante.apellido} procesado y vector biométrico guardado exitosamente!",
             'estudiante_id': estudiante.id,
             'tiene_biometria': True,
             'pipeline_biometrico': BIOMETRIC_PIPELINE_VERSION,

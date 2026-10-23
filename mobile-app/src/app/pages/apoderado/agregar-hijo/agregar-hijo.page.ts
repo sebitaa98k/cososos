@@ -23,6 +23,7 @@ import {
   menuOutline,
   alertCircleOutline,
   cameraOutline,
+  imagesOutline,
   closeOutline
 } from 'ionicons/icons';
 
@@ -43,6 +44,7 @@ addIcons({
   menuOutline,
   alertCircleOutline,
   cameraOutline,
+  imagesOutline,
   closeOutline
 });
 
@@ -124,7 +126,7 @@ export class AgregarHijoPage implements OnInit {
     private estudianteService: EstudianteService,
     private toastController: ToastController
   ) {
-    addIcons({ menuOutline, alertCircleOutline, cameraOutline, closeOutline });
+    addIcons({ menuOutline, alertCircleOutline, cameraOutline, imagesOutline, closeOutline });
   }
 
   ngOnInit() {

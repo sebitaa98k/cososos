@@ -19,7 +19,7 @@ class RegistrarFCMTokenView(APIView):
 
     def post(self, request):
         token = request.data.get('token', '').strip()
-        device_name = request.data.get('device_name', 'Dispositivo MÃƒÂ³vil').strip()
+        device_name = request.data.get('device_name', 'Dispositivo Móvil').strip()
 
         if not token:
             return Response({'message': 'El token FCM es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -117,7 +117,7 @@ class MarcarTodasNotificacionesLeidasView(APIView):
             ]
             Notificacion.objects.filter(estudiante_id__in=est_ids, leido=False).update(leido=True)
 
-        return Response({'message': 'Todas las notificaciones han sido marcadas como leÃƒÂ­das.'}, status=status.HTTP_200_OK)
+        return Response({'message': 'Todas las notificaciones han sido marcadas como leídas.'}, status=status.HTTP_200_OK)
 
 
 class EliminarNotificacionView(APIView):
@@ -170,7 +170,7 @@ class AvisoSistemaView(APIView):
 
     def post(self, request):
         titulo = request.data.get('titulo', 'Aviso del Sistema').strip()
-        mensaje = request.data.get('mensaje', 'Estimado apoderado, se recuerda mantener actualizada la informaciÃƒÂ³n de retiro.').strip()
+        mensaje = request.data.get('mensaje', 'Estimado apoderado, se recuerda mantener actualizada la información de retiro.').strip()
 
         colegio_id = get_colegio_id_for_request(request)
         apoderados = PerfilApoderado.objects.all()
@@ -180,7 +180,7 @@ class AvisoSistemaView(APIView):
         for apoderado in apoderados:
             crear_y_despachar_notificacion(
                 apoderado=apoderado,
-                titulo=f"Ã°Å¸â€œÂ¢ {titulo}",
+                titulo=f"📢 {titulo}",
                 mensaje=mensaje,
                 tipo="aviso_sistema"
             )
