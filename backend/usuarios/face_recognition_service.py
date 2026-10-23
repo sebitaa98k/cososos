@@ -13,6 +13,7 @@ from .biometric_config import (
     YUNET_TOP_K,
 )
 from .models import Estudiante, PerfilApoderado, PerfilDelegado, Ruta
+from .autorizaciones import autorizado_para_estudiante, perfiles_receptores_autorizados
 
 # Rutas absolutas a los modelos ONNX dentro del backend
 BASE_PATH = getattr(settings, 'BASE_DIR', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -204,12 +205,13 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
         return {
             'coincidencia': False,
             'motivo': 'no_rostro_detectado',
+            'requiere_verificacion_alternativa': True,
             'mensaje': 'No se detectó ningún rostro claro en la captura. Por favor, vuelve a enfocar.'
         }
 
     # La busqueda queda acotada a la ruta realmente iniciada por el conductor.
     ruta_activa = (
-        Ruta.objects.prefetch_related('estudiantes__apoderado__usuario')
+        Ruta.objects.select_related('colegio', 'furgon__colegio').prefetch_related('estudiantes__apoderado__usuario')
         .filter(conductor_perfil=conductor_perfil, estado='en_ruta')
         .order_by('id')
         .first()
@@ -221,7 +223,33 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
             'mensaje': 'El conductor no tiene una ruta iniciada para realizar la verificación.'
         }
 
+    if (
+        conductor_perfil.colegio_id
+        and ruta_activa.colegio_id != conductor_perfil.colegio_id
+    ):
+        return {
+            'coincidencia': False,
+            'motivo': 'ruta_fuera_de_colegio',
+            'mensaje': 'La ruta activa no corresponde al colegio del conductor.'
+        }
+
+    # El modelo asigna el furgón a la ruta, no directamente al conductor. La
+    # consistencia disponible es que ambos pertenezcan al mismo colegio.
+    if (
+        ruta_activa.furgon_id
+        and ruta_activa.colegio_id
+        and ruta_activa.furgon.colegio_id
+        and ruta_activa.furgon.colegio_id != ruta_activa.colegio_id
+    ):
+        return {
+            'coincidencia': False,
+            'motivo': 'furgon_fuera_de_ruta',
+            'mensaje': 'El furgón asignado no corresponde al colegio de la ruta activa.'
+        }
+
     estudiantes_ruta = ruta_activa.estudiantes.select_related('apoderado__usuario', 'colegio').all()
+    if ruta_activa.colegio_id:
+        estudiantes_ruta = estudiantes_ruta.filter(colegio_id=ruta_activa.colegio_id)
     if not estudiantes_ruta.exists():
         return {
             'coincidencia': False,
@@ -271,28 +299,23 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
                         'colegio_id': est.colegio_id,
                         'curso': est.curso,
                         'relacion': 'Apoderado Titular'
+                        , 'perfil_id': apoderado.id
                     })
 
-            # Delegado autorizado por RUT (si existe)
-            if est.rut_persona_autorizada:
-                delegado = PerfilDelegado.objects.filter(rut=est.rut_persona_autorizada).first()
-                if delegado:
-                    emb = _obtener_embedding_actualizado(engine, delegado)
-
-                    if emb:
-                        candidatos.append({
-                            'tipo': 'DELEGADO',
-                            'objeto': delegado,
-                            'embedding': emb,
-                            'nombre': est.persona_autorizada or (delegado.usuario.get_full_name() or delegado.usuario.email),
-                            'rut': delegado.rut,
-                            'estudiante_id': est.id,
-                            'estudiante_nombre': f"{est.nombre} {est.apellido}",
-                            'colegio': str(est.colegio) if est.colegio else '',
-                            'colegio_id': est.colegio_id,
-                            'curso': est.curso,
-                            'relacion': 'Delegado Autorizado'
-                        })
+            for delegado in perfiles_receptores_autorizados(est):
+                autorizacion = autorizado_para_estudiante(est, delegado)
+                emb = _obtener_embedding_actualizado(engine, delegado)
+                if autorizacion and emb:
+                    candidatos.append({
+                        'tipo': 'DELEGADO', 'objeto': delegado, 'embedding': emb,
+                        'nombre': autorizacion['nombre'], 'rut': autorizacion['rut'],
+                        'perfil_id': delegado.id, 'estudiante_id': est.id,
+                        'estudiante_nombre': f"{est.nombre} {est.apellido}",
+                        'colegio': str(est.colegio) if est.colegio else '',
+                        'colegio_id': est.colegio_id, 'curso': est.curso,
+                        'relacion': ('Delegado Institucional' if autorizacion['tipo'] == 'delegado_institucional'
+                                     else 'Persona Autorizada')
+                    })
 
     if not candidatos:
         return {
@@ -350,6 +373,7 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
             'tipo_identificado': mejor_coincidencia['tipo'],
             'nombre_identificado': mejor_coincidencia['nombre'],
             'rut_identificado': mejor_coincidencia.get('rut', ''),
+            'perfil_id': mejor_coincidencia.get('perfil_id'),
             'estudiante_id': mejor_coincidencia['estudiante_id'],
             'estudiante_nombre': mejor_coincidencia['estudiante_nombre'],
             'colegio': mejor_coincidencia.get('colegio', ''),
@@ -364,5 +388,6 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
             'coincidencia': False,
             'motivo': 'bajo_umbral',
             'score_maximo': round(mejor_score, 4) if mejor_score > 0 else 0,
+            'requiere_verificacion_alternativa': True,
             'mensaje': 'Rostro no identificado entre las personas autorizadas de esta ruta.'
         }

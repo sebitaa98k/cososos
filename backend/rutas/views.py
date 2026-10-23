@@ -158,6 +158,33 @@ class EmergenciaCrearView(APIView):
         if not conductor_perfil:
             return Response({'message': 'Solo conductores autorizados pueden reportar emergencias.'}, status=status.HTTP_403_FORBIDDEN)
 
+        rutas_en_curso = Ruta.objects.select_related('colegio', 'furgon').filter(
+            conductor_perfil=conductor_perfil,
+            estado='en_ruta',
+        )
+        rutas_en_curso = list(rutas_en_curso.order_by('id')[:2])
+        if not rutas_en_curso:
+            return Response(
+                {'message': 'Solo puedes reportar emergencias durante una ruta en curso.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(rutas_en_curso) > 1:
+            return Response(
+                {'message': 'Existe más de una ruta en curso para el conductor.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        ruta = rutas_en_curso[0]
+        if conductor_perfil.colegio_id and ruta.colegio_id != conductor_perfil.colegio_id:
+            return Response(
+                {'message': 'La ruta en curso no corresponde al colegio del conductor.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if ruta.furgon_id and ruta.colegio_id and ruta.furgon.colegio_id not in (None, ruta.colegio_id):
+            return Response(
+                {'message': 'El furgón no corresponde al colegio de la ruta en curso.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         categoria = (request.data.get('categoria') or 'emergencia_ruta').strip()
         tipo_emergencia = (request.data.get('tipo_emergencia') or request.data.get('tipo') or 'Emergencia General').strip()
         descripcion = (request.data.get('descripcion') or request.data.get('detalle') or 'Situación reportada por el conductor').strip()
@@ -168,12 +195,15 @@ class EmergenciaCrearView(APIView):
             if not estudiante_id:
                 return Response({'message': 'Debe seleccionar un estudiante para emergencias individuales.'}, status=status.HTTP_400_BAD_REQUEST)
 
-            estudiante = estudiantes_del_conductor(conductor_perfil).filter(id=estudiante_id).first()
+            estudiante = ruta.estudiantes.filter(id=estudiante_id, colegio_id=ruta.colegio_id).first()
             if not estudiante:
                 return Response({'message': 'El estudiante seleccionado no pertenece a tu furgón o ruta activa.'}, status=status.HTTP_403_FORBIDDEN)
 
             emergencia_obj = Emergencia.objects.create(
                 conductor=conductor_perfil,
+                ruta=ruta,
+                colegio=ruta.colegio,
+                furgon=ruta.furgon,
                 categoria='emergencia_estudiante',
                 tipo_emergencia=tipo_emergencia,
                 descripcion=descripcion,
@@ -204,12 +234,15 @@ class EmergenciaCrearView(APIView):
 
         # CASO B: Emergencia en Ruta (Global)
         else:
-            estudiantes_ruta = estudiantes_del_conductor(conductor_perfil)
+            estudiantes_ruta = ruta.estudiantes.filter(colegio_id=ruta.colegio_id)
             if not estudiantes_ruta.exists():
                 return Response({'message': 'No tienes estudiantes asignados para notificar.'}, status=status.HTTP_400_BAD_REQUEST)
 
             emergencia_obj = Emergencia.objects.create(
                 conductor=conductor_perfil,
+                ruta=ruta,
+                colegio=ruta.colegio,
+                furgon=ruta.furgon,
                 categoria='emergencia_ruta',
                 tipo_emergencia=tipo_emergencia,
                 descripcion=descripcion
@@ -296,19 +329,20 @@ class RutaEscaneoFacialView(APIView):
                             status=status.HTTP_400_BAD_REQUEST,
                         )
                     try:
-                        resultado['entrega'] = registrar_entrega(ruta, estudiante)
+                        if resultado.get('tipo_identificado') in (None, 'APODERADO'):
+                            receptor = estudiante.apoderado
+                        else:
+                            receptor = PerfilDelegado.objects.filter(pk=resultado.get('perfil_id')).first()
+                        if not receptor:
+                            return Response({'message': 'No se pudo determinar el receptor autorizado.'}, status=400)
+                        entrega = registrar_entrega(ruta, estudiante, receptor, 'facial')
+                        notificacion = entrega.pop('notificacion', None)
+                        resultado['entrega'] = entrega
                     except ValueError as exc:
                         return Response(
                             {'message': str(exc)},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
-                    notificacion = crear_y_despachar_notificacion(
-                        apoderado=estudiante.apoderado,
-                        titulo=titulo,
-                        mensaje=mensaje,
-                        tipo=tipo,
-                        estudiante=estudiante
-                    )
                 resultado['evento_registrado'] = True
                 resultado['notificacion'] = NotificacionSerializer(notificacion).data if notificacion else None
 
@@ -340,17 +374,16 @@ class RutaConsultarQREntregaView(APIView):
         if not persona:
             return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
 
+        from usuarios.autorizaciones import autorizado_para_estudiante
         rut = persona.rut or ''
-        rut_normalizado = rut.replace('.', '').replace('-', '').upper()
-        estudiantes = estudiantes_del_conductor(conductor)
+        ruta = Ruta.objects.filter(conductor_perfil=conductor, estado='en_ruta').first()
+        estudiantes = ruta.estudiantes.all() if ruta else Estudiante.objects.none()
         if codigo.estudiante_id:
             estudiantes = estudiantes.filter(pk=codigo.estudiante_id)
 
         autorizados = []
         for estudiante in estudiantes.select_related('apoderado'):
-            es_apoderado = isinstance(persona, PerfilApoderado) and estudiante.apoderado_id == persona.id
-            rut_autorizado = (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper()
-            if es_apoderado or (rut_normalizado and rut_autorizado == rut_normalizado):
+            if autorizado_para_estudiante(estudiante, persona):
                 autorizados.append({
                     'id': estudiante.id,
                     'rut': estudiante.rut,
@@ -394,7 +427,6 @@ class RutaConfirmarEntregaMultipleView(APIView):
         persona_perfil = getattr(persona_usuario, 'perfil_apoderado', None) or getattr(persona_usuario, 'perfil_delegado', None)
         if not persona_perfil:
             return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
-        persona_rut = persona_perfil.rut or ''
         persona_nombre = persona_usuario.get_full_name() or persona_usuario.email
 
         conductor_perfil = obtener_conductor_autenticado(request)
@@ -414,12 +446,10 @@ class RutaConfirmarEntregaMultipleView(APIView):
         seleccionados = ruta.estudiantes.filter(id__in=estudiante_ids)
         if codigo.estudiante_id:
             seleccionados = seleccionados.filter(pk=codigo.estudiante_id)
-        rut_normalizado = persona_rut.replace('.', '').replace('-', '').upper()
+        from usuarios.autorizaciones import autorizado_para_estudiante
         autorizados_ids = []
         for estudiante in seleccionados.select_related('apoderado'):
-            es_apoderado = isinstance(persona_perfil, PerfilApoderado) and estudiante.apoderado_id == persona_perfil.id
-            rut_autorizado = (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper()
-            if es_apoderado or (rut_normalizado and rut_autorizado == rut_normalizado):
+            if autorizado_para_estudiante(estudiante, persona_perfil):
                 autorizados_ids.append(estudiante.id)
         if set(estudiante_ids) != set(autorizados_ids):
             return Response({'message': 'La seleccion contiene estudiantes no autorizados por este QR.'}, status=403)
@@ -448,20 +478,12 @@ class RutaConfirmarEntregaMultipleView(APIView):
         entregas = []
         for est_id in estudiante_ids:
             estudiante = seleccionados_por_id[est_id]
-            entregas.append(registrar_entrega(ruta, estudiante))
-
-            titulo = "🏠 Estudiante Llegó (Entrega Confirmada)"
-            mensaje = f"¡{estudiante.nombre} {estudiante.apellido} ha llegado a su destino y fue entregado(a) a {persona_nombre}!"
-
-            notif = crear_y_despachar_notificacion(
-                apoderado=estudiante.apoderado,
-                titulo=titulo,
-                mensaje=mensaje,
-                tipo="estudiante_llego",
-                estudiante=estudiante
-            )
+            entrega = registrar_entrega(ruta, estudiante, persona_perfil, 'qr')
+            notif = entrega.pop('notificacion', None)
+            entregas.append(entrega)
             entregados_cnt += 1
-            notificaciones_creadas.append(NotificacionSerializer(notif).data)
+            if notif:
+                notificaciones_creadas.append(NotificacionSerializer(notif).data)
 
         if entregados_cnt == 0:
             return Response({'message': 'No se pudo registrar la entrega de ningún estudiante seleccionado.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -502,13 +524,19 @@ class SeguimientoView(APIView):
                 id__in=estudiantes_del_conductor(user.perfil_conductor).values('id')
             )
         elif hasattr(user, 'perfil_delegado'):
-            delegado_rut = (user.perfil_delegado.rut or '').replace('.', '').replace('-', '').upper().strip()
-            estudiantes = [
-                estudiante for estudiante in estudiantes
-                if delegado_rut
-                and delegado_rut == (estudiante.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip()
-            ]
-            estudiante_ids = [estudiante.id for estudiante in estudiantes]
+            perfil = user.perfil_delegado
+            if perfil.tipo_delegado == 'inspector':
+                sedes = perfil.sedes_responsable.filter(activo=True).values_list('sede_id', flat=True)
+                estudiantes = estudiantes.filter(sede_id__in=sedes) if perfil.sedes_responsable.filter(activo=True).exists() else estudiantes.filter(colegio_id=perfil.colegio_id)
+                estudiante_ids = list(estudiantes.values_list('id', flat=True))
+            else:
+                estudiante_ids = list(estudiantes.filter(
+                    personas_autorizadas__perfil_delegado=perfil,
+                    personas_autorizadas__activa=True,
+                ).values_list('id', flat=True))
+                delegado_rut = (perfil.rut or '').replace('.', '').replace('-', '').upper().strip()
+                estudiante_ids += [e.id for e in estudiantes.exclude(id__in=estudiante_ids)
+                                   if delegado_rut and delegado_rut == (e.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip()]
             estudiantes = Estudiante.objects.filter(id__in=estudiante_ids)
         else:
             return Response(

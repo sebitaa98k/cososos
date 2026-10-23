@@ -9,7 +9,9 @@ fuera de su domicilio.
 from django.db import transaction
 
 from usuarios.inasistencias import anular_por_abordaje, ids_no_asisten
-from usuarios.models import Ruta
+from django.utils import timezone
+from usuarios.autorizaciones import autorizado_para_estudiante
+from usuarios.models import RegistroEntrega, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion
 
@@ -43,10 +45,22 @@ def ruta_iniciada_del_estudiante(conductor_perfil, estudiante):
     ).order_by('id').first()
 
 
-def registrar_entrega(ruta, estudiante):
-    """Persiste la entrega sólo si el estudiante pertenece a la ruta y ya abordó."""
+def destino_entrega(ruta, estudiante):
+    if ruta.sentido == 'hacia_colegio':
+        establecimiento = ruta.sede if ruta.sede_id else ruta.colegio
+        if establecimiento:
+            return establecimiento.direccion_completa or establecimiento.nombre
+        return ruta.destino_direccion or ruta.nombre
+    return estudiante.direccion_completa or ruta.destino_direccion or ruta.nombre
+
+
+def registrar_entrega(ruta, estudiante, receptor, metodo):
+    """Autoriza, persiste y notifica una entrega por cualquier método."""
+    autorizado = autorizado_para_estudiante(estudiante, receptor)
+    if not autorizado:
+        raise ValueError('La persona no está autorizada para recibir a este estudiante.')
     with transaction.atomic():
-        ruta = Ruta.objects.select_for_update().get(pk=ruta.pk)
+        ruta = Ruta.objects.select_for_update().select_related('colegio', 'sede', 'conductor_perfil').get(pk=ruta.pk)
         if ruta.estado != 'en_ruta':
             raise ValueError('La ruta no se encuentra en recorrido.')
         if not ruta.estudiantes.filter(pk=estudiante.pk).exists():
@@ -59,11 +73,42 @@ def registrar_entrega(ruta, estudiante):
         ruta.estudiantes_entregados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
 
+        destino = destino_entrega(ruta, estudiante)
+        registro = RegistroEntrega.objects.create(
+            estudiante=estudiante,
+            conductor=ruta.conductor_perfil,
+            ruta=ruta,
+            persona_autorizada=autorizado['autorizacion'],
+            perfil_delegado=autorizado['perfil'] if autorizado['tipo'] != 'apoderado' else None,
+            tipo_receptor=autorizado['tipo'],
+            receptor_nombre=autorizado['nombre'],
+            receptor_rut=autorizado['rut'],
+            metodo_validacion=metodo,
+            destino=destino,
+        )
+
+    hora = timezone.localtime(registro.entregado_en).strftime('%H:%M')
+    verbo = 'fue recibido por el delegado' if autorizado['tipo'] == 'delegado_institucional' else 'fue entregado a'
+    mensaje = f"{nombre_estudiante(estudiante)} {verbo} {registro.receptor_nombre} en {destino} a las {hora}."
+    notificacion = crear_y_despachar_notificacion(
+        apoderado=estudiante.apoderado,
+        titulo='Estudiante entregado',
+        mensaje=mensaje,
+        tipo='estudiante_llego',
+        estudiante=estudiante,
+    )
+
     return {
         'estudiante_id': estudiante.id,
         'estudiante_nombre': nombre_estudiante(estudiante),
         'estado': 'entregado',
         'entregado': True,
+        'registro_entrega_id': registro.id,
+        'receptor': registro.receptor_nombre,
+        'tipo_receptor': registro.tipo_receptor,
+        'metodo_validacion': registro.metodo_validacion,
+        'destino': registro.destino,
+        'notificacion': notificacion,
     }
 
 

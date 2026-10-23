@@ -223,6 +223,9 @@
         </div>
 
         <div class="error-details">
+          <h3 *ngIf="resultadoBackend.requiere_verificacion_alternativa">
+            No pudimos confirmar la identidad
+          </h3>
           <p class="error-msg">{{ resultadoBackend.mensaje }}</p>
           <p class="security-note">
             ⚠️ Por seguridad, la comparación se limita estrictamente a los estudiantes y personas autorizadas de tu ruta
@@ -230,10 +233,18 @@
           </p>
         </div>
 
-        <button type="button" class="retry-btn danger-retry" (click)="resetearEscaneo()">
-          <ion-icon name="refresh-outline"></ion-icon>
-          Reintentar Captura
-        </button>
+        <div class="card-actions">
+          <button type="button" class="retry-btn danger-retry" (click)="resetearEscaneo()">
+            <ion-icon name="refresh-outline"></ion-icon>
+            Reintentar reconocimiento
+          </button>
+
+          <button *ngIf="resultadoBackend.requiere_verificacion_alternativa" type="button" class="confirm-btn"
+            (click)="usarCodigoQR()">
+            <ion-icon name="scan-outline"></ion-icon>
+            Usar código QR
+          </button>
+        </div>
 
       </div>
 

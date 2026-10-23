@@ -1,4 +1,6 @@
 from usuarios.view_common import *  # noqa: F401,F403
+from usuarios.autorizaciones import normalizar_rut
+from usuarios.models import PersonaAutorizada
 from usuarios.inasistencias import (
     InasistenciaError,
     cancelar_inasistencia,
@@ -18,6 +20,72 @@ class EstudianteSinAsignarListView(APIView):
             estudiantes = estudiantes.filter(colegio_id=colegio_id)
         serializer = EstudianteSerializer(estudiantes, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+def datos_persona_autorizada(persona):
+    return {
+        'id': persona.id, 'nombre': persona.nombre, 'rut': persona.rut,
+        'telefono': persona.telefono, 'activa': persona.activa,
+        'tiene_cuenta': bool(persona.perfil_delegado_id),
+    }
+
+
+class PersonasAutorizadasEstudianteView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def estudiante_del_apoderado(self, request, estudiante_id):
+        if not hasattr(request.user, 'perfil_apoderado'):
+            return None
+        estudiantes = Estudiante.objects.filter(
+            pk=estudiante_id, apoderado=request.user.perfil_apoderado,
+        )
+        if request.user.perfil_apoderado.colegio_id:
+            estudiantes = estudiantes.filter(colegio_id=request.user.perfil_apoderado.colegio_id)
+        return estudiantes.first()
+
+    def get(self, request, estudiante_id):
+        estudiante = self.estudiante_del_apoderado(request, estudiante_id)
+        if not estudiante:
+            raise Http404
+        return Response([datos_persona_autorizada(p) for p in estudiante.personas_autorizadas.all()])
+
+    def post(self, request, estudiante_id):
+        estudiante = self.estudiante_del_apoderado(request, estudiante_id)
+        if not estudiante:
+            raise Http404
+        nombre = (request.data.get('nombre') or '').strip()
+        rut = (request.data.get('rut') or '').strip()
+        if not nombre or not rut:
+            return Response({'message': 'Nombre y RUT son obligatorios.'}, status=400)
+        if any(normalizar_rut(p.rut) == normalizar_rut(rut) for p in estudiante.personas_autorizadas.all()):
+            return Response({'message': 'La persona ya está autorizada para este estudiante.'}, status=400)
+        perfil = next((p for p in PerfilDelegado.objects.filter(tipo_delegado='autorizado')
+                       if normalizar_rut(p.rut) == normalizar_rut(rut)), None)
+        persona = PersonaAutorizada.objects.create(
+            estudiante=estudiante, apoderado=estudiante.apoderado, colegio=estudiante.colegio,
+            perfil_delegado=perfil, nombre=nombre, rut=rut,
+            telefono=(request.data.get('telefono') or '').strip(),
+        )
+        return Response(datos_persona_autorizada(persona), status=201)
+
+
+class PersonaAutorizadaEstudianteDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, estudiante_id, persona_id):
+        if not hasattr(request.user, 'perfil_apoderado'):
+            raise Http404
+        personas = PersonaAutorizada.objects.filter(
+            pk=persona_id, estudiante_id=estudiante_id,
+            apoderado=request.user.perfil_apoderado,
+        )
+        if request.user.perfil_apoderado.colegio_id:
+            personas = personas.filter(colegio_id=request.user.perfil_apoderado.colegio_id)
+        persona = personas.first()
+        if not persona:
+            raise Http404
+        persona.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class EstudianteListCreateView(APIView):

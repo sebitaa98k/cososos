@@ -30,6 +30,8 @@ from estudiantes.views import (
     EstudianteSinAsignarListView,
     RegistrarRostroView,
     InasistenciasEstudianteView,
+    PersonasAutorizadasEstudianteView,
+    PersonaAutorizadaEstudianteDetailView,
 )
 from notificaciones.views import (
     RegistrarFCMTokenView,
@@ -80,6 +82,8 @@ urlpatterns = [
     path('api/estudiantes/sin-asignar/', EstudianteSinAsignarListView.as_view(), name='estudiantes-sin-asignar'),
     path('api/estudiantes/<int:estudiante_id>/', EstudianteDetailView.as_view(), name='estudiante-detail'),
     path('api/estudiantes/<int:estudiante_id>/inasistencias/', InasistenciasEstudianteView.as_view(), name='estudiante-inasistencias'),
+    path('api/estudiantes/<int:estudiante_id>/personas-autorizadas/', PersonasAutorizadasEstudianteView.as_view(), name='estudiante-personas-autorizadas'),
+    path('api/estudiantes/<int:estudiante_id>/personas-autorizadas/<int:persona_id>/', PersonaAutorizadaEstudianteDetailView.as_view(), name='estudiante-persona-autorizada-detail'),
     path('api/estudiantes/<int:estudiante_id>/foto/', EstudianteFotoView.as_view(), name='estudiante-foto'),
     path('api/estudiantes/<int:estudiante_id>/registrar-rostro/', RegistrarRostroView.as_view(), name='estudiante-registrar-rostro'),
     path('api/conductores/', ConductorListCreateView.as_view(), name='conductores-list-create'),

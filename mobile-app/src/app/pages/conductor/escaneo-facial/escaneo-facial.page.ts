@@ -63,6 +63,7 @@ export interface ResultadoFacial {
   mensaje: string;
   motivo?: string;
   evento_registrado?: boolean;
+  requiere_verificacion_alternativa?: boolean;
   abordaje?: ResultadoAbordaje;
 }
 
@@ -287,6 +288,12 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.resultadoBackend = null;
     this.confirmado = false;
     this.ultimaCapturaBase64 = '';
+  }
+
+  usarCodigoQR() {
+    this.cancelarRegresoAutomatico();
+    this.detenerCamara();
+    this.router.navigate(['/conductor/escanear-qr']);
   }
 
   volverARuta() {

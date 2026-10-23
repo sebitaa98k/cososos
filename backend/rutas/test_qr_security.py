@@ -214,6 +214,7 @@ class QREntregaSecurityTests(TestCase):
         self.assertEqual(primera.status_code, 200, primera.data)
         self.assertEqual(segunda.status_code, 400)
         self.assertTrue(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+        self.assertEqual(self.estudiante.registros_entrega.get(ruta=self.ruta).metodo_validacion, 'qr')
         self.assertTrue(self.ruta.paradas_completadas.filter(pk=self.estudiante.pk).exists())
 
         ruta_actual = self.client.get('/api/rutas/mi-ruta/')
@@ -291,6 +292,7 @@ class QREntregaSecurityTests(TestCase):
         self.assertEqual(respuesta.data['entrega']['estado'], 'entregado')
         self.assertTrue(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
         self.assertTrue(self.ruta.paradas_completadas.filter(pk=self.estudiante.pk).exists())
+        self.assertEqual(self.estudiante.registros_entrega.get(ruta=self.ruta).metodo_validacion, 'facial')
         self.assertTrue(Notificacion.objects.filter(
             estudiante=self.estudiante, tipo='estudiante_llego'
         ).exists())

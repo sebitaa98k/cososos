@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
-from .models import Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
+from .models import Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
 
 
 class ColegioSerializer(serializers.ModelSerializer):
@@ -540,14 +540,15 @@ class RegistroDelegadoSerializer(serializers.Serializer):
 
         rut_clean_compare = cleaned_rut.replace('.', '').replace('-', '').upper()
 
-        estudiantes = Estudiante.objects.all()
-        encontrado = False
-        for est in estudiantes:
-            if est.rut_persona_autorizada:
-                est_rut_clean = est.rut_persona_autorizada.replace('.', '').replace('-', '').upper().strip()
-                if rut_clean_compare in est_rut_clean or est_rut_clean in rut_clean_compare:
-                    encontrado = True
-                    break
+        encontrado = any(
+            item.rut.replace('.', '').replace('-', '').upper().strip() == rut_clean_compare
+            for item in PersonaAutorizada.objects.filter(activa=True)
+        )
+        if not encontrado:
+            encontrado = any(
+                (est.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip() == rut_clean_compare
+                for est in Estudiante.objects.exclude(rut_persona_autorizada__isnull=True)
+            )
 
         if not encontrado:
             raise serializers.ValidationError(
@@ -750,16 +751,22 @@ class DelegadoSerializer(serializers.ModelSerializer):
 
         if perfil.rut:
             rut_clean = perfil.rut.replace('.', '').replace('-', '').upper().strip()
-            estudiantes = []
+            estudiantes_qs = Estudiante.objects.filter(
+                personas_autorizadas__perfil_delegado=perfil,
+                personas_autorizadas__activa=True,
+            ).distinct()
+            colegio_id = self.context.get('colegio_id')
+            if colegio_id:
+                estudiantes_qs = estudiantes_qs.filter(colegio_id=colegio_id)
+            estudiantes = list(estudiantes_qs)
             if rut_clean:
-                estudiantes_qs = Estudiante.objects.all()
-                colegio_id = self.context.get('colegio_id')
+                legacy_qs = Estudiante.objects.exclude(id__in=[est.id for est in estudiantes])
                 if colegio_id:
-                    estudiantes_qs = estudiantes_qs.filter(colegio_id=colegio_id)
-                for est in estudiantes_qs:
+                    legacy_qs = legacy_qs.filter(colegio_id=colegio_id)
+                for est in legacy_qs:
                     if est.rut_persona_autorizada:
                         est_rut_clean = est.rut_persona_autorizada.replace('.', '').replace('-', '').upper().strip()
-                        if rut_clean in est_rut_clean or est_rut_clean in rut_clean:
+                        if rut_clean == est_rut_clean:
                             estudiantes.append(est)
             return DelegadoEstudianteSerializer(estudiantes, many=True).data
         return []

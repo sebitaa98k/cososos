@@ -292,6 +292,36 @@ class Estudiante(models.Model):
         return unir_direccion(self.direccion_principal, self.comuna, self.region)
 
 
+class PersonaAutorizada(models.Model):
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name='personas_autorizadas')
+    apoderado = models.ForeignKey(PerfilApoderado, on_delete=models.CASCADE, related_name='personas_autorizadas')
+    colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='personas_autorizadas')
+    perfil_delegado = models.ForeignKey(
+        PerfilDelegado, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='autorizaciones_estudiantes',
+    )
+    nombre = models.CharField(max_length=200)
+    rut = models.CharField(max_length=12)
+    telefono = models.CharField(max_length=20, blank=True, default='')
+    activa = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['estudiante', 'rut'], name='autorizado_unico_por_estudiante'),
+        ]
+
+    def clean(self):
+        errors = {}
+        if self.apoderado_id != self.estudiante.apoderado_id:
+            errors['apoderado'] = 'El autorizado debe pertenecer al apoderado del estudiante.'
+        if self.colegio_id != self.estudiante.colegio_id:
+            errors['colegio'] = 'El autorizado debe pertenecer al colegio del estudiante.'
+        if errors:
+            raise ValidationError(errors)
+
+
 from django.utils import timezone
 from datetime import timedelta
 
@@ -508,6 +538,27 @@ class Emergencia(models.Model):
         on_delete=models.CASCADE,
         related_name='emergencias_reportadas'
     )
+    ruta = models.ForeignKey(
+        Ruta,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='emergencias'
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='emergencias'
+    )
+    furgon = models.ForeignKey(
+        Furgon,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='emergencias'
+    )
     categoria = models.CharField(max_length=30, choices=CATEGORIAS, default='emergencia_ruta')
     tipo_emergencia = models.CharField(max_length=100)
     descripcion = models.TextField()
@@ -540,6 +591,39 @@ class CodigoQREntrega(models.Model):
 
     class Meta:
         ordering = ['-creado_en']
+
+
+class RegistroEntrega(models.Model):
+    TIPOS_RECEPTOR = (
+        ('apoderado', 'Apoderado titular'),
+        ('persona_autorizada', 'Persona autorizada'),
+        ('delegado_institucional', 'Delegado institucional'),
+    )
+    METODOS = (('facial', 'Reconocimiento facial'), ('qr', 'Código QR'))
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.PROTECT, related_name='registros_entrega')
+    conductor = models.ForeignKey(PerfilConductor, on_delete=models.PROTECT, related_name='registros_entrega')
+    ruta = models.ForeignKey(Ruta, on_delete=models.PROTECT, related_name='registros_entrega')
+    persona_autorizada = models.ForeignKey(
+        PersonaAutorizada, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='registros_entrega',
+    )
+    perfil_delegado = models.ForeignKey(
+        PerfilDelegado, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='registros_entrega',
+    )
+    tipo_receptor = models.CharField(max_length=30, choices=TIPOS_RECEPTOR)
+    receptor_nombre = models.CharField(max_length=200)
+    receptor_rut = models.CharField(max_length=12, blank=True, default='')
+    metodo_validacion = models.CharField(max_length=20, choices=METODOS)
+    destino = models.CharField(max_length=255)
+    entregado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-entregado_en']
+        constraints = [
+            models.UniqueConstraint(fields=['ruta', 'estudiante'], name='entrega_unica_por_ruta_estudiante'),
+        ]
 
 
 class InasistenciaEstudiante(models.Model):

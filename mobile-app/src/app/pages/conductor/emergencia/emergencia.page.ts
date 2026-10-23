@@ -23,7 +23,7 @@ import {
 } from 'ionicons/icons';
 
 import { NotificationService } from '../../../services/notification.service';
-import { EstudianteService, Estudiante } from '../../../services/estudiante.service';
+import { Estudiante } from '../../../services/estudiante.service';
 import { AuthService } from '../../../services/auth.service';
 
 addIcons({
@@ -64,7 +64,6 @@ export class EmergenciaPage implements OnInit {
 
   constructor(
     private notificationService: NotificationService,
-    private estudianteService: EstudianteService,
     private authService: AuthService,
     private toastController: ToastController,
     private alertController: AlertController
@@ -79,33 +78,31 @@ export class EmergenciaPage implements OnInit {
   }
 
   cargarEstudiantesConductor() {
-    const usuario = this.authService.getUsuario();
-    if (!usuario) return;
+    if (!this.authService.getUsuario()) return;
 
     this.cargandoEstudiantes = true;
-    this.estudianteService.obtenerEstudiantesConductor(usuario.id).subscribe({
-      next: (estudiantes) => {
+    this.notificationService.obtenerMiRuta().subscribe({
+      next: (ruta: any) => {
         this.cargandoEstudiantes = false;
-        this.estudiantesLista = estudiantes || [];
+        if (ruta?.estado !== 'en_ruta') {
+          this.estudiantesLista = [];
+          this.estudianteSeleccionadoId = null;
+          return;
+        }
+        this.estudiantesLista = (ruta.paradas || []).map((parada: any) => ({
+          id: parada.estudiante_id,
+          nombre: parada.estudiante_nombre,
+          apellido: '',
+        })) as Estudiante[];
         if (this.estudiantesLista.length > 0 && !this.estudianteSeleccionadoId) {
           this.estudianteSeleccionadoId = this.estudiantesLista[0].id || null;
         }
       },
       error: (err) => {
-        console.warn('Fallback cargando lista general de estudiantes:', err);
-        this.estudianteService.obtenerEstudiantes().subscribe({
-          next: (estudiantes) => {
-            this.cargandoEstudiantes = false;
-            this.estudiantesLista = estudiantes || [];
-            if (this.estudiantesLista.length > 0 && !this.estudianteSeleccionadoId) {
-              this.estudianteSeleccionadoId = this.estudiantesLista[0].id || null;
-            }
-          },
-          error: (e) => {
-            this.cargandoEstudiantes = false;
-            console.error('Error cargando estudiantes:', e);
-          }
-        });
+        this.cargandoEstudiantes = false;
+        this.estudiantesLista = [];
+        this.estudianteSeleccionadoId = null;
+        console.error('No fue posible cargar la ruta en curso:', err);
       }
     });
   }

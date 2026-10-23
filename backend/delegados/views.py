@@ -43,14 +43,15 @@ class DelegadoEstudiantesListView(APIView):
         rut_delegado = perfil.rut or ''
         rut_clean = rut_delegado.replace('.', '').replace('-', '').upper().strip()
 
-        estudiantes = []
+        estudiantes = list(Estudiante.objects.filter(
+            personas_autorizadas__perfil_delegado=perfil,
+            personas_autorizadas__activa=True,
+        ).distinct())
         if rut_clean:
-            qs = Estudiante.objects.all()
-            for est in qs:
-                if est.rut_persona_autorizada:
-                    est_rut_clean = est.rut_persona_autorizada.replace('.', '').replace('-', '').upper().strip()
-                    if rut_clean in est_rut_clean or est_rut_clean in rut_clean:
-                        estudiantes.append(est)
+            ids = {est.id for est in estudiantes}
+            for est in Estudiante.objects.exclude(id__in=ids):
+                if (est.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip() == rut_clean:
+                    estudiantes.append(est)
 
         serializer = DelegadoEstudianteSerializer(estudiantes, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
