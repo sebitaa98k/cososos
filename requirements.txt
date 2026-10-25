@@ -12,6 +12,7 @@ django-cors-headers==4.7.0
 djangorestframework==3.16.0
 djangorestframework_simplejwt==5.5.0
 filelock==3.18.0
+firebase-admin==6.6.0
 idna==3.10
 joblib==1.4.2
 lazy_loader==0.4
