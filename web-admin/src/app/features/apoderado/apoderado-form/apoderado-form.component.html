@@ -91,8 +91,8 @@
       </div>
 
       <div class="form-actions">
-        <button type="button" class="btn-secondary" (click)="onCancel()" [disabled]="isSubmitting">Cancelar</button>
-        <button type="submit" class="btn-primary" [disabled]="apoderadoForm.invalid || isSubmitting">
+        <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="onCancel()" [disabled]="isSubmitting">Cancelar</button>
+        <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="apoderadoForm.invalid || isSubmitting">
           <span>{{ isSubmitting ? 'Guardando...' : 'Guardar Apoderado y Estudiantes' }}</span>
         </button>
       </div>

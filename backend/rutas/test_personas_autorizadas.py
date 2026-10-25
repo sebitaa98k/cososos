@@ -1,6 +1,7 @@
 from datetime import date
 
-from django.test import TestCase, override_settings
+from django.test import override_settings
+from rest_framework.test import APITestCase
 
 from usuarios.models import (
     Colegio, DelegadoSede, Estudiante, Notificacion, PerfilApoderado,
@@ -11,7 +12,7 @@ from rutas.abordaje import registrar_entrega
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
-class PersonasAutorizadasEntregaTests(TestCase):
+class PersonasAutorizadasEntregaTests(APITestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio PB21', direccion='Escuela El Carmen 270')
         self.sede = Sede.objects.create(colegio=self.colegio, nombre='Sede Central', direccion='Escuela El Carmen 270')
@@ -109,3 +110,21 @@ class PersonasAutorizadasEntregaTests(TestCase):
         self.assertEqual(registro.destino, 'Escuela El Carmen 270')
         self.assertIn('recibido por el delegado', resultado['notificacion'].mensaje)
         self.assertTrue(Notificacion.objects.filter(estudiante=self.estudiante, tipo='estudiante_llego').exists())
+
+    def test_gestion_autorizados_notifica_solo_al_conductor_de_la_ruta(self):
+        self.client.force_authenticate(self.apoderado.usuario)
+        url = f'/api/estudiantes/{self.estudiante.id}/personas-autorizadas/'
+
+        creada = self.client.post(url, {
+            'nombre': 'Persona Mobile', 'rut': '99.999.999-9', 'telefono': '+56911111111'
+        }, format='json')
+        self.assertEqual(creada.status_code, 201, creada.data)
+        persona_id = creada.data['id']
+        modificada = self.client.patch(f'{url}{persona_id}/', {'nombre': 'Persona Actualizada'}, format='json')
+        self.assertEqual(modificada.status_code, 200, modificada.data)
+        eliminada = self.client.delete(f'{url}{persona_id}/')
+        self.assertEqual(eliminada.status_code, 204)
+
+        avisos = Notificacion.objects.filter(titulo='Personas autorizadas actualizadas')
+        self.assertEqual(avisos.count(), 3)
+        self.assertEqual(set(avisos.values_list('destinatario_id', flat=True)), {self.conductor.usuario_id})

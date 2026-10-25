@@ -61,8 +61,8 @@
     </div>
 
     <div class="form-actions">
-      <button type="button" class="btn-secondary" (click)="cancelar()">Cancelar</button>
-      <button type="submit" class="btn-primary" [disabled]="guardando() || cargandoConductores()">
+      <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="cancelar()">Cancelar</button>
+      <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="guardando() || cargandoConductores()">
         {{ guardando() ? 'Guardando...' : (isEditMode() ? 'Actualizar' : 'Guardar') }}
       </button>
     </div>

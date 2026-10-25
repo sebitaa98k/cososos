@@ -383,7 +383,13 @@ class Notificacion(models.Model):
     apoderado = models.ForeignKey(
         PerfilApoderado,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name='notificaciones'
+    )
+    destinatario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='notificaciones_recibidas',
     )
     estudiante = models.ForeignKey(
         Estudiante,
@@ -402,7 +408,8 @@ class Notificacion(models.Model):
         ordering = ['-creado_en']
 
     def __str__(self):
-        return f"[{self.get_tipo_display()}] {self.apoderado.usuario.email}: {self.titulo}"
+        usuario = self.destinatario or (self.apoderado.usuario if self.apoderado_id else None)
+        return f"[{self.get_tipo_display()}] {usuario.email if usuario else 'Sin destinatario'}: {self.titulo}"
 
 
 class Furgon(models.Model):
@@ -604,6 +611,7 @@ class RegistroEntrega(models.Model):
     estudiante = models.ForeignKey(Estudiante, on_delete=models.PROTECT, related_name='registros_entrega')
     conductor = models.ForeignKey(PerfilConductor, on_delete=models.PROTECT, related_name='registros_entrega')
     ruta = models.ForeignKey(Ruta, on_delete=models.PROTECT, related_name='registros_entrega')
+    colegio = models.ForeignKey(Colegio, on_delete=models.PROTECT, related_name='registros_entrega')
     persona_autorizada = models.ForeignKey(
         PersonaAutorizada, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='registros_entrega',

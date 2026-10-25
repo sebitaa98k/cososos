@@ -331,86 +331,46 @@
         </section>
 
 
-        <!-- PERSONA AUTORIZADA -->
+        <!-- PERSONAS AUTORIZADAS POR EL APODERADO -->
+        <section class="info-section authorized-section">
+          <div class="section-title">
+            <div class="title-icon"><ion-icon name="shield-checkmark-outline"></ion-icon></div>
+            <div><span>04</span><h2>Personas autorizadas</h2></div>
+          </div>
 
-        @if (
-          estudiante.persona_autorizada ||
-          estudiante.rut_persona_autorizada ||
-          modoEdicion
-        ) {
+          <p class="authorized-help">
+            Estas personas pueden recibir al estudiante. El delegado o inspector institucional se administra por separado desde el colegio.
+          </p>
 
-          <section class="info-section">
-
-            <div class="section-title">
-
-              <div class="title-icon">
-                <ion-icon name="shield-checkmark-outline"></ion-icon>
-              </div>
-
-              <div>
-                <span>04</span>
-                <h2>Persona autorizada</h2>
-              </div>
-
-            </div>
-
-
-            <div class="info-card">
-
-              @if (estudiante.persona_autorizada || modoEdicion) {
-
-                <div class="info-row">
-
-                  <div class="info-icon">
-                    <ion-icon name="person-outline"></ion-icon>
-                  </div>
-
-                  <div class="info-content">
-                    <span>Nombre</span>
-
-                    @if (modoEdicion && datosEdicion) {
-                      <ion-input aria-label="Persona autorizada" [(ngModel)]="datosEdicion.persona_autorizada"></ion-input>
-                    } @else {
-                      <strong>
-                      {{ estudiante.persona_autorizada }}
-                      </strong>
-                    }
-                  </div>
-
+          <div class="authorized-list">
+            @for (persona of personasAutorizadas; track persona.id) {
+              <article class="authorized-card">
+                <div>
+                  <strong>{{ persona.nombre }}</strong>
+                  <span>RUT {{ persona.rut }}</span>
+                  @if (persona.telefono) { <span>Tel. {{ persona.telefono }}</span> }
+                  @if (persona.tiene_cuenta) { <small>Cuenta verificada</small> }
                 </div>
+                <button type="button" class="delete-authorized" (click)="eliminarAutorizado(persona)" aria-label="Eliminar autorización">
+                  <ion-icon name="trash-outline"></ion-icon>
+                </button>
+              </article>
+            } @empty {
+              <p class="empty-authorized">Aún no hay personas autorizadas registradas.</p>
+            }
+          </div>
 
-              }
-
-
-              @if (estudiante.rut_persona_autorizada || modoEdicion) {
-
-                <div class="info-row">
-
-                  <div class="info-icon">
-                    <ion-icon name="card-outline"></ion-icon>
-                  </div>
-
-                  <div class="info-content">
-                    <span>RUT</span>
-
-                    @if (modoEdicion && datosEdicion) {
-                      <ion-input aria-label="RUT persona autorizada" [(ngModel)]="datosEdicion.rut_persona_autorizada"></ion-input>
-                    } @else {
-                      <strong>
-                      {{ estudiante.rut_persona_autorizada }}
-                      </strong>
-                    }
-                  </div>
-
-                </div>
-
-              }
-
-            </div>
-
-          </section>
-
-        }
+          <div class="authorized-form">
+            <h3>Agregar persona autorizada</h3>
+            <ion-input label="Nombre completo" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.nombre"></ion-input>
+            <ion-input label="RUT" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.rut"></ion-input>
+            <ion-input label="Teléfono (opcional)" labelPlacement="stacked" type="tel" [(ngModel)]="nuevoAutorizado.telefono"></ion-input>
+            <ion-button type="button" expand="block" [disabled]="guardandoAutorizado" (click)="agregarAutorizado()">
+              <ion-icon slot="start" name="add-outline"></ion-icon>
+              {{ guardandoAutorizado ? 'Guardando...' : 'Agregar autorizado' }}
+            </ion-button>
+          </div>
+        </section>
 
 
         <!-- EDITAR -->

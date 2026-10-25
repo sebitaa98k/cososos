@@ -4,7 +4,7 @@
       <h2>Gestión de Conductores y Rutas</h2>
       <p>Listado de conductores registrados y asignación de estudiantes por furgón.</p>
     </div>
-    <a routerLink="/conductores/nuevo" class="btn-primary">
+    <a routerLink="/conductores/nuevo" class="btn-primary rs-btn rs-btn--primary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -13,7 +13,7 @@
     </a>
   </div>
 
-  <div class="table-card glass-panel">
+  <div class="table-card glass-panel rs-card">
     @if (conductores.length === 0) {
       <div class="empty-state">
         <p>No hay conductores registrados.</p>

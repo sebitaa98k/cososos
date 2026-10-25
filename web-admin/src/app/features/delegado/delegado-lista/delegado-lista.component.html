@@ -4,12 +4,12 @@
       <h2>Gestión de Delegados Autorizados y Niños a Cargo</h2>
       <p>Haz clic en cualquier delegado para desplegar los estudiantes autorizados a su cargo.</p>
     </div>
-    <a routerLink="/delegados/nuevo" class="btn-primary">
+    <a routerLink="/delegados/nuevo" class="btn-primary rs-btn rs-btn--primary">
       <span>+ Nuevo Delegado</span>
     </a>
   </div>
 
-  <div class="table-card glass-panel">
+  <div class="table-card glass-panel rs-card">
     @if (delegados.length === 0) {
       <div class="empty-state">
         <p>No hay delegados autorizados registrados.</p>

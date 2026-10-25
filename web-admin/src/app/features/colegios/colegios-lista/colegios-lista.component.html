@@ -6,7 +6,7 @@
       <p class="subtitle">Administra las instituciones educativas y sus sedes asociadas en la plataforma</p>
     </div>
     <div class="header-actions">
-      <a routerLink="/colegios/nuevo" class="btn btn-primary">
+      <a routerLink="/colegios/nuevo" class="btn btn-primary rs-btn rs-btn--primary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -43,7 +43,7 @@
       <div class="empty-state">
         <h3>No se pudieron cargar los colegios</h3>
         <p>{{ errorCarga() }}</p>
-        <button type="button" class="btn btn-primary" (click)="cargarColegios()">Reintentar</button>
+        <button type="button" class="btn btn-primary rs-btn rs-btn--primary" (click)="cargarColegios()">Reintentar</button>
       </div>
     } @else if (colegiosFiltrados().length === 0) {
       <div class="empty-state">

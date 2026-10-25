@@ -17,7 +17,7 @@
   </div>
 
   <!-- Formulario Principal -->
-  <div class="form-card glass-panel">
+  <div class="form-card glass-panel rs-card">
     @if (errorMessage) {
       <div class="error-alert" style="color: #c94b4b; background: #fceeee; padding: 12px 16px; border-radius: 12px; margin-bottom: 20px; font-size: 13px; border: 1px solid #f2d3d3;">
         {{ errorMessage }}
@@ -158,10 +158,10 @@
 
       <!-- Acciones / Botones -->
       <div class="form-actions">
-        <button type="button" class="btn-secondary" (click)="onCancel()" [disabled]="isSubmitting">
+        <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="onCancel()" [disabled]="isSubmitting">
           Cancelar
         </button>
-        <button type="submit" class="btn-primary" [disabled]="conductorForm.invalid || isSubmitting">
+        <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="conductorForm.invalid || isSubmitting">
           @if (isSubmitting) {
             <span>Guardando...</span>
           } @else {

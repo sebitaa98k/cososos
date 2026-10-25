@@ -370,14 +370,23 @@ class RutaConsultarQREntregaView(APIView):
             rol = 'Apoderado Titular'
         elif hasattr(usuario, 'perfil_delegado'):
             persona = usuario.perfil_delegado
-            rol = 'Delegado Autorizado'
+            rol = 'Inspector Institucional' if persona.tipo_delegado == 'inspector' else 'Delegado Autorizado'
         if not persona:
             return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
 
         from usuarios.autorizaciones import autorizado_para_estudiante
         rut = persona.rut or ''
         ruta = Ruta.objects.filter(conductor_perfil=conductor, estado='en_ruta').first()
+        es_institucional = isinstance(persona, PerfilDelegado) and persona.tipo_delegado == 'inspector'
+        if es_institucional and (
+            not ruta or ruta.sentido != 'hacia_colegio' or persona.colegio_id != ruta.colegio_id
+        ):
+            return Response({'message': 'El QR institucional no corresponde a la ruta de ida de este colegio.'}, status=403)
         estudiantes = ruta.estudiantes.all() if ruta else Estudiante.objects.none()
+        if es_institucional:
+            estudiantes = estudiantes.filter(
+                rutas_abordadas=ruta,
+            ).exclude(rutas_entregadas=ruta)
         if codigo.estudiante_id:
             estudiantes = estudiantes.filter(pk=codigo.estudiante_id)
 
@@ -399,6 +408,8 @@ class RutaConsultarQREntregaView(APIView):
             'valido': True,
             'persona': {'id': persona.id, 'rut': rut, 'nombre': usuario.get_full_name() or usuario.email, 'rol': rol},
             'estudiantes': autorizados,
+            'entrega_institucional': es_institucional,
+            'cantidad_estudiantes': len(autorizados),
         })
 
 
@@ -442,6 +453,23 @@ class RutaConfirmarEntregaMultipleView(APIView):
         )
         if not ruta:
             return Response({'message': 'El conductor no tiene una ruta en recorrido.'}, status=400)
+
+        es_institucional = isinstance(persona_perfil, PerfilDelegado) and persona_perfil.tipo_delegado == 'inspector'
+        if es_institucional and (
+            ruta.sentido != 'hacia_colegio' or persona_perfil.colegio_id != ruta.colegio_id
+        ):
+            return Response({'message': 'El inspector no corresponde a la ruta de ida de este colegio.'}, status=403)
+
+        if es_institucional:
+            esperados_ids = set(
+                ruta.estudiantes.filter(rutas_abordadas=ruta)
+                .exclude(rutas_entregadas=ruta)
+                .values_list('id', flat=True)
+            )
+            if not esperados_ids:
+                return Response({'message': 'No hay estudiantes a bordo pendientes de recepción.'}, status=400)
+            if set(estudiante_ids) != esperados_ids:
+                return Response({'message': 'La recepción institucional debe incluir a todos los estudiantes pendientes.'}, status=400)
 
         seleccionados = ruta.estudiantes.filter(id__in=estudiante_ids)
         if codigo.estudiante_id:

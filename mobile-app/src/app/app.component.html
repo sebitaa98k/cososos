@@ -3,7 +3,7 @@
   [class.parent-mode]="usuario?.rol === 'apoderado'"
   [class.driver-mode]="usuario?.rol === 'conductor'">
 
-  @if (estaAutenticado) {
+  @if (mostrarNavegacionAutenticada) {
     <ion-menu contentId="main-content" menuId="main-menu" type="overlay">
       <ion-content>
         <div class="sidebar-container">
@@ -70,7 +70,7 @@
 
   <ion-router-outlet id="main-content"></ion-router-outlet>
 
-  @if (estaAutenticado && usuario?.rol === 'delegado') {
+  @if (mostrarNavegacionAutenticada && usuario?.rol === 'delegado') {
     <nav class="delegate-bottom-nav" aria-label="Navegación principal del delegado">
       <a [routerLink]="['/delegado/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         <ion-icon name="home-outline"></ion-icon><span>Inicio</span>
@@ -87,7 +87,7 @@
     </nav>
   }
 
-  @if (estaAutenticado && usuario?.rol === 'apoderado') {
+  @if (mostrarNavegacionAutenticada && usuario?.rol === 'apoderado') {
     <nav class="parent-bottom-nav" aria-label="Navegación principal del apoderado">
       <a [routerLink]="['/apoderado/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         <ion-icon name="home-outline"></ion-icon><span>Inicio</span>
@@ -110,7 +110,7 @@
     </nav>
   }
 
-  @if (estaAutenticado && usuario?.rol === 'conductor') {
+  @if (mostrarNavegacionAutenticada && usuario?.rol === 'conductor') {
     <nav class="driver-bottom-nav" aria-label="Navegación principal del conductor">
       <a [routerLink]="['/conductor/inicio']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         <ion-icon name="home-outline"></ion-icon><span>Inicio</span>

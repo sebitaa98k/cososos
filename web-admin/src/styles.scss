@@ -1,65 +1,9 @@
+@use 'styles/tokens';
+@use 'styles/components';
+
 /* ==========================================================================
    RUTAS SEGURAS - SISTEMA DE ESTILOS GLOBALES
    ========================================================================== */
-
-:root {
-  /* Paleta Principal */
-  --primary-50: #eef4ff;
-  --primary-100: #e0ebff;
-  --primary-200: #c7d8fe;
-  --primary-300: #a4bdfc;
-  --primary-400: #7b99f8;
-  --primary-500: #4f6cf1;
-  --primary-600: #384ce2;
-  --primary-700: #2938c6;
-  --primary-800: #2430a0;
-  --primary-900: #222c7e;
-
-  /* Colores de Acento / Estado */
-  --accent-amber: #f59e0b;
-  --accent-amber-light: #fef3c7;
-  --accent-emerald: #10b981;
-  --accent-emerald-light: #d1fae5;
-  --accent-rose: #f43f5e;
-  --accent-rose-light: #ffe4e6;
-  --accent-cyan: #06b6d4;
-  --accent-cyan-light: #cffafe;
-  --accent-purple: #8b5cf6;
-  --accent-purple-light: #ede9fe;
-
-  /* Superficies y Neutros (Dark & Light) */
-  --bg-app: #0c101d;
-  --bg-card: rgba(22, 29, 49, 0.75);
-  --bg-card-hover: rgba(30, 39, 66, 0.85);
-  --bg-sidebar: #0f1629;
-  --bg-header: rgba(15, 22, 41, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-focus: rgba(79, 108, 241, 0.5);
-
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-inverse: #0f172a;
-
-  /* Sombras y Efectos */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -2px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 12px 28px -4px rgba(0, 0, 0, 0.45), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
-  --shadow-glow-primary: 0 0 20px rgba(79, 108, 241, 0.35);
-  --shadow-glow-amber: 0 0 20px rgba(245, 158, 11, 0.3);
-  --shadow-glow-emerald: 0 0 20px rgba(16, 185, 129, 0.3);
-
-  /* Bordes Redondeados */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-full: 9999px;
-
-  /* Transiciones */
-  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
 
 /* Reset básico */
 *, *::before, *::after {
@@ -152,9 +96,9 @@ a {
 }
 
 .badge-blue {
-  background-color: rgba(79, 108, 241, 0.15);
-  color: #93c5fd;
-  border: 1px solid rgba(79, 108, 241, 0.3);
+  background-color: var(--rs-info-soft);
+  color: var(--rs-info);
+  border: 1px solid color-mix(in srgb, var(--rs-info) 30%, transparent);
 }
 
 .badge-purple {

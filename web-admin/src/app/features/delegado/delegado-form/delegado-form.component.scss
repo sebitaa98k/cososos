@@ -1,10 +1,4 @@
 :host {
-  --rs-primary: #2f766d;
-  --rs-primary-dark: #245e57;
-  --rs-primary-soft: #e8f4f1;
-  --rs-text: #173f3a;
-  --rs-muted: #667d79;
-  --rs-border: #d8e6e3;
   display: block;
 }
 
@@ -279,7 +273,6 @@
   border-radius: 9px;
   font-size: 13px;
   font-weight: 750;
-  cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
   &:focus-visible { outline: 3px solid rgba(47, 118, 109, 0.2); outline-offset: 2px; }
 }
@@ -289,7 +282,6 @@
   background: var(--rs-primary);
   border: 1px solid var(--rs-primary);
   &:hover:not(:disabled) { background: var(--rs-primary-dark); transform: translateY(-1px); }
-  &:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
 .btn-secondary {

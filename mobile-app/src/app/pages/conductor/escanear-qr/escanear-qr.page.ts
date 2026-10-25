@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, OnDestroy, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
 
 import {
@@ -93,6 +93,7 @@ export interface PersonaEntregaInfo {
   rut: string;
   nombre: string;
   tipo: string;
+  rol?: string;
 }
 
 @Component({
@@ -134,6 +135,11 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   cargandoConsultaEntrega: boolean = false;
   personaEntrega: PersonaEntregaInfo | null = null;
   estudiantesEntrega: EstudianteEntregaItem[] = [];
+  entregaInstitucional: boolean = false;
+  recepcionInstitucionalRequerida: boolean = false;
+  finalizarRutaDespuesRecepcion: boolean = false;
+  rutaIdParaFinalizar: number | null = null;
+  finalizandoRuta: boolean = false;
 
   confirmacionExitosa: boolean = false;
   mensajeToast: string = '';
@@ -147,8 +153,15 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
   constructor(
     private router: Router,
+    private route: ActivatedRoute,
     private notificationService: NotificationService
-  ) {}
+  ) {
+    const params = this.route.snapshot.queryParamMap;
+    this.recepcionInstitucionalRequerida = params.get('recepcion_institucional') === '1';
+    this.finalizarRutaDespuesRecepcion = params.get('finalizar_ruta') === '1';
+    const rutaId = Number(params.get('ruta_id'));
+    this.rutaIdParaFinalizar = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
+  }
 
   ngAfterViewInit() {
     this.iniciarCamara();
@@ -287,6 +300,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.modoEntregaMultiple = false;
     this.personaEntrega = null;
     this.estudiantesEntrega = [];
+    this.entregaInstitucional = false;
 
     try {
       const data: QrDataEscaneado = JSON.parse(textoQR);
@@ -317,10 +331,16 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
           next: (res: any) => {
             this.cargandoConsultaEntrega = false;
             if (res.valido) {
+              if (this.recepcionInstitucionalRequerida && !res.entrega_institucional) {
+                this.qrEsValido = false;
+                this.errorValidacion = 'Para finalizar esta ruta debes escanear el QR del delegado o inspector institucional del colegio.';
+                return;
+              }
               this.qrEsValido = true;
               this.modoEntregaMultiple = true;
               this.tipoAccion = 'ENTREGA';
               this.personaEntrega = res.persona;
+              this.entregaInstitucional = !!res.entrega_institucional;
               this.estudiantesEntrega = (res.estudiantes || []).map((e: any) => ({
                 ...e,
                 seleccionado: true
@@ -334,7 +354,11 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
           error: (err: any) => {
             this.cargandoConsultaEntrega = false;
             console.warn('[EscanearQR] Error consultando QR en backend:', err);
-            const msgError = err.error?.error || 'No se pudo consultar el QR con el servidor.';
+            const msgError = err.error?.message
+              || err.error?.error
+              || (err.status === 0
+                ? 'No se pudo conectar con el servidor. Verifica la red y la URL de la API.'
+                : 'No se pudo consultar el QR con el servidor.');
             this.qrEsValido = false;
             this.errorValidacion = msgError;
           }
@@ -354,6 +378,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   }
 
   toggleEstudianteEntrega(estId: number) {
+    if (this.entregaInstitucional) return;
     const item = this.estudiantesEntrega.find(e => e.id === estId);
     if (item) {
       item.seleccionado = !item.seleccionado;
@@ -361,6 +386,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   }
 
   toggleTodosEstudiantes() {
+    if (this.entregaInstitucional) return;
     const todosSeleccionados = this.estudiantesEntrega.every(e => e.seleccionado);
     this.estudiantesEntrega.forEach(e => e.seleccionado = !todosSeleccionados);
   }
@@ -457,13 +483,40 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.notificationService.confirmarEntregaMultiple(estIds, JSON.stringify(this.qrEscaneado)).subscribe({
       next: (res: any) => {
         console.log('[EscanearQR] Entrega múltiple confirmada:', res);
+        if (this.entregaInstitucional && this.finalizarRutaDespuesRecepcion) {
+          this.finalizarRutaTrasRecepcion(seleccionados.length);
+          return;
+        }
         this.confirmacionExitosa = true;
         this.lanzarToast(`¡Entrega de ${seleccionados.length} estudiante(s) confirmada exitosamente!`, 'success');
       },
       error: (err: any) => {
         console.error('[EscanearQR] Error al confirmar entrega múltiple:', err);
-        const errorMsg = err.error?.error || 'Ocurrió un error al registrar la entrega.';
+        const errorMsg = err.error?.message || err.error?.error || 'Ocurrió un error al registrar la entrega.';
         this.lanzarToast(errorMsg, 'danger');
+      }
+    });
+  }
+
+  private finalizarRutaTrasRecepcion(cantidad: number): void {
+    this.finalizandoRuta = true;
+    this.notificationService.finalizarRuta(this.rutaIdParaFinalizar || undefined).subscribe({
+      next: (res: any) => {
+        this.finalizandoRuta = false;
+        this.confirmacionExitosa = true;
+        this.lanzarToast(
+          res?.message || `Recepción de ${cantidad} estudiante(s) registrada y ruta finalizada.`,
+          'success'
+        );
+        setTimeout(() => this.router.navigate(['/conductor/inicio']), 1000);
+      },
+      error: (err: any) => {
+        this.finalizandoRuta = false;
+        this.confirmacionExitosa = true;
+        this.lanzarToast(
+          err?.error?.message || 'La recepción fue registrada, pero no se pudo finalizar la ruta. Reintenta desde la ruta activa.',
+          'danger'
+        );
       }
     });
   }
@@ -478,6 +531,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.modoEntregaMultiple = false;
     this.personaEntrega = null;
     this.estudiantesEntrega = [];
+    this.entregaInstitucional = false;
     this.cargandoConsultaEntrega = false;
     setTimeout(() => this.iniciarCamara());
   }

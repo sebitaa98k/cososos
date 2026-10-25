@@ -61,6 +61,15 @@ export interface EstudianteCreateResponse {
   estudiante: Estudiante;
 }
 
+export interface PersonaAutorizada {
+  id: number;
+  nombre: string;
+  rut: string;
+  telefono?: string;
+  activa: boolean;
+  tiene_cuenta: boolean;
+}
+
 export type TramoAsistencia = 'ida' | 'vuelta';
 
 export interface EstadoTramoAsistencia {
@@ -184,6 +193,18 @@ export class EstudianteService {
         headers: this.getAuthHeaders()
       }
     );
+  }
+
+  obtenerPersonasAutorizadas(estudianteId: number): Observable<PersonaAutorizada[]> {
+    return this.http.get<PersonaAutorizada[]>(`${this.apiUrl}/estudiantes/${estudianteId}/personas-autorizadas/`, { headers: this.getAuthHeaders() });
+  }
+
+  agregarPersonaAutorizada(estudianteId: number, datos: { nombre: string; rut: string; telefono?: string }): Observable<PersonaAutorizada> {
+    return this.http.post<PersonaAutorizada>(`${this.apiUrl}/estudiantes/${estudianteId}/personas-autorizadas/`, datos, { headers: this.getAuthHeaders() });
+  }
+
+  eliminarPersonaAutorizada(estudianteId: number, personaId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/estudiantes/${estudianteId}/personas-autorizadas/${personaId}/`, { headers: this.getAuthHeaders() });
   }
 
   actualizarEstudiante(

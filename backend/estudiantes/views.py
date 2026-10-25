@@ -1,5 +1,5 @@
 from usuarios.view_common import *  # noqa: F401,F403
-from usuarios.autorizaciones import normalizar_rut
+from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados
 from usuarios.models import PersonaAutorizada
 from usuarios.inasistencias import (
     InasistenciaError,
@@ -66,25 +66,45 @@ class PersonasAutorizadasEstudianteView(APIView):
             perfil_delegado=perfil, nombre=nombre, rut=rut,
             telefono=(request.data.get('telefono') or '').strip(),
         )
+        notificar_actualizacion_autorizados(estudiante)
         return Response(datos_persona_autorizada(persona), status=201)
 
 
 class PersonaAutorizadaEstudianteDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def delete(self, request, estudiante_id, persona_id):
-        if not hasattr(request.user, 'perfil_apoderado'):
+    def patch(self, request, estudiante_id, persona_id):
+        persona = self._obtener(request, estudiante_id, persona_id)
+        if not persona:
             raise Http404
-        personas = PersonaAutorizada.objects.filter(
+        if 'nombre' in request.data:
+            persona.nombre = (request.data.get('nombre') or '').strip()
+        if 'telefono' in request.data:
+            persona.telefono = (request.data.get('telefono') or '').strip()
+        if not persona.nombre:
+            return Response({'message': 'El nombre es obligatorio.'}, status=400)
+        persona.save(update_fields=['nombre', 'telefono', 'updated_at'])
+        notificar_actualizacion_autorizados(persona.estudiante)
+        return Response(datos_persona_autorizada(persona))
+
+    def _obtener(self, request, estudiante_id, persona_id):
+        if not hasattr(request.user, 'perfil_apoderado'):
+            return None
+        personas = PersonaAutorizada.objects.select_related('estudiante').filter(
             pk=persona_id, estudiante_id=estudiante_id,
             apoderado=request.user.perfil_apoderado,
         )
         if request.user.perfil_apoderado.colegio_id:
             personas = personas.filter(colegio_id=request.user.perfil_apoderado.colegio_id)
-        persona = personas.first()
+        return personas.first()
+
+    def delete(self, request, estudiante_id, persona_id):
+        persona = self._obtener(request, estudiante_id, persona_id)
         if not persona:
             raise Http404
+        estudiante = persona.estudiante
         persona.delete()
+        notificar_actualizacion_autorizados(estudiante)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

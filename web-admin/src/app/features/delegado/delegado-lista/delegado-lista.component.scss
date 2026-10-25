@@ -29,13 +29,8 @@
   color: #ffffff; 
   padding: 0.6rem 1.2rem; 
   border-radius: 6px; 
-  text-decoration: none; 
-  font-weight: 600; 
   font-size: 0.875rem;
   border: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
 
   &:hover {
     background-color: #0d9488;
@@ -43,11 +38,7 @@
 }
 
 .glass-panel { 
-  background: #ffffff; 
-  border-radius: 12px; 
-  border: 1px solid #e2e8f0; 
   padding: 1rem; 
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .table-responsive {

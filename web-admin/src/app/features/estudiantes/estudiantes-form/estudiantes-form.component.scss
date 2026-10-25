@@ -38,11 +38,7 @@
 }
 
 .form-card {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
   padding: 1.75rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .form-grid {
@@ -101,11 +97,6 @@
   padding: 0.65rem 1.25rem;
   border-radius: 8px;
   font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
 
   &.btn-primary {
     background: #2563eb;
@@ -116,10 +107,6 @@
       background: #1d4ed8;
     }
 
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
   }
 
   &.btn-secondary {

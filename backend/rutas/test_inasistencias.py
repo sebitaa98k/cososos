@@ -97,6 +97,16 @@ class InasistenciaApoderadoTests(APITestCase):
         datos = self.client.get('/api/rutas/mi-ruta/').data
         return {p['estudiante_id']: p for p in datos['paradas']}, datos
 
+    def test_aviso_inasistencia_notifica_solo_al_conductor_de_la_ruta_del_tramo(self):
+        respuesta = self.avisar(self.juan, self.apoderado_juan, tramo='ida')
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        avisos = Notificacion.objects.filter(titulo='Estudiante no utilizará el furgón')
+        self.assertEqual(avisos.count(), 1)
+        self.assertEqual(avisos.get().destinatario, self.conductor_user)
+        self.assertIn('Juan Test', avisos.get().mensaje)
+        self.assertIn('ida', avisos.get().mensaje)
+
     def abordar(self, estudiante):
         # El escaneo de abordaje exige un QR firmado generado por el apoderado.
         self.client.force_authenticate(estudiante.apoderado.usuario)

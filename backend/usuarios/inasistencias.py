@@ -147,6 +147,7 @@ def _texto_dia(fecha):
 
 
 def marcar_inasistencia(estudiante, fecha, tramos, motivo='', usuario=None):
+    cambios = []
     with transaction.atomic():
         for tramo in tramos:
             bloqueo = bloqueo_tramo(estudiante, tramo, fecha, _rutas_del_tramo(estudiante, tramo, bloquear=True))
@@ -156,10 +157,28 @@ def marcar_inasistencia(estudiante, fecha, tramos, motivo='', usuario=None):
             estudiante=estudiante, fecha=fecha, defaults={'creado_por': usuario},
         )
         for tramo in tramos:
+            if not getattr(aviso, tramo):
+                cambios.append(tramo)
             setattr(aviso, tramo, True)
         if motivo:
             aviso.motivo = motivo[:200]
         aviso.save()
+    if cambios:
+        from .push_service import crear_y_despachar_notificacion_usuario
+        nombre = _nombre(estudiante)
+        for tramo in cambios:
+            rutas = Ruta.objects.filter(
+                estudiantes=estudiante, sentido=SENTIDO_DE_TRAMO[tramo],
+                estado__in=('activa', 'en_ruta'), colegio_id=estudiante.colegio_id,
+                conductor_perfil__isnull=False,
+            ).select_related('conductor_perfil__usuario').distinct()
+            for ruta in rutas:
+                crear_y_despachar_notificacion_usuario(
+                    ruta.conductor_perfil.usuario,
+                    'Estudiante no utilizará el furgón',
+                    f'{nombre} no utilizará el furgón {_texto_dia(fecha)} en el tramo de {tramo}.',
+                    estudiante=estudiante,
+                )
     return f'Listo: {_nombre(estudiante)} no usará el furgón {_texto_dia(fecha)} ({_texto_tramos(tramos)}). Se avisará al conductor.'
 
 

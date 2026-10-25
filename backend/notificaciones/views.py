@@ -2,6 +2,9 @@ from usuarios.view_common import *  # noqa: F401,F403
 
 
 def notificaciones_del_usuario(user):
+    directas = Notificacion.objects.filter(destinatario=user)
+    if directas.exists() or hasattr(user, 'perfil_conductor'):
+        return directas
     if hasattr(user, 'perfil_apoderado'):
         return Notificacion.objects.filter(apoderado=user.perfil_apoderado)
     if hasattr(user, 'perfil_delegado'):
@@ -65,7 +68,9 @@ class NotificacionListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if hasattr(request.user, 'perfil_apoderado'):
+        if hasattr(request.user, 'perfil_conductor'):
+            notificaciones = Notificacion.objects.filter(destinatario=request.user)
+        elif hasattr(request.user, 'perfil_apoderado'):
             notificaciones = Notificacion.objects.filter(apoderado=request.user.perfil_apoderado)
         elif hasattr(request.user, 'perfil_delegado'):
             del_rut = request.user.perfil_delegado.rut or ''
@@ -103,7 +108,9 @@ class MarcarTodasNotificacionesLeidasView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        if hasattr(request.user, 'perfil_apoderado'):
+        if hasattr(request.user, 'perfil_conductor'):
+            Notificacion.objects.filter(destinatario=request.user, leido=False).update(leido=True)
+        elif hasattr(request.user, 'perfil_apoderado'):
             Notificacion.objects.filter(
                 apoderado=request.user.perfil_apoderado,
                 leido=False
@@ -147,7 +154,9 @@ class EliminarTodasNotificacionesView(APIView):
         return self._eliminar_todas(request)
 
     def _eliminar_todas(self, request):
-        if hasattr(request.user, 'perfil_apoderado'):
+        if hasattr(request.user, 'perfil_conductor'):
+            Notificacion.objects.filter(destinatario=request.user).delete()
+        elif hasattr(request.user, 'perfil_apoderado'):
             Notificacion.objects.filter(apoderado=request.user.perfil_apoderado).delete()
         elif hasattr(request.user, 'perfil_delegado'):
             del_rut = request.user.perfil_delegado.rut or ''

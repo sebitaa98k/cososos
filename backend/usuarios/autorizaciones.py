@@ -67,3 +67,20 @@ def perfiles_receptores_autorizados(estudiante):
         if (not sedes.exists() or sedes.filter(sede_id=estudiante.sede_id).exists()) and perfil.id not in vistos:
             perfiles.append(perfil); vistos.add(perfil.id)
     return perfiles
+
+
+def notificar_actualizacion_autorizados(estudiante):
+    from .models import Ruta
+    from .push_service import crear_y_despachar_notificacion_usuario
+    rutas = Ruta.objects.filter(
+        estudiantes=estudiante, estado__in=('activa', 'en_ruta'),
+        colegio_id=estudiante.colegio_id,
+        conductor_perfil__isnull=False,
+    ).select_related('conductor_perfil__usuario').distinct()
+    for ruta in rutas:
+        crear_y_despachar_notificacion_usuario(
+            ruta.conductor_perfil.usuario,
+            'Personas autorizadas actualizadas',
+            f'Se actualizó la información de recepción de {estudiante.nombre} {estudiante.apellido} para la ruta {ruta.nombre}.',
+            estudiante=estudiante,
+        )

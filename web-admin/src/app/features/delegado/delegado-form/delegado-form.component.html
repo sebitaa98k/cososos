@@ -147,10 +147,10 @@
       </div>
 
       <div class="form-actions">
-        <button type="button" class="btn-secondary" (click)="onCancel()">
+        <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="onCancel()">
           Cancelar
         </button>
-        <button type="submit" class="btn-primary" [disabled]="isSubmitting">
+        <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="isSubmitting">
           {{ isSubmitting ? 'Guardando...' : (isEditMode ? 'Actualizar' : 'Registrar') }}
         </button>
       </div>

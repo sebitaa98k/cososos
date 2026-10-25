@@ -148,8 +148,8 @@
       <span class="field-error">Completa todos los campos obligatorios y revisa las coordenadas.</span>
     }
     <div class="form-actions">
-      <button type="button" class="btn-secondary" (click)="cancelar()">Cancelar</button>
-      <button type="submit" class="btn-primary" [disabled]="guardando() || cargando()">
+      <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="cancelar()">Cancelar</button>
+      <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="guardando() || cargando()">
         {{ guardando() ? 'Guardando…' : (isEditMode() ? 'Actualizar' : 'Guardar') }}
       </button>
     </div>

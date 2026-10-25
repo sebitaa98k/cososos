@@ -29,7 +29,7 @@
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
   border-radius: 0.375rem;
-  background-color: #0284c7;
+  background-color: var(--rs-primary, #3f8178);
   color: #ffffff;
   text-decoration: none;
   font-weight: 600;
@@ -43,7 +43,7 @@
   }
 
   &:hover:not(:disabled) {
-    background-color: #0369a1;
+    background-color: var(--rs-primary-dark, #2d6861);
   }
 
   &:disabled {
@@ -68,11 +68,7 @@
 }
 
 .glass-panel {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
   padding: 1.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .table-responsive {

@@ -25,15 +25,10 @@
 }
 
 .btn {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
   padding: 0.6rem 1.1rem;
   border-radius: 8px;
   font-size: 0.9rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
   border: none;
   transition: all 0.2s;
 
@@ -42,14 +37,6 @@
     height: 18px;
   }
 
-  &.btn-primary {
-    background: #2563eb;
-    color: white;
-
-    &:hover {
-      background: #1d4ed8;
-    }
-  }
 }
 
 .filter-card {
@@ -117,10 +104,6 @@
 }
 
 .content-card {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   overflow: hidden;
 }
 

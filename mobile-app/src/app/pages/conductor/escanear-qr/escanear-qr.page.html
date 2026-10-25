@@ -37,6 +37,14 @@
     ========================== -->
     @if (!qrEscaneado && !cargandoConsultaEntrega) {
 
+      @if (recepcionInstitucionalRequerida) {
+        <div class="loading-consulting-card">
+          <ion-icon name="school-outline"></ion-icon>
+          <h3>Recepción institucional pendiente</h3>
+          <p>Escanea el QR temporal del delegado o inspector de este colegio para entregar a los estudiantes a bordo y finalizar la ruta.</p>
+        </div>
+      }
+
       <div class="viewfinder-card">
 
         <div class="viewfinder-header">
@@ -93,7 +101,7 @@
 
             <ion-icon name="qr-code-outline"></ion-icon>
 
-            <span>Apunta la cámara al código QR del Apoderado o Delegado</span>
+            <span>{{ recepcionInstitucionalRequerida ? 'Apunta la cámara al QR del delegado o inspector del colegio' : 'Apunta la cámara al código QR del Apoderado o Delegado' }}</span>
 
           </div>
 
@@ -238,9 +246,9 @@
 
           <div>
 
-            <h2>{{ qrEsValido ? (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO') : 'CÓDIGO QR NO VÁLIDO' }}</h2>
+            <h2>{{ qrEsValido ? (entregaInstitucional ? 'RECEPCIÓN INSTITUCIONAL' : (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO')) : 'CÓDIGO QR NO VÁLIDO' }}</h2>
 
-            <p>{{ qrEsValido ? (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado') : errorValidacion }}</p>
+            <p>{{ qrEsValido ? (entregaInstitucional ? 'Confirma la recepción de todos los estudiantes a bordo' : (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado')) : errorValidacion }}</p>
 
           </div>
 
@@ -261,7 +269,7 @@
 
                 <ion-icon name="person-outline"></ion-icon>
 
-                <span>{{ personaEntrega?.tipo === 'DELEGADO_AUTORIZADO' ? 'DELEGADO AUTORIZADO' : 'APODERADO TITULAR' }}</span>
+                <span>{{ entregaInstitucional ? 'INSPECTOR INSTITUCIONAL' : (personaEntrega?.rol || 'APODERADO TITULAR') }}</span>
 
               </div>
 
@@ -295,13 +303,13 @@
 
                     <ion-icon name="people-outline"></ion-icon>
 
-                    <h4>Estudiantes Autorizados</h4>
+                    <h4>{{ entregaInstitucional ? 'Estudiantes que recibirá' : 'Estudiantes autorizados' }}</h4>
 
                     <span class="count-badge">{{ estudiantesEntrega.length }}</span>
 
                   </div>
 
-                  @if (estudiantesEntrega.length > 0) {
+                  @if (estudiantesEntrega.length > 0 && !entregaInstitucional) {
 
                     <button type="button" class="select-all-btn" (click)="toggleTodosEstudiantes()">
 
@@ -395,7 +403,7 @@
               <ion-button
                 expand="block"
                 class="confirm-button multi-confirm-btn"
-                [disabled]="totalSeleccionadosCount === 0"
+                [disabled]="totalSeleccionadosCount === 0 || finalizandoRuta"
                 (click)="confirmarEntregaMultiple()">
 
                 <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>

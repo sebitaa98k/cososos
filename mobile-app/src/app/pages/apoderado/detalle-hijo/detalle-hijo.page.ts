@@ -26,12 +26,15 @@ import {
   createOutline,
   bookOutline,
   cameraOutline,
-  closeOutline
+  closeOutline,
+  addOutline,
+  trashOutline
 } from 'ionicons/icons';
 
 import {
   EstudianteService,
-  Estudiante
+  Estudiante,
+  PersonaAutorizada
 } from '../../../services/estudiante.service';
 import { AsistenciaHijoComponent } from '../../../components/asistencia-hijo/asistencia-hijo.component';
 import {
@@ -54,7 +57,9 @@ addIcons({
   createOutline,
   bookOutline,
   cameraOutline,
-  closeOutline
+  closeOutline,
+  addOutline,
+  trashOutline
 });
 
 @Component({
@@ -85,6 +90,9 @@ export class DetalleHijoPage implements OnInit {
   modoEdicion = false;
   guardando = false;
   datosEdicion?: Estudiante;
+  personasAutorizadas: PersonaAutorizada[] = [];
+  nuevoAutorizado = { nombre: '', rut: '', telefono: '' };
+  guardandoAutorizado = false;
   fotoBiometrica?: File;
   vistaPreviaBiometrica = '';
   camaraAbierta = false;
@@ -139,6 +147,7 @@ export class DetalleHijoPage implements OnInit {
 
           this.estudiante = data;
           this.datosEdicion = { ...data };
+          this.cargarPersonasAutorizadas(data.id!);
 
           this.cargando = false;
 
@@ -165,6 +174,46 @@ export class DetalleHijoPage implements OnInit {
 
       });
 
+  }
+
+  cargarPersonasAutorizadas(estudianteId: number): void {
+    this.estudianteService.obtenerPersonasAutorizadas(estudianteId).subscribe({
+      next: personas => this.personasAutorizadas = personas,
+      error: err => console.error('Error cargando personas autorizadas:', err)
+    });
+  }
+
+  async agregarAutorizado(): Promise<void> {
+    if (!this.estudiante?.id || !this.nuevoAutorizado.nombre.trim() || !this.nuevoAutorizado.rut.trim()) {
+      await this.mostrarToast('Ingresa nombre y RUT de la persona autorizada.', 'warning');
+      return;
+    }
+    this.guardandoAutorizado = true;
+    this.estudianteService.agregarPersonaAutorizada(this.estudiante.id, this.nuevoAutorizado).subscribe({
+      next: async persona => {
+        this.personasAutorizadas.push(persona);
+        this.nuevoAutorizado = { nombre: '', rut: '', telefono: '' };
+        this.guardandoAutorizado = false;
+        await this.mostrarToast('Persona autorizada agregada.', 'success');
+      },
+      error: async err => {
+        this.guardandoAutorizado = false;
+        await this.mostrarToast(err?.error?.message || 'No se pudo agregar la autorización.', 'danger');
+      }
+    });
+  }
+
+  async eliminarAutorizado(persona: PersonaAutorizada): Promise<void> {
+    if (!this.estudiante?.id || !window.confirm(`¿Eliminar la autorización de ${persona.nombre}?`)) return;
+    this.estudianteService.eliminarPersonaAutorizada(this.estudiante.id, persona.id).subscribe({
+      next: async () => {
+        this.personasAutorizadas = this.personasAutorizadas.filter(item => item.id !== persona.id);
+        await this.mostrarToast('Autorización eliminada.', 'success');
+      },
+      error: async err => {
+        await this.mostrarToast(err?.error?.message || 'No se pudo eliminar la autorización.', 'danger');
+      }
+    });
   }
 
   iniciarEdicion() {

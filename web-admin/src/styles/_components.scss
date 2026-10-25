@@ -1,0 +1,51 @@
+.rs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.rs-btn:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--rs-primary) 22%, transparent);
+  outline-offset: 2px;
+}
+
+.rs-btn--primary {
+  background-color: var(--rs-primary);
+  border-color: var(--rs-primary);
+  color: var(--rs-surface);
+
+  &:hover:not(:disabled) {
+    background-color: var(--rs-primary-hover);
+    border-color: var(--rs-primary-hover);
+  }
+}
+
+.rs-btn--secondary {
+  background-color: var(--rs-surface);
+  border-color: var(--rs-border);
+  color: var(--rs-text-brand);
+
+  &:hover:not(:disabled) {
+    background-color: var(--rs-surface-soft);
+    border-color: var(--rs-primary);
+  }
+}
+
+.rs-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rs-card {
+  background: var(--rs-surface);
+  border: 1px solid var(--rs-border);
+  border-radius: var(--rs-radius-md);
+  box-shadow: var(--rs-shadow-card);
+}

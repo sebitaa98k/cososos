@@ -111,11 +111,6 @@ export class SeguimientoPage implements OnDestroy {
     return !!this.seguimiento?.ruta.puntos_recorrido?.length;
   }
 
-  contactarConductor(): void {
-    const telefono = this.seguimiento?.conductor.telefono;
-    if (telefono) window.location.href = `tel:${telefono}`;
-  }
-
   verRutaCompleta(): void {
     if (!this.mapa) return;
     const capas: L.Layer[] = [

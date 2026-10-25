@@ -78,6 +78,7 @@ def registrar_entrega(ruta, estudiante, receptor, metodo):
             estudiante=estudiante,
             conductor=ruta.conductor_perfil,
             ruta=ruta,
+            colegio=ruta.colegio,
             persona_autorizada=autorizado['autorizacion'],
             perfil_delegado=autorizado['perfil'] if autorizado['tipo'] != 'apoderado' else None,
             tipo_receptor=autorizado['tipo'],

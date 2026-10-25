@@ -66,6 +66,7 @@ def crear_y_despachar_notificacion(
         try:
             notificacion = Notificacion.objects.create(
                 apoderado=apoderado,
+                destinatario=apoderado.usuario,
                 estudiante=estudiante,
                 titulo=titulo,
                 mensaje=mensaje,
@@ -95,6 +96,17 @@ def crear_y_despachar_notificacion(
         except Exception as e:
             logger.error(f"Error despachando notificación a delegado: {e}")
 
+    return notificacion
+
+
+def crear_y_despachar_notificacion_usuario(usuario, titulo, mensaje, tipo='aviso_sistema', estudiante=None):
+    """Persiste y envía una notificación informativa a cualquier usuario."""
+    notificacion = Notificacion.objects.create(
+        destinatario=usuario, titulo=titulo, mensaje=mensaje,
+        tipo=tipo, estudiante=estudiante,
+    )
+    for token_obj in FCMToken.objects.filter(usuario=usuario, is_active=True):
+        despachar_fcm_push(token_obj, titulo, mensaje, tipo, notificacion.id)
     return notificacion
 
 

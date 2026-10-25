@@ -12,7 +12,7 @@
       </button>
 
       <div class="header-titles">
-        <span class="section-label">RECONOCIMIENTO BIOMÉTRICO REAL</span>
+        <span class="section-label">RUTAS SEGURAS</span>
         <h1>Escaneo Facial</h1>
       </div>
 
@@ -30,7 +30,7 @@
     ================================== -->
     <section class="mode-selector-card">
 
-      <span class="mode-title">SELECCIONA LA ACCIÓN DE RUTA:</span>
+      <span class="mode-title">SELECCIONA LA ACCIÓN</span>
 
       <div class="mode-buttons">
 
@@ -47,12 +47,11 @@
       </div>
 
       <p class="mode-hint" *ngIf="tipoAccion === 'abordar'">
-        ℹ️ En modo <strong>Abordaje</strong> el sistema valida el rostro del estudiante asignado a tu furgón.
+        Ubica el rostro del estudiante dentro del marco para registrar su abordaje.
       </p>
 
       <p class="mode-hint" *ngIf="tipoAccion === 'entregar'">
-        ℹ️ En modo <strong>Entrega</strong> el sistema valida el rostro del Apoderado Titular o Delegado Autorizado
-        (RUT).
+        Ubica el rostro del apoderado o delegado autorizado dentro del marco.
       </p>
 
     </section>
@@ -78,8 +77,7 @@
           <div class="corner top-right"></div>
           <div class="corner bottom-left"></div>
           <div class="corner bottom-right"></div>
-          <span class="target-label" *ngIf="camaraActiva && !procesandoEscaneo && !resultadoBackend">ENFOCA EL ROSTRO
-            AQUÍ</span>
+          <span class="target-label" *ngIf="camaraActiva && !procesandoEscaneo && !resultadoBackend">Ubica el rostro aquí</span>
         </div>
 
         <!-- Video de Cámara Web real -->
@@ -91,7 +89,7 @@
         <!-- Cargando cámara -->
         <div class="camera-loading" *ngIf="cargandoCamara">
           <ion-spinner name="crescent"></ion-spinner>
-          <p>Inicializando visor de cámara...</p>
+          <p>Preparando cámara...</p>
         </div>
 
         <!-- Error acceso cámara -->
@@ -111,12 +109,12 @@
 
           <span *ngIf="!procesandoEscaneo" class="btn-content">
             <ion-icon name="scan-outline"></ion-icon>
-            Escanear Rostro Biométrico Real
+            Escanear rostro
           </span>
 
           <span *ngIf="procesandoEscaneo" class="btn-content">
             <ion-spinner name="crescent"></ion-spinner>
-            Analizando Vector Facial OpenCV YuNet/SFace...
+            Verificando rostro...
           </span>
 
         </button>
@@ -202,7 +200,7 @@
         <!-- Confirmación Exitosa -->
         <div class="confirmed-box" *ngIf="confirmado && !resultadoBackend.abordaje">
           <ion-icon name="shield-checkmark-outline"></ion-icon>
-          <h4>¡Evento Biométrica Registrado Exitosamente!</h4>
+          <h4>¡Registro realizado correctamente!</h4>
           <p>Se ha actualizado la ruta y notificado automáticamente al apoderado.</p>
           <button type="button" class="finish-btn" (click)="volverARuta()">
             Volver a la Ruta Activa
@@ -228,8 +226,7 @@
           </h3>
           <p class="error-msg">{{ resultadoBackend.mensaje }}</p>
           <p class="security-note">
-            ⚠️ Por seguridad, la comparación se limita estrictamente a los estudiantes y personas autorizadas de tu ruta
-            activa.
+            Por seguridad, solo se verifican estudiantes y personas autorizadas de tu ruta activa.
           </p>
         </div>
 

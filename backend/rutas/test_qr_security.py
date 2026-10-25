@@ -14,6 +14,8 @@ from usuarios.models import (
     Notificacion,
     PerfilApoderado,
     PerfilConductor,
+    PerfilDelegado,
+    RegistroEntrega,
     Ruta,
     Usuario,
 )
@@ -190,6 +192,132 @@ class QREntregaSecurityTests(TestCase):
         respuesta = self.client.post('/api/rutas/generar-qr-entrega/', {}, format='json')
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
         return respuesta.data['qr_payload']
+
+    def crear_inspector(self, colegio=None, sufijo='institucional'):
+        colegio = colegio or self.colegio
+        numero = PerfilDelegado.objects.count() + 1
+        usuario = Usuario.objects.create_user(
+            username=f'inspector-{sufijo}@example.com', email=f'inspector-{sufijo}@example.com',
+            password='Password123!', rol='delegado', colegio=colegio,
+            first_name='Juan', last_name='Inspector',
+        )
+        perfil = PerfilDelegado.objects.create(
+            usuario=usuario, colegio=colegio, rut=f'66.666.66{numero}-{numero}',
+            tipo_delegado='inspector',
+        )
+        self.client.force_authenticate(usuario)
+        respuesta = self.client.post('/api/rutas/generar-qr-entrega/', {}, format='json')
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        return perfil, respuesta.data['qr_payload']
+
+    def test_qr_inspector_recibe_todos_los_abordados_pendientes(self):
+        segundo = Estudiante.objects.create(
+            apoderado=self.apoderado, conductor=self.conductor, colegio=self.colegio,
+            nombre='Beto', apellido='QR', rut='77.777.777-7', fecha_nacimiento=date(2015, 1, 1),
+            curso='5 basico', direccion_principal='Calle QR 456',
+        )
+        self.ruta.estudiantes.add(segundo)
+        self.ruta.estudiantes_abordados.add(segundo)
+        inspector, qr = self.crear_inspector()
+        self.client.force_authenticate(self.conductor_user)
+
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
+        self.assertEqual(consulta.status_code, 200, consulta.data)
+        self.assertTrue(consulta.data['entrega_institucional'])
+        self.assertEqual(consulta.data['cantidad_estudiantes'], 2)
+        self.assertEqual(consulta.data['persona']['rol'], 'Inspector Institucional')
+
+        ids = [item['id'] for item in consulta.data['estudiantes']]
+        confirmacion = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': qr, 'estudiante_ids': ids}, format='json',
+        )
+        self.assertEqual(confirmacion.status_code, 200, confirmacion.data)
+        self.assertEqual(self.ruta.estudiantes_entregados.count(), 2)
+        registros = RegistroEntrega.objects.filter(ruta=self.ruta)
+        self.assertEqual(registros.count(), 2)
+        self.assertEqual(set(registros.values_list('perfil_delegado_id', flat=True)), {inspector.id})
+        self.assertEqual(set(registros.values_list('colegio_id', flat=True)), {self.colegio.id})
+        self.assertEqual(set(registros.values_list('metodo_validacion', flat=True)), {'qr'})
+        self.assertEqual(Notificacion.objects.filter(tipo='estudiante_llego').count(), 2)
+
+        repetida = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': qr, 'estudiante_ids': ids}, format='json',
+        )
+        self.assertEqual(repetida.status_code, 400)
+
+    def test_ruta_ida_no_finaliza_con_estudiantes_pendientes(self):
+        self.client.force_authenticate(self.conductor_user)
+
+        respuesta = self.client.post(
+            '/api/rutas/finalizar/', {'ruta_id': self.ruta.id}, format='json'
+        )
+
+        self.assertEqual(respuesta.status_code, 409, respuesta.data)
+        self.assertTrue(respuesta.data['requiere_recepcion_institucional'])
+        self.assertEqual(respuesta.data['estudiantes_pendientes'], 1)
+        self.ruta.refresh_from_db()
+        self.assertEqual(self.ruta.estado, 'en_ruta')
+
+    def test_ruta_ida_finaliza_despues_de_recepcion_institucional(self):
+        _, qr = self.crear_inspector(sufijo='cierre')
+        self.client.force_authenticate(self.conductor_user)
+
+        entrega = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': qr, 'estudiante_ids': [self.estudiante.id]}, format='json',
+        )
+        cierre = self.client.post(
+            '/api/rutas/finalizar/', {'ruta_id': self.ruta.id}, format='json'
+        )
+
+        self.assertEqual(entrega.status_code, 200, entrega.data)
+        self.assertEqual(cierre.status_code, 200, cierre.data)
+        self.ruta.refresh_from_db()
+        self.assertEqual(self.ruta.estado, 'finalizada')
+        self.assertTrue(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+        self.assertTrue(RegistroEntrega.objects.filter(
+            ruta=self.ruta, estudiante=self.estudiante, metodo_validacion='qr'
+        ).exists())
+
+    def test_ruta_vuelta_no_exige_recepcion_institucional(self):
+        self.ruta.sentido = 'desde_colegio'
+        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.client.force_authenticate(self.conductor_user)
+
+        respuesta = self.client.post(
+            '/api/rutas/finalizar/', {'ruta_id': self.ruta.id}, format='json'
+        )
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.ruta.refresh_from_db()
+        self.assertEqual(self.ruta.estado, 'finalizada')
+
+    def test_qr_inspector_no_permite_recepcion_parcial(self):
+        _, qr = self.crear_inspector(sufijo='parcial')
+        segundo = Estudiante.objects.create(
+            apoderado=self.apoderado, conductor=self.conductor, colegio=self.colegio,
+            nombre='Cata', apellido='QR', rut='88.888.888-8', fecha_nacimiento=date(2015, 1, 1),
+            curso='5 basico', direccion_principal='Calle QR 789',
+        )
+        self.ruta.estudiantes.add(segundo)
+        self.ruta.estudiantes_abordados.add(segundo)
+        self.client.force_authenticate(self.conductor_user)
+        respuesta = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': qr, 'estudiante_ids': [self.estudiante.id]}, format='json',
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(RegistroEntrega.objects.exists())
+
+    def test_qr_inspector_de_otro_colegio_es_rechazado(self):
+        otro = Colegio.objects.create(nombre='Colegio Inspector Ajeno')
+        _, qr = self.crear_inspector(otro, 'ajeno')
+        self.client.force_authenticate(self.conductor_user)
+        respuesta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertFalse(RegistroEntrega.objects.exists())
 
     def test_rechaza_qr_inventado(self):
         self.client.force_authenticate(self.conductor_user)

@@ -4,7 +4,7 @@
       <h1>{{ esEdicion() ? 'Editar Colegio' : 'Nuevo Colegio' }}</h1>
       <p class="subtitle">{{ esEdicion() ? 'Modifica los datos del establecimiento' : 'Registra una nueva institución educativa en la plataforma' }}</p>
     </div>
-    <a routerLink="/colegios" class="btn btn-secondary">← Volver al listado</a>
+    <a routerLink="/colegios" class="btn btn-secondary rs-btn rs-btn--secondary">← Volver al listado</a>
   </div>
 
   <div class="form-card">
@@ -83,10 +83,10 @@
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" [disabled]="guardando()">
+        <button type="submit" class="btn btn-primary rs-btn rs-btn--primary" [disabled]="guardando()">
           {{ guardando() ? 'Guardando...' : (esEdicion() ? 'Guardar Cambios' : 'Crear Colegio') }}
         </button>
-        <a routerLink="/colegios" class="btn btn-secondary">Cancelar</a>
+        <a routerLink="/colegios" class="btn btn-secondary rs-btn rs-btn--secondary">Cancelar</a>
       </div>
     </form>
   </div>

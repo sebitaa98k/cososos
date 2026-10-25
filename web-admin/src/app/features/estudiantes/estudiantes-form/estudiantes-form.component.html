@@ -4,14 +4,14 @@
       <h1>{{ isEditMode ? 'Editar Estudiante' : 'Nuevo Estudiante' }}</h1>
       <p class="subtitle">{{ isEditMode ? 'Modifica los datos del estudiante' : 'Registra un nuevo estudiante en el sistema' }}</p>
     </div>
-    <a routerLink="/estudiantes" class="btn btn-secondary">← Volver al listado</a>
+    <a routerLink="/estudiantes" class="btn btn-secondary rs-btn rs-btn--secondary">← Volver al listado</a>
   </div>
 
   @if (errorMessage) {
     <div class="alert alert-danger">{{ errorMessage }}</div>
   }
 
-  <div class="form-card">
+  <div class="form-card rs-card">
     <form [formGroup]="estudianteForm" (ngSubmit)="onSubmit()">
       <div class="form-grid">
         <!-- Nombre -->
@@ -198,10 +198,10 @@
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" [disabled]="isSubmitting">
+        <button type="submit" class="btn btn-primary rs-btn rs-btn--primary" [disabled]="isSubmitting">
           {{ isSubmitting ? 'Guardando...' : (isEditMode ? 'Guardar Cambios' : 'Registrar Estudiante') }}
         </button>
-        <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
+        <button type="button" class="btn btn-secondary rs-btn rs-btn--secondary" (click)="onCancel()">Cancelar</button>
       </div>
     </form>
   </div>

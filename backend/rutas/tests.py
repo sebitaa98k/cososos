@@ -283,6 +283,7 @@ class GestionRutasTests(APITestCase):
         response = self.client.get(reverse('rutas-mi-ruta'))
         self.assertTrue(response.data['paradas'][0]['completada'])
 
+        ruta.estudiantes_entregados.add(self.estudiante)
         response = self.client.post(reverse('rutas-finalizar'), {'ruta_id': ruta.id}, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         ruta.refresh_from_db()

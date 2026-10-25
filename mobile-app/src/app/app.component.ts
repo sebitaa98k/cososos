@@ -108,6 +108,20 @@ export class AppComponent implements OnInit, OnDestroy {
     return !!this.authService.getToken();
   }
 
+  get mostrarNavegacionAutenticada(): boolean {
+    if (!this.estaAutenticado) return false;
+    const ruta = this.router.url.split('?')[0].split('#')[0];
+    const rutasPublicas = new Set([
+      '/',
+      '/home',
+      '/login',
+      '/registro',
+      '/recuperar-password',
+      '/delegado/registro',
+    ]);
+    return !rutasPublicas.has(ruta);
+  }
+
   async cerrarSesion() {
     this.notificationService.detenerPolling();
     await this.pushNotificationService.cerrarSesionPush();

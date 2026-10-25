@@ -422,6 +422,22 @@ class RutaFinalizarView(APIView):
         if ruta.estado != 'en_ruta':
             return Response({'message': 'La ruta no se encuentra en recorrido.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if ruta.sentido == 'hacia_colegio':
+            pendientes = ruta.estudiantes_abordados.exclude(
+                pk__in=ruta.estudiantes_entregados.values('pk')
+            )
+            cantidad_pendientes = pendientes.count()
+            if cantidad_pendientes:
+                return Response({
+                    'message': (
+                        'Antes de finalizar, escanea el QR del delegado o inspector '
+                        'del colegio para registrar la recepción de los estudiantes.'
+                    ),
+                    'requiere_recepcion_institucional': True,
+                    'ruta_id': ruta.id,
+                    'estudiantes_pendientes': cantidad_pendientes,
+                }, status=status.HTTP_409_CONFLICT)
+
         ruta.estado = 'finalizada'
         ruta.finalizada_en = timezone.now()
         ruta.save(update_fields=['estado', 'finalizada_en', 'updated_at'])

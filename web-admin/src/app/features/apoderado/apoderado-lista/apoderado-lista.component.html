@@ -5,12 +5,12 @@
       <h2>Gestión de Apoderados y Estudiantes</h2>
       <p>Haz clic en cualquier apoderado para desplegar los estudiantes a su cargo.</p>
     </div>
-    <a routerLink="/apoderados/nuevo" class="btn-primary">
+    <a routerLink="/apoderados/nuevo" class="btn-primary rs-btn rs-btn--primary">
       <span>+ Nuevo Apoderado</span>
     </a>
   </div>
 
-  <div class="table-card glass-panel">
+  <div class="table-card glass-panel rs-card">
     @if (apoderados.length === 0) {
       <div class="empty-state">
         <p>No hay apoderados registrados.</p>

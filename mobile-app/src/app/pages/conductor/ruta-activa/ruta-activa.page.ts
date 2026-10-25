@@ -561,6 +561,17 @@ export class RutaActivaPage implements OnDestroy {
       },
       error: err => {
         this.finalizandoRuta = false;
+        if (err?.error?.requiere_recepcion_institucional) {
+          this.lanzarToast(err.error.message, 'warning');
+          this.router.navigate(['/conductor/escanear-qr'], {
+            queryParams: {
+              recepcion_institucional: 1,
+              finalizar_ruta: 1,
+              ruta_id: err.error.ruta_id || this.ruta?.id
+            }
+          });
+          return;
+        }
         this.lanzarToast(err?.error?.message || 'No se pudo finalizar la ruta.', 'danger');
       }
     });
