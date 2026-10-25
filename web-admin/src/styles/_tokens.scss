@@ -33,38 +33,26 @@
   --rs-primary-dark: var(--rs-primary-hover);
   --rs-primary-light: var(--rs-primary-soft);
   --rs-background: var(--rs-bg);
-  --rs-white: var(--rs-surface);
   --rs-text-dark: var(--rs-text-brand);
   --rs-error: var(--rs-danger);
   --rs-error-bg: var(--rs-danger-soft);
 
   /* Compatibilidad con utilidades globales existentes */
   --primary-400: var(--rs-primary);
-  --primary-500: var(--rs-primary);
-  --primary-600: var(--rs-primary-hover);
   --accent-amber: #f59e0b;
   --accent-emerald: var(--rs-success);
   --accent-rose: var(--rs-danger);
   --accent-purple: #8b5cf6;
   --bg-app: var(--rs-bg);
   --bg-card: var(--rs-surface);
-  --bg-card-hover: var(--rs-surface-soft);
-  --bg-sidebar: var(--rs-primary-hover);
-  --bg-header: var(--rs-surface);
   --border-subtle: var(--rs-border);
-  --border-focus: rgba(63, 129, 120, 0.35);
   --text-primary: var(--rs-text);
   --text-secondary: var(--rs-muted);
   --text-muted: var(--rs-muted);
-  --text-inverse: var(--rs-surface);
-  --shadow-sm: var(--rs-shadow-card);
   --shadow-md: var(--rs-shadow-card);
-  --shadow-lg: 0 12px 28px -4px rgba(35, 70, 64, 0.16);
   --radius-sm: var(--rs-radius-sm);
   --radius-md: var(--rs-radius-md);
   --radius-lg: var(--rs-radius-lg);
   --radius-full: 9999px;
   --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }

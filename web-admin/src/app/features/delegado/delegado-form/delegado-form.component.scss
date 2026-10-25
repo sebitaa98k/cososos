@@ -278,17 +278,7 @@
 }
 
 .btn-primary {
-  color: #ffffff;
-  background: var(--rs-primary);
-  border: 1px solid var(--rs-primary);
-  &:hover:not(:disabled) { background: var(--rs-primary-dark); transform: translateY(-1px); }
-}
-
-.btn-secondary {
-  color: var(--rs-primary-dark);
-  background: #ffffff;
-  border: 1px solid #bfd5d1;
-  &:hover { background: #f1f8f6; border-color: #91bab4; }
+  &:hover:not(:disabled) { transform: translateY(-1px); }
 }
 
 @media (max-width: 720px) {

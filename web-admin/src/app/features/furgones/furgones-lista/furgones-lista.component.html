@@ -13,7 +13,7 @@
     </button>
   </div>
 
-  <div class="table-card glass-panel">
+  <div class="table-card glass-panel rs-table-surface">
     @if (cargando()) {
       <div class="empty-state"><p>Cargando furgones...</p></div>
     } @else if (errorMensaje()) {
@@ -24,7 +24,7 @@
     } @else if (furgones().length === 0) {
       <div class="empty-state"><p>No hay furgones registrados.</p></div>
     } @else {
-    <table class="data-table">
+    <table class="data-table rs-table rs-table--roomy">
       <thead>
         <tr>
           <th>Patente</th>
@@ -43,7 +43,7 @@
           <td>{{ furgon.capacidad }} asientos</td>
           <td>{{ furgon.conductorAsignado }}</td>
           <td>
-            <span class="status-badge" [class]="furgon.estado">
+            <span class="status-badge rs-badge rs-badge--compact" [class]="furgon.estado + (furgon.estado === 'disponible' ? ' rs-badge--info' : '')">
               {{ furgon.estado === 'en_ruta' ? 'En Ruta' : (furgon.estado === 'disponible' ? 'Disponible' : 'Mantenimiento') }}
             </span>
           </td>

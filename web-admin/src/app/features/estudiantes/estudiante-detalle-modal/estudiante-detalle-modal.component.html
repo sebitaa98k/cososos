@@ -1,7 +1,7 @@
-<div class="modal-backdrop" (click)="cerrar()">
-  <div class="modal-card" (click)="$event.stopPropagation()">
+<div class="modal-backdrop rs-modal-overlay" (click)="cerrar()">
+  <div class="modal-card rs-modal-surface" (click)="$event.stopPropagation()">
     <!-- Header -->
-    <div class="modal-header">
+    <div class="modal-header rs-modal-header">
       <div class="header-info">
         <h2>Ficha de Estudiante — {{ estudiante.nombre }} {{ estudiante.apellido }}</h2>
         <span class="rut-badge">RUT: {{ estudiante.rut }}</span>
@@ -10,7 +10,7 @@
     </div>
 
     <!-- Body -->
-    <div class="modal-body">
+    <div class="modal-body rs-modal-body">
       <div class="detail-grid">
         <!-- Tarjeta Información Personal -->
         <div class="detail-section">

@@ -1,7 +1,7 @@
-<div class="modal-backdrop" (click)="cerrar()">
-  <div class="modal-card" (click)="$event.stopPropagation()">
+<div class="modal-backdrop rs-modal-overlay" (click)="cerrar()">
+  <div class="modal-card rs-modal-surface" (click)="$event.stopPropagation()">
     <!-- Header Modal -->
-    <div class="modal-header">
+    <div class="modal-header rs-modal-header">
       <div>
         <h2>Cuentas Administrativas — {{ colegio.nombre }}</h2>
         <p class="subtitle">Administra los usuarios con rol Administrador de Colegio (`admin_colegio`)</p>
@@ -10,7 +10,7 @@
     </div>
 
     <!-- Contenido Modal -->
-    <div class="modal-body">
+    <div class="modal-body rs-modal-body">
       <!-- Mensajes de feedback -->
       @if (mensajeError()) {
         <div class="alert alert-danger">{{ mensajeError() }}</div>
@@ -57,7 +57,7 @@
         </div>
 
         <div class="form-actions">
-          <button type="button" class="btn btn-primary" [disabled]="guardando()" (click)="guardarAdmin()">
+          <button type="button" class="btn btn-primary rs-btn rs-btn--primary" [disabled]="guardando()" (click)="guardarAdmin()">
             {{ guardando() ? 'Creando...' : '🔑 Crear Administrador' }}
           </button>
         </div>

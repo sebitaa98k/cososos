@@ -95,18 +95,6 @@ a {
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
-.badge-blue {
-  background-color: var(--rs-info-soft);
-  color: var(--rs-info);
-  border: 1px solid color-mix(in srgb, var(--rs-info) 30%, transparent);
-}
-
-.badge-purple {
-  background-color: rgba(139, 92, 246, 0.15);
-  color: #c4b5fd;
-  border: 1px solid rgba(139, 92, 246, 0.3);
-}
-
 /* Animaciones suaves */
 @keyframes fadeIn {
   from {

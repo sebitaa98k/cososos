@@ -99,12 +99,12 @@
   font-size: 0.9rem;
 
   &.btn-primary {
-    background: #2563eb;
+    background: var(--rs-primary);
     color: white;
     border: none;
 
     &:hover:not(:disabled) {
-      background: #1d4ed8;
+      background: var(--rs-primary-hover);
     }
 
   }

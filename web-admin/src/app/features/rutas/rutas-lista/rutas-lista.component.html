@@ -13,8 +13,8 @@
     </button>
   </div>
 
-  <div class="table-card glass-panel">
-    <table class="data-table">
+  <div class="table-card glass-panel rs-table-surface">
+    <table class="data-table rs-table rs-table--roomy">
       <thead>
         <tr>
           <th>Nombre de Ruta</th>
@@ -33,7 +33,9 @@
           <td>{{ ruta.colegio_nombre }}</td>
           <td>{{ ruta.estudiantesCount }} alumnos</td>
           <td>
-            <span class="status-badge" [class]="'status-badge ' + ruta.estado">
+            <span
+              class="status-badge rs-badge rs-badge--compact"
+              [class]="'status-badge rs-badge rs-badge--compact ' + ruta.estado + (ruta.estado === 'activa' ? ' rs-badge--success' : '')">
               {{ ruta.estado === 'en_ruta' ? 'En ruta' : ruta.estado === 'finalizada' ? 'Finalizada' : ruta.estado === 'activa' ? 'Activa' : 'Inactiva' }}
             </span>
           </td>

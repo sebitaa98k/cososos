@@ -124,21 +124,4 @@
     transition: opacity 0.2s;
   }
 
-  .btn-secondary {
-    background-color: #e2e8f0;
-    color: #475569;
-
-    &:hover:not(:disabled) {
-      background-color: #cbd5e1;
-    }
-  }
-
-  .btn-primary {
-    background-color: #0284c7;
-    color: #ffffff;
-
-    &:hover:not(:disabled) {
-      background-color: #0369a1;
-    }
-  }
 }

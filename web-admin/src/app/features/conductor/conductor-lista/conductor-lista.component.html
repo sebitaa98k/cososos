@@ -19,8 +19,8 @@
         <p>No hay conductores registrados.</p>
       </div>
     } @else {
-      <div class="table-responsive">
-        <table class="custom-table">
+      <div class="table-responsive rs-table-scroll">
+        <table class="custom-table rs-table">
           <thead>
             <tr>
               <th>RUT</th>
@@ -36,7 +36,7 @@
               <tr>
                 <td class="font-bold">{{ conductor.rut }}</td>
                 <td>{{ conductor.nombre_completo }}</td>
-                <td><span class="badge">{{ conductor.licencia_conducir }}</span></td>
+                <td><span class="rs-badge rs-badge--square rs-badge--info">{{ conductor.licencia_conducir }}</span></td>
                 <td>{{ conductor.telefono }}</td>
                 <td>
                   <span class="badge-count" [class.has-students]="(conductor.total_estudiantes || 0) > 0">
@@ -163,7 +163,7 @@
               <div class="modal-actions-bar">
                 <button 
                   type="button" 
-                  class="btn-primary" 
+                  class="btn-primary rs-btn rs-btn--primary"
                   [disabled]="estudiantesSeleccionadosIds.length === 0 || guardandoAsignacion"
                   (click)="asignarSeleccionados()"
                 >
@@ -179,8 +179,8 @@
         }
       </div>
 
-      <div class="modal-footer">
-        <button type="button" class="btn-secondary" (click)="cerrarModalAsignacion()">Cerrar</button>
+      <div class="modal-footer rs-modal-footer">
+        <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="cerrarModalAsignacion()">Cerrar</button>
       </div>
     </div>
   </div>

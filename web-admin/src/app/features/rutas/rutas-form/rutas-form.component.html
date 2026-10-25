@@ -12,48 +12,48 @@
     <div class="form-section">
       <h3>Información general</h3>
       <div class="form-grid">
-        <div class="form-group full-width">
-          <label for="nombre">Nombre de la ruta</label>
-          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej: Ruta 01 - Zona Norte" />
+        <div class="rs-form-field full-width">
+          <label class="rs-label" for="nombre">Nombre de la ruta</label>
+          <input class="rs-input" id="nombre" type="text" formControlName="nombre" placeholder="Ej: Ruta 01 - Zona Norte" />
         </div>
-        <div class="form-group">
-          <label for="colegio">Colegio</label>
-          <select id="colegio" formControlName="colegio" (change)="onColegioChange()">
+        <div class="rs-form-field">
+          <label class="rs-label" for="colegio">Colegio</label>
+          <select class="rs-select" id="colegio" formControlName="colegio" (change)="onColegioChange()">
             <option [ngValue]="null">Seleccionar colegio</option>
             @for (colegio of colegios(); track colegio.id) {
               <option [ngValue]="colegio.id">{{ colegio.nombre }}</option>
             }
           </select>
         </div>
-        <div class="form-group">
-          <label for="sede">Sede (opcional)</label>
-          <select id="sede" formControlName="sede">
+        <div class="rs-form-field">
+          <label class="rs-label" for="sede">Sede (opcional)</label>
+          <select class="rs-select" id="sede" formControlName="sede">
             <option [ngValue]="null">Usar dirección del colegio</option>
             @for (sede of sedes(); track sede.id) {
               <option [ngValue]="sede.id">{{ sede.nombre }}{{ sede.direccion ? ' - ' + sede.direccion : '' }}{{ sede.comuna ? ', ' + sede.comuna : '' }}</option>
             }
           </select>
         </div>
-        <div class="form-group">
-          <label for="conductor">Conductor</label>
-          <select id="conductor" formControlName="conductor_id">
+        <div class="rs-form-field">
+          <label class="rs-label" for="conductor">Conductor</label>
+          <select class="rs-select" id="conductor" formControlName="conductor_id">
             <option [ngValue]="null">Seleccionar conductor</option>
             @for (conductor of conductoresDisponibles(); track conductor.id) {
               <option [ngValue]="conductor.perfil_id">{{ conductor.nombre_completo || conductor.email }}</option>
             }
           </select>
         </div>
-        <div class="form-group">
-          <label for="furgon">Furgón</label>
-          <select id="furgon" formControlName="furgon">
+        <div class="rs-form-field">
+          <label class="rs-label" for="furgon">Furgón</label>
+          <select class="rs-select" id="furgon" formControlName="furgon">
             <option [ngValue]="null">Seleccionar furgón</option>
             @for (furgon of furgonesDisponibles(); track furgon.id) {
               <option [ngValue]="furgon.id">{{ furgon.patente }} · {{ furgon.capacidad }} cupos</option>
             }
           </select>
         </div>
-        <div class="form-group full-width">
-          <label id="estudiantes-label">Estudiantes asignados</label>
+        <div class="rs-form-field full-width">
+          <label class="rs-label" id="estudiantes-label">Estudiantes asignados</label>
           <div class="students-selector" role="group" aria-labelledby="estudiantes-label">
             <div class="students-selector-header">
               <strong>
@@ -98,9 +98,9 @@
     <div class="form-section">
       <h3>Recorrido</h3>
       <div class="form-grid">
-        <div class="form-group full-width">
-          <label for="sentido">Sentido de la ruta</label>
-          <select id="sentido" formControlName="sentido">
+        <div class="rs-form-field full-width">
+          <label class="rs-label" for="sentido">Sentido de la ruta</label>
+          <select class="rs-select" id="sentido" formControlName="sentido">
             <option value="hacia_colegio">Hacia el colegio</option>
             <option value="desde_colegio">Desde el colegio</option>
           </select>
@@ -118,7 +118,7 @@
             <span>{{ colegio.direccion ? colegio.direccion + (colegio.comuna ? ', ' + colegio.comuna : '') : 'Sin dirección registrada' }}</span>
             <span>Coordenadas colegio: {{ colegio.latitud ?? 'pendiente' }}, {{ colegio.longitud ?? 'pendiente' }}</span>
             @if (colegio.latitud == null || colegio.longitud == null) {
-              <span class="field-error">El colegio necesita coordenadas antes de crear rutas sin sede.</span>
+              <span class="rs-field-error">El colegio necesita coordenadas antes de crear rutas sin sede.</span>
             }
           </div>
         }
@@ -131,9 +131,9 @@
           </span>
         </div>
 
-        <div class="form-group">
-          <label for="estado">Estado</label>
-          <select id="estado" formControlName="estado">
+        <div class="rs-form-field">
+          <label class="rs-label" for="estado">Estado</label>
+          <select class="rs-select" id="estado" formControlName="estado">
             <option value="activa">Activa</option>
             <option value="inactiva">Inactiva</option>
             @if (isEditMode()) {
@@ -145,7 +145,7 @@
     </div>
 
     @if (rutaForm.invalid && rutaForm.touched) {
-      <span class="field-error">Completa todos los campos obligatorios y revisa las coordenadas.</span>
+      <span class="rs-field-error">Completa todos los campos obligatorios y revisa las coordenadas.</span>
     }
     <div class="form-actions">
       <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="cancelar()">Cancelar</button>
