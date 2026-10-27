@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
-from .models import Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
+from .models import Contrato, Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
 
 
 class ColegioSerializer(serializers.ModelSerializer):
@@ -50,6 +50,52 @@ class ColegioSerializer(serializers.ModelSerializer):
 
     def get_total_sedes(self, obj):
         return obj.sedes.count()
+
+
+class ContratoApoderadoSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(source='usuario_id', read_only=True)
+    nombre = serializers.SerializerMethodField()
+    email = serializers.EmailField(source='usuario.email', read_only=True)
+
+    class Meta:
+        model = PerfilApoderado
+        fields = ['id', 'nombre', 'rut', 'telefono', 'email']
+
+    def get_nombre(self, obj):
+        return obj.usuario.get_full_name()
+
+
+class ContratoColegioSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Colegio
+        fields = ['id', 'nombre', 'rbd', 'direccion', 'comuna', 'region']
+
+
+class ContratoEstudianteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Estudiante
+        fields = ['id', 'nombre', 'apellido', 'rut', 'curso']
+
+
+class ContratoSerializer(serializers.ModelSerializer):
+    apoderado = ContratoApoderadoSerializer(read_only=True)
+    colegio = ContratoColegioSerializer(read_only=True)
+    estudiantes = serializers.SerializerMethodField()
+    estado_display = serializers.CharField(source='get_estado_display', read_only=True)
+
+    class Meta:
+        model = Contrato
+        fields = [
+            'id', 'numero_contrato', 'apoderado', 'colegio', 'fecha_firma',
+            'estado', 'estado_display', 'estudiantes', 'created_at', 'updated_at',
+        ]
+
+    def get_estudiantes(self, obj):
+        estudiantes = obj.estudiantes.filter(
+            apoderado=obj.apoderado,
+            colegio=obj.colegio,
+        ).order_by('id')
+        return ContratoEstudianteSerializer(estudiantes, many=True).data
 
 
 class SedeSerializer(serializers.ModelSerializer):

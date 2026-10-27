@@ -36,6 +36,13 @@ export interface Apoderado {
   estudiantes?: Estudiante[];
 }
 
+export interface ContratoActivado {
+  id: number;
+  numero_contrato: string;
+  estado: string;
+  fecha_firma: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -70,6 +77,10 @@ export class ApoderadoService {
 
   deleteApoderado(id: number): Observable<{ message: string }> {
     return this.http.delete<{ message: string }>(`${this.apiUrl}${id}/`);
+  }
+
+  activarContrato(id: number): Observable<ContratoActivado> {
+    return this.http.post<ContratoActivado>(`${this.apiUrl}${id}/activar-contrato/`, {});
   }
 
   registrarBiometriaEstudiante(estudianteId: number, file: File): Observable<any> {

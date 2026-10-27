@@ -31,7 +31,34 @@
         <p style="margin-top: 12px; font-size: 13px; font-weight: 600;">Cargando información de tu contrato...</p>
       </div>
 
-    } @else {
+    } @else if (sinContrato) {
+
+      <section class="contract-status-card">
+        <div class="status-icon">
+          <ion-icon name="document-text-outline"></ion-icon>
+        </div>
+        <div class="status-content">
+          <h2>Sin contrato vigente</h2>
+          <p>No existe un contrato vigente asociado a tu cuenta.</p>
+        </div>
+      </section>
+
+    } @else if (errorCarga) {
+
+      <section class="contract-status-card">
+        <div class="status-icon">
+          <ion-icon name="information-circle-outline"></ion-icon>
+        </div>
+        <div class="status-content">
+          <h2>No pudimos cargar tu contrato</h2>
+          <p>Revisa tu conexion e intenta nuevamente.</p>
+          <button class="view-button" type="button" (click)="cargarDatos()">
+            Reintentar
+          </button>
+        </div>
+      </section>
+
+    } @else if (contrato) {
 
       <!-- =========================================
            ESTADO DEL CONTRATO
@@ -47,7 +74,7 @@
 
           <div class="status-badge">
             <span class="status-dot"></span>
-            Contrato vigente
+            Contrato {{ estadoContrato | lowercase }}
           </div>
 
           <h2>Contrato de transporte escolar</h2>
@@ -134,7 +161,7 @@
 
             <div class="row-content">
               <span>Estado</span>
-              <strong class="active-text">Vigente</strong>
+              <strong class="active-text">{{ estadoContrato }}</strong>
             </div>
 
           </div>
@@ -196,7 +223,7 @@
 
                   <div class="row-content">
                     <strong>{{ est.nombre }} {{ est.apellido }}</strong>
-                    <span>RUT: {{ est.rut }} · {{ est.colegio }} ({{ est.curso }})</span>
+                    <span>RUT: {{ est.rut }} · {{ colegioNombre }} ({{ est.curso }})</span>
                   </div>
 
                 </div>
@@ -342,7 +369,8 @@
             <p style="margin: 4px 0;"><strong>N° Contrato:</strong> {{ numeroContrato }}</p>
             <p style="margin: 4px 0;"><strong>Fecha de Emisión:</strong> {{ fechaFirma }}</p>
             <p style="margin: 4px 0;"><strong>Titular:</strong> {{ titularNombre }} (RUT: {{ rutTitular }})</p>
-            <p style="margin: 4px 0;"><strong>Correo:</strong> {{ usuario?.email || 'N/A' }}</p>
+            <p style="margin: 4px 0;"><strong>Estado:</strong> {{ estadoContrato }}</p>
+            <p style="margin: 4px 0;"><strong>Correo:</strong> {{ emailTitular }}</p>
           </div>
 
           <h3 style="color: #0f766e; font-size: 15px; margin-top: 15px;">Estudiantes Asignados:</h3>
@@ -351,7 +379,7 @@
           } @else {
             <ul style="font-size: 13px; padding-left: 20px; margin-bottom: 20px;">
               @for (est of estudiantes; track est.id) {
-                <li style="margin-bottom: 6px;"><strong>{{ est.nombre }} {{ est.apellido }}</strong> - RUT: {{ est.rut }} ({{ est.colegio }} - {{ est.curso }})</li>
+                <li style="margin-bottom: 6px;"><strong>{{ est.nombre }} {{ est.apellido }}</strong> - RUT: {{ est.rut }} ({{ colegioNombre }} - {{ est.curso }})</li>
               }
             </ul>
           }

@@ -69,3 +69,14 @@ class IsAdministrador(BasePermission):
 
     def has_permission(self, request, view):
         return es_admin_plataforma(request.user) or es_admin_colegio(request.user)
+
+
+class IsApoderado(BasePermission):
+    message = 'Esta accion requiere un usuario apoderado.'
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.rol == 'apoderado'
+        )

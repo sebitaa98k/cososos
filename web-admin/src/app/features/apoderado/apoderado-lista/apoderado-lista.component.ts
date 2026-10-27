@@ -13,6 +13,7 @@ import { ApoderadoService, Apoderado } from '../../../core/services/apoderado.se
 export class ApoderadoListaComponent implements OnInit {
   apoderados: Apoderado[] = [];
   expandedApoderadoIds: Set<number> = new Set<number>();
+  activandoContratoIds: Set<number> = new Set<number>();
   cargando = false;
 
   constructor(
@@ -77,6 +78,40 @@ cargarApoderados(): void {
         }
       });
     }
+  }
+
+  activarContrato(apoderado: Apoderado): void {
+    const confirmado = confirm(
+      `\u00bfDeseas activar el contrato de ${apoderado.nombre_completo}?`
+    );
+
+    if (!confirmado || this.activandoContratoIds.has(apoderado.id)) return;
+
+    this.activandoContratoIds.add(apoderado.id);
+    this.apoderadoService.activarContrato(apoderado.id).subscribe({
+      next: (contrato) => {
+        this.activandoContratoIds.delete(apoderado.id);
+        alert(`Contrato activado correctamente. N\u00famero: ${contrato.numero_contrato}`);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.activandoContratoIds.delete(apoderado.id);
+
+        if (err.status === 409) {
+          alert('El apoderado ya tiene un contrato vigente.');
+        } else {
+          const mensaje = err.error?.message || 'No fue posible activar el contrato. Intenta nuevamente.';
+          alert(mensaje);
+        }
+
+        console.error('Error al activar contrato:', err);
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  estaActivandoContrato(id: number): boolean {
+    return this.activandoContratoIds.has(id);
   }
 
   subirBiometriaEstudiante(estudianteId: number, event: Event): void {

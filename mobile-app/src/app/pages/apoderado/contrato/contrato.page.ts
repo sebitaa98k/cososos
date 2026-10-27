@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
   IonContent,
@@ -32,8 +33,11 @@ import {
 } from 'ionicons/icons';
 import { jsPDF } from 'jspdf';
 
-import { AuthService, Usuario } from '../../../services/auth.service';
-import { EstudianteService, Estudiante } from '../../../services/estudiante.service';
+import {
+  Contrato,
+  ContratoEstudiante,
+  ContratoService
+} from '../../../services/contrato.service';
 
 @Component({
   selector: 'app-contrato',
@@ -55,19 +59,24 @@ import { EstudianteService, Estudiante } from '../../../services/estudiante.serv
   ]
 })
 export class ContratoPage implements OnInit {
-  usuario: Usuario | null = null;
-  estudiantes: Estudiante[] = [];
+  contrato: Contrato | null = null;
+  estudiantes: ContratoEstudiante[] = [];
   cargando = true;
+  sinContrato = false;
+  errorCarga = false;
 
-  numeroContrato = 'CTR-2026-0001';
-  fechaFirma = '23 de Agosto, 2026';
+  numeroContrato = '';
+  fechaFirma = '';
   titularNombre = '';
   rutTitular = '';
+  emailTitular = '';
+  telefonoTitular = '';
+  estadoContrato = '';
+  colegioNombre = '';
   showModalVerContrato = false;
 
   constructor(
-    private authService: AuthService,
-    private estudianteService: EstudianteService,
+    private contratoService: ContratoService,
     private toastController: ToastController
   ) {
     addIcons({
@@ -94,29 +103,42 @@ export class ContratoPage implements OnInit {
 
   cargarDatos() {
     this.cargando = true;
-    this.usuario = this.authService.getUsuario();
+    this.sinContrato = false;
+    this.errorCarga = false;
+    this.contrato = null;
+    this.estudiantes = [];
 
-    if (this.usuario) {
-      const nombreCompleto = `${this.usuario.first_name || ''} ${this.usuario.last_name || ''}`.trim();
-      this.titularNombre = nombreCompleto || this.usuario.email;
-      this.rutTitular = this.usuario.rut || '12.345.678-9';
-      const numId = this.usuario.id ? String(this.usuario.id).padStart(4, '0') : '0001';
-      this.numeroContrato = `CTR-2026-${numId}`;
-    } else {
-      this.titularNombre = 'Apoderado Registrado';
-      this.rutTitular = 'Sin RUT registrado';
-    }
-
-    this.estudianteService.obtenerEstudiantes().subscribe({
-      next: (res) => {
-        this.estudiantes = res || [];
+    this.contratoService.obtenerContratoVigente().subscribe({
+      next: (contrato) => {
+        this.contrato = contrato;
+        this.numeroContrato = contrato.numero_contrato;
+        this.fechaFirma = this.formatearFecha(contrato.fecha_firma);
+        this.titularNombre = contrato.apoderado.nombre;
+        this.rutTitular = contrato.apoderado.rut || '';
+        this.emailTitular = contrato.apoderado.email;
+        this.telefonoTitular = contrato.apoderado.telefono || '';
+        this.estadoContrato = contrato.estado_display;
+        this.colegioNombre = contrato.colegio.nombre;
+        this.estudiantes = contrato.estudiantes;
         this.cargando = false;
       },
-      error: (err) => {
-        console.error('Error al cargar estudiantes del contrato:', err);
+      error: (err: HttpErrorResponse) => {
+        this.sinContrato = err.status === 404;
+        this.errorCarga = err.status !== 404;
         this.cargando = false;
       }
     });
+  }
+
+  private formatearFecha(fecha: string): string {
+    if (!fecha) {
+      return '';
+    }
+    return new Intl.DateTimeFormat('es-CL', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(new Date(`${fecha}T00:00:00`));
   }
 
   verContrato() {
@@ -127,13 +149,21 @@ export class ContratoPage implements OnInit {
     this.showModalVerContrato = false;
   }
 
+  private crearDocumentoPDF(): jsPDF {
+    return new jsPDF({
+      orientation: 'p',
+      unit: 'mm',
+      format: 'a4'
+    });
+  }
+
   async descargarPDF() {
+    if (!this.contrato) {
+      return;
+    }
+
     try {
-      const doc = new jsPDF({
-        orientation: 'p',
-        unit: 'mm',
-        format: 'a4'
-      });
+      const doc = this.crearDocumentoPDF();
 
       const primaryTeal = [15, 118, 110]; // #0f766e
       const darkText = [23, 51, 48];     // #173330
@@ -174,7 +204,7 @@ export class ContratoPage implements OnInit {
       doc.setTextColor(darkText[0], darkText[1], darkText[2]);
       doc.text(`Número de Contrato: ${this.numeroContrato}`, 14, 63);
       doc.text(`Fecha de Emisión / Firma: ${this.fechaFirma}`, 14, 69);
-      doc.text(`Estado del Contrato: VIGENTE`, 14, 75);
+      doc.text(`Estado del Contrato: ${this.estadoContrato}`, 14, 75);
 
       // Datos del Apoderado
       doc.setFont('helvetica', 'bold');
@@ -185,8 +215,8 @@ export class ContratoPage implements OnInit {
       doc.setTextColor(darkText[0], darkText[1], darkText[2]);
       doc.text(`Nombre Completo: ${this.titularNombre}`, 14, 94);
       doc.text(`RUT: ${this.rutTitular}`, 14, 100);
-      doc.text(`Correo Electrónico: ${this.usuario?.email || 'N/A'}`, 14, 106);
-      doc.text(`Teléfono Contacto: ${this.usuario?.telefono || 'N/A'}`, 14, 112);
+      doc.text(`Correo Electrónico: ${this.emailTitular}`, 14, 106);
+      doc.text(`Teléfono Contacto: ${this.telefonoTitular}`, 14, 112);
 
       // Estudiantes Beneficiarios
       doc.setFont('helvetica', 'bold');
@@ -214,7 +244,7 @@ export class ContratoPage implements OnInit {
         doc.setFontSize(9);
         this.estudiantes.forEach((est) => {
           const nombreEst = `${est.nombre} ${est.apellido}`;
-          const colCurso = `${est.colegio || ''} (${est.curso || ''})`;
+          const colCurso = `${this.colegioNombre} (${est.curso})`;
           doc.text(nombreEst, 16, currentY);
           doc.text(est.rut || '', 75, currentY);
           doc.text(colCurso, 115, currentY);
@@ -265,7 +295,7 @@ export class ContratoPage implements OnInit {
       doc.text('Firma Electrónica Autorizada', 110, currentY + 10);
 
       // Save PDF
-      const filename = `Contrato_Rutas_Seguras_${this.rutTitular.replace(/[^a-zA-Z0-9]/g, '')}.pdf`;
+      const filename = `Contrato_Rutas_Seguras_${this.numeroContrato.replace(/[^a-zA-Z0-9]/g, '')}.pdf`;
       doc.save(filename);
 
       const toast = await this.toastController.create({

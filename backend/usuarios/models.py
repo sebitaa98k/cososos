@@ -292,6 +292,47 @@ class Estudiante(models.Model):
         return unir_direccion(self.direccion_principal, self.comuna, self.region)
 
 
+class Contrato(models.Model):
+    ESTADOS = (
+        ('vigente', 'Vigente'),
+        ('finalizado', 'Finalizado'),
+        ('cancelado', 'Cancelado'),
+    )
+
+    numero_contrato = models.CharField(max_length=50, unique=True)
+    apoderado = models.ForeignKey(
+        PerfilApoderado,
+        on_delete=models.PROTECT,
+        related_name='contratos',
+    )
+    colegio = models.ForeignKey(
+        Colegio,
+        on_delete=models.PROTECT,
+        related_name='contratos',
+    )
+    estudiantes = models.ManyToManyField(
+        Estudiante,
+        related_name='contratos',
+    )
+    fecha_firma = models.DateField()
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='vigente')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['apoderado', 'colegio'],
+                condition=Q(estado='vigente'),
+                name='contrato_vigente_unico_apoderado_colegio',
+            ),
+        ]
+        ordering = ['-fecha_firma', '-id']
+
+    def __str__(self):
+        return f'{self.numero_contrato} - {self.apoderado.usuario.email}'
+
+
 class PersonaAutorizada(models.Model):
     estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name='personas_autorizadas')
     apoderado = models.ForeignKey(PerfilApoderado, on_delete=models.CASCADE, related_name='personas_autorizadas')

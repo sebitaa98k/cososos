@@ -45,6 +45,15 @@
                   </span>
                 </td>
                 <td class="actions-col" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    class="rs-btn rs-btn--secondary btn-contract"
+                    (click)="activarContrato(apoderado)"
+                    [disabled]="estaActivandoContrato(apoderado.id)"
+                    title="Activar contrato"
+                  >
+                    {{ estaActivandoContrato(apoderado.id) ? 'Activando...' : 'Activar contrato' }}
+                  </button>
                   <button type="button" class="btn-action edit" (click)="onEdit(apoderado.id)" title="Editar">
                     ✏️
                   </button>

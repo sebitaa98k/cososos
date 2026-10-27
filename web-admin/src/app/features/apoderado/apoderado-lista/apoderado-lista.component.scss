@@ -130,6 +130,13 @@
 
 .actions-col { 
   text-align: right; 
+  white-space: nowrap;
+}
+
+.btn-contract {
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--rs-radius-sm);
+  font-size: 0.8rem;
 }
 
 .btn-action { 
