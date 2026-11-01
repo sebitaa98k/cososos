@@ -48,6 +48,8 @@ from rutas.views import (
     RutaEscaneoFacialView,
     RutaConsultarQREntregaView,
     RutaConfirmarEntregaMultipleView,
+    RutaConsultarValidacionInstitucionalView,
+    RutaConfirmarAbordajeInstitucionalView,
     EmergenciaCrearView,
     SeguimientoView,
 )
@@ -131,6 +133,8 @@ urlpatterns = [
     path('api/rutas/consultar-qr-entrega/', RutaConsultarQREntregaView.as_view(), name='rutas-consultar-qr-entrega'),
     path('api/rutas/generar-qr-entrega/', GenerarQREntregaView.as_view(), name='rutas-generar-qr-entrega'),
     path('api/rutas/confirmar-entrega-multiple/', RutaConfirmarEntregaMultipleView.as_view(), name='rutas-confirmar-entrega-multiple'),
+    path('api/rutas/consultar-validacion-institucional/', RutaConsultarValidacionInstitucionalView.as_view(), name='rutas-consultar-validacion-institucional'),
+    path('api/rutas/confirmar-abordaje-institucional/', RutaConfirmarAbordajeInstitucionalView.as_view(), name='rutas-confirmar-abordaje-institucional'),
     path('api/rutas/finalizar/', RutaFinalizarView.as_view(), name='rutas-finalizar'),
     path('api/emergencias/', EmergenciaCrearView.as_view(), name='emergencias-crear'),
 ]

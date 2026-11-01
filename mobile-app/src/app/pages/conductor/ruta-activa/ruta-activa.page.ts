@@ -626,11 +626,32 @@ export class RutaActivaPage implements OnDestroy {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
-  irAEscanearQR(): void {
+  irAEscanearQR(parada?: ParadaRuta): void {
+    if (!this.esIda && this.ruta?.id && parada) {
+      this.router.navigate(['/conductor/escanear-qr'], {
+        queryParams: {
+          validacion_institucional: 1,
+          ruta_id: this.ruta.id,
+          estudiante_id: parada.id,
+        }
+      });
+      return;
+    }
     this.router.navigate(['/conductor/escanear-qr']);
   }
 
-  irAEscaneoFacial(): void {
+  irAEscaneoFacial(parada?: ParadaRuta | null): void {
+    const seleccionada = parada || (!this.esIda ? this.paradaActual : null);
+    if (!this.esIda && this.ruta?.id && seleccionada) {
+      this.router.navigate(['/conductor/escaneo-facial'], {
+        queryParams: {
+          ruta_id: this.ruta.id,
+          estudiante_id: seleccionada.id,
+          estudiante_nombre: seleccionada.estudiante,
+        }
+      });
+      return;
+    }
     this.router.navigate(['/conductor/escaneo-facial']);
   }
 

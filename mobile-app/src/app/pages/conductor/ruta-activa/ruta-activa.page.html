@@ -225,12 +225,12 @@
 
       <div class="secondary-actions">
 
-        <button class="secondary-action" type="button" (click)="irAEscaneoFacial()">
+        <button class="secondary-action" type="button" (click)="irAEscaneoFacial(paradaActual)">
           <ion-icon name="scan-outline"></ion-icon>
           Escaneo Facial
         </button>
 
-        <button class="secondary-action" type="button" (click)="irAEscanearQR()">
+        <button class="secondary-action" type="button" (click)="irAEscanearQR(paradaActual || undefined)">
           <ion-icon name="qr-code-outline"></ion-icon>
           Escanear QR
         </button>
@@ -303,6 +303,13 @@
               <span class="receiver-small">
                 Recibe: {{ parada.personaAutorizada }} ({{ parada.relacion }})
               </span>
+
+              @if (!esIda && (parada.estado === 'actual' || parada.estado === 'pendiente')) {
+                <button class="secondary-action" type="button" (click)="irAEscaneoFacial(parada)">
+                  <ion-icon name="scan-outline"></ion-icon>
+                  Validar abordaje
+                </button>
+              }
 
             </div>
 

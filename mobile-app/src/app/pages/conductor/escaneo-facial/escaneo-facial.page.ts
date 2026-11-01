@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
 import {
   IonContent,
@@ -117,11 +117,27 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
 
   private stream: MediaStream | null = null;
   private volverTimer?: ReturnType<typeof setTimeout>;
+  readonly rutaId: number | null;
+  readonly estudianteId: number | null;
+  readonly estudianteNombre: string;
 
   constructor(
     private router: Router,
+    private route: ActivatedRoute,
     private notificationService: NotificationService
-  ) {}
+  ) {
+    const rutaId = Number(this.route.snapshot.queryParamMap.get('ruta_id'));
+    const estudianteId = Number(this.route.snapshot.queryParamMap.get('estudiante_id'));
+    this.rutaId = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
+    this.estudianteId = Number.isInteger(estudianteId) && estudianteId > 0 ? estudianteId : null;
+    this.estudianteNombre = this.route.snapshot.queryParamMap.get('estudiante_nombre') || '';
+  }
+
+  private get contextoSeleccionado(): { rutaId: number; estudianteId: number } | undefined {
+    return this.rutaId && this.estudianteId
+      ? { rutaId: this.rutaId, estudianteId: this.estudianteId }
+      : undefined;
+  }
 
   ngOnInit() {
     this.iniciarCamara();
@@ -212,7 +228,7 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
       return;
     }
 
-    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, false).subscribe({
+    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, false, this.contextoSeleccionado).subscribe({
       next: (res: ResultadoFacial) => {
         this.procesandoEscaneo = false;
         this.resultadoBackend = res;
@@ -236,7 +252,7 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
 
     this.procesandoEscaneo = true;
 
-    this.notificationService.escaneoFacial(this.ultimaCapturaBase64, this.tipoAccion, true).subscribe({
+    this.notificationService.escaneoFacial(this.ultimaCapturaBase64, this.tipoAccion, true, this.contextoSeleccionado).subscribe({
       next: (res: ResultadoFacial) => {
         this.procesandoEscaneo = false;
         this.confirmado = true;
@@ -252,7 +268,7 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   }
 
   private registrarAbordaje(imagenBase64: string) {
-    this.notificationService.escaneoFacial(imagenBase64, 'abordar', true).subscribe({
+    this.notificationService.escaneoFacial(imagenBase64, 'abordar', true, this.contextoSeleccionado).subscribe({
       next: (res: ResultadoFacial) => {
         this.procesandoEscaneo = false;
         this.resultadoBackend = res;
@@ -291,9 +307,19 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   }
 
   usarCodigoQR() {
+    if (!this.rutaId || !this.estudianteId) {
+      this.lanzarToast('Selecciona primero al estudiante desde la ruta activa.', 'warning');
+      return;
+    }
     this.cancelarRegresoAutomatico();
     this.detenerCamara();
-    this.router.navigate(['/conductor/escanear-qr']);
+    this.router.navigate(['/conductor/escanear-qr'], {
+      queryParams: {
+        validacion_institucional: 1,
+        ruta_id: this.rutaId,
+        estudiante_id: this.estudianteId,
+      }
+    });
   }
 
   volverARuta() {

@@ -35,7 +35,8 @@ import {
   timeOutline,
   checkboxOutline,
   squareOutline,
-  peopleOutline
+  peopleOutline,
+  shieldCheckmarkOutline
 } from 'ionicons/icons';
 
 addIcons({
@@ -58,7 +59,8 @@ addIcons({
   timeOutline,
   checkboxOutline,
   squareOutline,
-  peopleOutline
+  peopleOutline,
+  shieldCheckmarkOutline
 });
 
 export interface QrDataEscaneado {
@@ -138,6 +140,8 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   personaEntrega: PersonaEntregaInfo | null = null;
   estudiantesEntrega: EstudianteEntregaItem[] = [];
   entregaInstitucional: boolean = false;
+  modoValidacionInstitucional: boolean = false;
+  estudianteIdInstitucional: number | null = null;
   recepcionInstitucionalRequerida: boolean = false;
   finalizarRutaDespuesRecepcion: boolean = false;
   rutaIdParaFinalizar: number | null = null;
@@ -160,9 +164,13 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   ) {
     const params = this.route.snapshot.queryParamMap;
     this.recepcionInstitucionalRequerida = params.get('recepcion_institucional') === '1';
+    this.modoValidacionInstitucional = params.get('validacion_institucional') === '1';
     this.finalizarRutaDespuesRecepcion = params.get('finalizar_ruta') === '1';
     const rutaId = Number(params.get('ruta_id'));
     this.rutaIdParaFinalizar = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
+    const estudianteId = Number(params.get('estudiante_id'));
+    this.estudianteIdInstitucional = Number.isInteger(estudianteId) && estudianteId > 0
+      ? estudianteId : null;
   }
 
   ngAfterViewInit() {
@@ -326,6 +334,41 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
       this.qrEscaneado = data;
 
+      if (this.modoValidacionInstitucional) {
+        if (
+          data.tipo !== 'RUTAS_SEGURAS_ENTREGA'
+          || !this.rutaIdParaFinalizar
+          || !this.estudianteIdInstitucional
+        ) {
+          this.qrEsValido = false;
+          this.errorValidacion = 'Debes escanear el QR institucional del delegado para el estudiante seleccionado.';
+          return;
+        }
+        this.cargandoConsultaEntrega = true;
+        this.notificationService.consultarValidacionInstitucional(
+          this.rutaIdParaFinalizar,
+          this.estudianteIdInstitucional,
+          textoQR
+        ).subscribe({
+          next: (res: any) => {
+            this.cargandoConsultaEntrega = false;
+            this.qrEsValido = !!res.valido;
+            this.modoEntregaMultiple = true;
+            this.entregaInstitucional = true;
+            this.tipoAccion = 'RECEPCION';
+            this.personaEntrega = res.delegado;
+            this.estudiantesEntrega = [{ ...res.estudiante, seleccionado: true }];
+            this.lanzarToast('QR institucional validado correctamente.', 'success');
+          },
+          error: (err: any) => {
+            this.cargandoConsultaEntrega = false;
+            this.qrEsValido = false;
+            this.errorValidacion = err?.error?.message || 'No se pudo validar el QR institucional.';
+          }
+        });
+        return;
+      }
+
       // Si es Apoderado o Delegado, realizamos la consulta multi-estudiante al backend
       if (data.tipo === 'RUTAS_SEGURAS_ENTREGA') {
         this.cargandoConsultaEntrega = true;
@@ -453,6 +496,11 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   confirmarRecepcion() {
     if (!this.qrEscaneado || !this.qrEsValido) return;
 
+    if (this.modoValidacionInstitucional) {
+      this.confirmarValidacionInstitucional();
+      return;
+    }
+
     if (this.modoEntregaMultiple) {
       this.confirmarEntregaMultiple();
       return;
@@ -475,6 +523,10 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   }
 
   confirmarEntregaMultiple() {
+    if (this.modoValidacionInstitucional) {
+      this.confirmarValidacionInstitucional();
+      return;
+    }
     const seleccionados = this.estudiantesEntrega.filter(e => e.seleccionado);
     if (seleccionados.length === 0) {
       this.lanzarToast('Debes seleccionar al menos un estudiante para confirmar la entrega.', 'warning');
@@ -496,6 +548,32 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
         console.error('[EscanearQR] Error al confirmar entrega múltiple:', err);
         const errorMsg = err.error?.message || err.error?.error || 'Ocurrió un error al registrar la entrega.';
         this.lanzarToast(errorMsg, 'danger');
+      }
+    });
+  }
+
+  confirmarValidacionInstitucional() {
+    if (
+      !this.qrEscaneado
+      || !this.rutaIdParaFinalizar
+      || !this.estudianteIdInstitucional
+      || this.finalizandoRuta
+    ) return;
+
+    this.finalizandoRuta = true;
+    this.notificationService.confirmarAbordajeInstitucional(
+      this.rutaIdParaFinalizar,
+      this.estudianteIdInstitucional,
+      JSON.stringify(this.qrEscaneado)
+    ).subscribe({
+      next: (res: any) => {
+        this.finalizandoRuta = false;
+        this.confirmacionExitosa = true;
+        this.lanzarToast(res?.abordaje?.mensaje || 'Abordaje institucional registrado.', 'success');
+      },
+      error: (err: any) => {
+        this.finalizandoRuta = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo registrar el abordaje institucional.', 'danger');
       }
     });
   }

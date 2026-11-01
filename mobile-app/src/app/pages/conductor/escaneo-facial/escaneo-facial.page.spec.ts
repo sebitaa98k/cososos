@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { EscaneoFacialPage } from './escaneo-facial.page';
 
 describe('EscaneoFacialPage', () => {
@@ -19,6 +19,16 @@ describe('EscaneoFacialPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                ruta_id: '12', estudiante_id: '34', estudiante_nombre: 'Ana Prueba'
+              })
+            }
+          }
+        },
       ],
     }).compileComponents();
 
@@ -27,22 +37,21 @@ describe('EscaneoFacialPage', () => {
     fixture.detectChanges();
   });
 
-  it('muestra la verificación alternativa indicada por backend', () => {
+  it('ofrece validacion institucional cuando falla el rostro seleccionado', () => {
     component.resultadoBackend = {
       coincidencia: false,
       mensaje: 'Rostro no identificado.',
       requiere_verificacion_alternativa: true,
     };
-
     fixture.detectChanges();
-
     expect(fixture.nativeElement.textContent).toContain('No pudimos confirmar la identidad');
-    expect(fixture.nativeElement.textContent).toContain('Usar código QR');
+    expect(fixture.nativeElement.textContent).toContain('Validación institucional');
   });
 
-  it('reutiliza la ruta del scanner QR existente', () => {
+  it('conserva ruta y estudiante al abrir el scanner institucional', () => {
     component.usarCodigoQR();
-
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/conductor/escanear-qr']);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/conductor/escanear-qr'], {
+      queryParams: { validacion_institucional: 1, ruta_id: 12, estudiante_id: 34 }
+    });
   });
 });

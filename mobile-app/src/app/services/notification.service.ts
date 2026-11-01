@@ -176,11 +176,17 @@ export class NotificationService {
     }, { headers: this.getAuthHeaders() });
   }
 
-  escaneoFacial(imagenBase64: string, modo: 'abordar' | 'entregar' = 'abordar', confirmar: boolean = false): Observable<any> {
+  escaneoFacial(
+    imagenBase64: string,
+    modo: 'abordar' | 'entregar' = 'abordar',
+    confirmar: boolean = false,
+    contexto?: { rutaId: number; estudianteId: number }
+  ): Observable<any> {
     return this.http.post(`${this.apiUrl}/rutas/escaneo-facial/`, {
       imagen: imagenBase64,
       modo: modo,
-      confirmar: confirmar
+      confirmar: confirmar,
+      ...(contexto ? { ruta_id: contexto.rutaId, estudiante_id: contexto.estudianteId } : {})
     }, { headers: this.getAuthHeaders() });
   }
 
@@ -236,6 +242,22 @@ export class NotificationService {
   confirmarEntregaMultiple(estudianteIds: number[], qrPayload: string): Observable<any> {
     return this.http.post(`${this.apiUrl}/rutas/confirmar-entrega-multiple/`, {
       estudiante_ids: estudianteIds,
+      qr_payload: qrPayload
+    }, { headers: this.getAuthHeaders() });
+  }
+
+  consultarValidacionInstitucional(rutaId: number, estudianteId: number, qrPayload: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/consultar-validacion-institucional/`, {
+      ruta_id: rutaId,
+      estudiante_id: estudianteId,
+      qr_payload: qrPayload
+    }, { headers: this.getAuthHeaders() });
+  }
+
+  confirmarAbordajeInstitucional(rutaId: number, estudianteId: number, qrPayload: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/confirmar-abordaje-institucional/`, {
+      ruta_id: rutaId,
+      estudiante_id: estudianteId,
       qr_payload: qrPayload
     }, { headers: this.getAuthHeaders() });
   }

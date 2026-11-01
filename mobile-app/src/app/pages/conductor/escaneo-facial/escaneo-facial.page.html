@@ -236,10 +236,10 @@
             Reintentar reconocimiento
           </button>
 
-          <button *ngIf="resultadoBackend.requiere_verificacion_alternativa" type="button" class="confirm-btn"
+          <button *ngIf="resultadoBackend.requiere_verificacion_alternativa && rutaId && estudianteId" type="button" class="confirm-btn"
             (click)="usarCodigoQR()">
             <ion-icon name="scan-outline"></ion-icon>
-            Usar código QR
+            Validación institucional{{ estudianteNombre ? ' de ' + estudianteNombre : '' }}
           </button>
         </div>
 

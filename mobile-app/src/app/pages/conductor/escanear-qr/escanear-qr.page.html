@@ -37,7 +37,13 @@
     ========================== -->
     @if (!qrEscaneado && !cargandoConsultaEntrega) {
 
-      @if (recepcionInstitucionalRequerida) {
+      @if (modoValidacionInstitucional) {
+        <div class="loading-consulting-card">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+          <h3>Validación institucional de abordaje</h3>
+          <p>Escanea el QR temporal del delegado o inspector del colegio para validar al estudiante seleccionado.</p>
+        </div>
+      } @else if (recepcionInstitucionalRequerida) {
         <div class="loading-consulting-card">
           <ion-icon name="school-outline"></ion-icon>
           <h3>Recepción institucional pendiente</h3>
@@ -248,9 +254,9 @@
 
           <div>
 
-            <h2>{{ qrEsValido ? (entregaInstitucional ? 'RECEPCIÓN INSTITUCIONAL' : (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO')) : 'CÓDIGO QR NO VÁLIDO' }}</h2>
+            <h2>{{ qrEsValido ? (modoValidacionInstitucional ? 'VALIDACIÓN INSTITUCIONAL' : (entregaInstitucional ? 'RECEPCIÓN INSTITUCIONAL' : (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO'))) : 'CÓDIGO QR NO VÁLIDO' }}</h2>
 
-            <p>{{ qrEsValido ? (entregaInstitucional ? 'Confirma la recepción de todos los estudiantes a bordo' : (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado')) : errorValidacion }}</p>
+            <p>{{ qrEsValido ? (modoValidacionInstitucional ? 'Revisa los datos y confirma el abordaje del estudiante' : (entregaInstitucional ? 'Confirma la recepción de todos los estudiantes a bordo' : (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado'))) : errorValidacion }}</p>
 
           </div>
 
@@ -305,7 +311,7 @@
 
                     <ion-icon name="people-outline"></ion-icon>
 
-                    <h4>{{ entregaInstitucional ? 'Estudiantes que recibirá' : 'Estudiantes autorizados' }}</h4>
+                    <h4>{{ modoValidacionInstitucional ? 'Estudiante seleccionado' : (entregaInstitucional ? 'Estudiantes que recibirá' : 'Estudiantes autorizados') }}</h4>
 
                     <span class="count-badge">{{ estudiantesEntrega.length }}</span>
 
@@ -387,6 +393,7 @@
 
 
               <!-- Nota Opcional -->
+              @if (!modoValidacionInstitucional) {
               <div class="note-input-container">
 
                 <label for="notaMulti">Observaciones o notas (Opcional):</label>
@@ -399,6 +406,7 @@
                   class="note-field" />
 
               </div>
+              }
 
 
               <!-- Botón Confirmar Entrega Múltiple -->
@@ -406,11 +414,11 @@
                 expand="block"
                 class="confirm-button multi-confirm-btn"
                 [disabled]="totalSeleccionadosCount === 0 || finalizandoRuta"
-                (click)="confirmarEntregaMultiple()">
+                (click)="confirmarRecepcion()">
 
                 <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
 
-                Confirmar Recepción ({{ totalSeleccionadosCount }} Estudiantes)
+                {{ modoValidacionInstitucional ? 'Confirmar abordaje institucional' : 'Confirmar Recepción (' + totalSeleccionadosCount + ' Estudiantes)' }}
 
               </ion-button>
 
@@ -595,7 +603,7 @@
 
             <span>Acción:</span>
 
-            <strong>{{ modoEntregaMultiple ? 'Entrega Múltiple a Receptor' : (tipoAccion === 'RECEPCION' ? 'Abordaje al Furgón' : 'Entregado a Apoderado') }}</strong>
+            <strong>{{ modoValidacionInstitucional ? 'Abordaje con validación institucional' : (modoEntregaMultiple ? 'Entrega Múltiple a Receptor' : (tipoAccion === 'RECEPCION' ? 'Abordaje al Furgón' : 'Entregado a Apoderado')) }}</strong>
 
           </div>
 

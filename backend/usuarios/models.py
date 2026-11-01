@@ -641,6 +641,42 @@ class CodigoQREntrega(models.Model):
         ordering = ['-creado_en']
 
 
+class RegistroAbordaje(models.Model):
+    METODOS = (
+        ('facial', 'Reconocimiento facial'),
+        ('qr', 'Codigo QR del estudiante'),
+        ('validacion_institucional', 'Validacion institucional'),
+    )
+
+    estudiante = models.ForeignKey(
+        Estudiante, on_delete=models.PROTECT, related_name='registros_abordaje'
+    )
+    ruta = models.ForeignKey(
+        Ruta, on_delete=models.PROTECT, related_name='registros_abordaje'
+    )
+    conductor = models.ForeignKey(
+        PerfilConductor, on_delete=models.PROTECT, related_name='registros_abordaje'
+    )
+    colegio = models.ForeignKey(
+        Colegio, on_delete=models.PROTECT, related_name='registros_abordaje'
+    )
+    delegado = models.ForeignKey(
+        PerfilDelegado, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='registros_abordaje_validados',
+    )
+    metodo_validacion = models.CharField(max_length=32, choices=METODOS)
+    abordado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-abordado_en']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['ruta', 'estudiante'],
+                name='abordaje_unico_por_ruta_estudiante',
+            ),
+        ]
+
+
 class RegistroEntrega(models.Model):
     TIPOS_RECEPTOR = (
         ('apoderado', 'Apoderado titular'),

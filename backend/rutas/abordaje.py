@@ -11,13 +11,14 @@ from django.db import transaction
 from usuarios.inasistencias import anular_por_abordaje, ids_no_asisten
 from django.utils import timezone
 from usuarios.autorizaciones import autorizado_para_estudiante
-from usuarios.models import RegistroEntrega, Ruta
+from usuarios.models import RegistroAbordaje, RegistroEntrega, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion
 
 METODOS = {
     'facial': 'reconocimiento facial',
     'qr': 'código QR',
+    'validacion_institucional': 'validación institucional',
 }
 
 
@@ -168,7 +169,23 @@ def texto_siguiente(resumen):
     return f'Dirigiéndose al colegio{f" ({destino})" if destino else ""}.'
 
 
-def registrar_abordaje(ruta, estudiante, metodo='facial'):
+def _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado=None):
+    if not ruta.conductor_perfil_id or not ruta.colegio_id:
+        raise ValueError('La ruta debe tener conductor y colegio para registrar el abordaje.')
+    registro, _ = RegistroAbordaje.objects.get_or_create(
+        ruta=ruta,
+        estudiante=estudiante,
+        defaults={
+            'conductor': ruta.conductor_perfil,
+            'colegio': ruta.colegio,
+            'delegado': delegado,
+            'metodo_validacion': metodo,
+        },
+    )
+    return registro
+
+
+def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
     """
     Registra que el estudiante subió al furgón. En la ida además completa su
     parada, detecta si subió fuera de su domicilio y avisa a su apoderado.
@@ -180,8 +197,25 @@ def registrar_abordaje(ruta, estudiante, metodo='facial'):
 
     if not es_recorrido_de_ida(ruta):
         # Vuelta, o ruta aún no iniciada: se mantiene el registro simple de abordaje.
-        ruta.estudiantes_abordados.add(estudiante)
-        tenia_aviso = anular_por_abordaje(ruta, estudiante)
+        with transaction.atomic():
+            ruta = Ruta.objects.select_for_update().select_related(
+                'colegio', 'conductor_perfil'
+            ).get(pk=ruta.pk)
+            if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
+                return {
+                    'mensaje': f'{nombre} ya había subido al furgón.',
+                    'estudiante_id': estudiante.id,
+                    'estudiante_nombre': nombre,
+                    'fuera_de_domicilio': False,
+                    'tenia_aviso_inasistencia': False,
+                    'ya_registrado': True,
+                    'siguiente_parada': None,
+                    'todas_completadas': False,
+                    'notificacion': None,
+                }
+            ruta.estudiantes_abordados.add(estudiante)
+            _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado)
+            tenia_aviso = anular_por_abordaje(ruta, estudiante)
         notificacion = _aviso_al_apoderado_por_subida_con_aviso(estudiante, via) if tenia_aviso else None
         aviso = ' Tenía aviso de inasistencia: se anuló y se avisó a su apoderado.' if tenia_aviso else ''
         return {
@@ -220,6 +254,7 @@ def registrar_abordaje(ruta, estudiante, metodo='facial'):
         ruta.estudiantes_abordados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
         ruta.estudiantes_ausentes.remove(estudiante)
+        _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado)
         # Si el apoderado había avisado que no asistiría, el rostro/QR confirma que sí está.
         tenia_aviso = anular_por_abordaje(ruta, estudiante)
         pendientes = [pendiente for pendiente in pendientes if pendiente.id != estudiante.id]
