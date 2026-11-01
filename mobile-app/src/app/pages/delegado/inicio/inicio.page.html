@@ -1,6 +1,6 @@
 <ion-content [fullscreen]="true">
   <main class="page-container">
-    <header class="header-section">
+    <header class="header-section rs-page-header">
       <div class="header-user">
         <div class="badge-role">
           <ion-icon name="shield-checkmark-outline"></ion-icon>
@@ -10,7 +10,7 @@
         <p class="assignment-text">{{ esInspector ? nombreAsignacion : 'RUT ' + (usuario?.rut || 'sin registrar') }}</p>
       </div>
       <ion-menu-toggle menu="main-menu">
-        <button class="logout-btn" type="button" aria-label="Abrir menú de cuenta">
+        <button class="logout-btn rs-header-action" type="button" aria-label="Abrir menú de cuenta">
           <ion-icon name="menu-outline"></ion-icon>
         </button>
       </ion-menu-toggle>

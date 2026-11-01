@@ -32,6 +32,38 @@ import {
 import { AuthService, Usuario } from './services/auth.service';
 import { PushNotificationService } from './services/push-notification.service';
 import { NotificationService, NotificacionItem } from './services/notification.service';
+import { FeedbackService, FeedbackType } from './services/feedback.service';
+
+interface BottomNavItem {
+  label: string;
+  icon: string;
+  route: string;
+  exact?: boolean;
+  variant?: 'featured' | 'danger' | 'notifications';
+}
+
+const BOTTOM_NAV_BY_ROLE: Record<string, BottomNavItem[]> = {
+  delegado: [
+    { label: 'Inicio', icon: 'home-outline', route: '/delegado/inicio', exact: true },
+    { label: 'Ruta', icon: 'navigate-outline', route: '/delegado/seguimiento' },
+    { label: 'Mi QR', icon: 'qr-code-outline', route: '/delegado/mi-qr' },
+    { label: 'Perfil', icon: 'person-outline', route: '/delegado/perfil' }
+  ],
+  apoderado: [
+    { label: 'Inicio', icon: 'home-outline', route: '/apoderado/inicio', exact: true },
+    { label: 'Mis hijos', icon: 'people-outline', route: '/apoderado/mis-hijos' },
+    { label: 'Ruta', icon: 'navigate-outline', route: '/apoderado/seguimiento' },
+    { label: 'Avisos', icon: 'notifications-outline', route: '/apoderado/notificaciones', variant: 'notifications' },
+    { label: 'Perfil', icon: 'person-outline', route: '/apoderado/perfil' }
+  ],
+  conductor: [
+    { label: 'Inicio', icon: 'home-outline', route: '/conductor/inicio', exact: true },
+    { label: 'Ruta', icon: 'navigate-outline', route: '/conductor/ruta-activa' },
+    { label: 'Facial', icon: 'scan-outline', route: '/conductor/escaneo-facial', variant: 'featured' },
+    { label: 'Emergencia', icon: 'warning-outline', route: '/conductor/emergencia', variant: 'danger' },
+    { label: 'Perfil', icon: 'person-outline', route: '/conductor/perfil' }
+  ]
+};
 
 @Component({
   selector: 'app-root',
@@ -61,6 +93,7 @@ export class AppComponent implements OnInit, OnDestroy {
     public notificationService: NotificationService,
     private router: Router,
     private toastController: ToastController,
+    private feedback: FeedbackService,
     private menuController: MenuController
   ) {
     addIcons({
@@ -122,6 +155,15 @@ export class AppComponent implements OnInit, OnDestroy {
     return !rutasPublicas.has(ruta);
   }
 
+  get bottomNavItems(): BottomNavItem[] {
+    return BOTTOM_NAV_BY_ROLE[this.usuario?.rol || ''] || [];
+  }
+
+  get bottomNavLabel(): string {
+    const rol = this.usuario?.rol || 'usuario';
+    return `Navegación principal del ${rol}`;
+  }
+
   async cerrarSesion() {
     this.notificationService.detenerPolling();
     await this.pushNotificationService.cerrarSesionPush();
@@ -132,13 +174,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3000);
   }
 
   private async mostrarToastAlert(notif: NotificacionItem) {

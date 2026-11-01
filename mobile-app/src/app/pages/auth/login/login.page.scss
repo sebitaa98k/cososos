@@ -1,10 +1,6 @@
 :host {
-  --verde-petroleo: #3f7d73;
-  --verde-petroleo-oscuro: #326b62;
-  --verde-claro: #dcebea;
-  --amarillo-escolar: #f4b52b;
-  --blanco: #ffffff;
-  --texto: #47615d;
+  --verde-claro: var(--rs-color-primary-soft);
+  --texto: var(--rs-color-text);
 }
 
 
@@ -24,7 +20,7 @@
 
   overflow: hidden;
 
-  padding: 0 0 24px;
+  padding: env(safe-area-inset-top) 0 var(--rs-space-6);
 }
 
 
@@ -38,8 +34,8 @@
   top: 24px;
   left: 18px;
 
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
 
   display: flex;
   align-items: center;
@@ -153,11 +149,11 @@
 
   margin-top: 6px;
 
-  padding: 24px 32px 28px;
+  padding: var(--rs-space-6) var(--rs-space-8) var(--rs-space-8);
 
   background: var(--blanco);
 
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--rs-radius-xl) var(--rs-radius-xl) 0 0;
 
   box-shadow:
     0 -5px 20px rgba(0, 0, 0, 0.05);
@@ -186,9 +182,9 @@ ion-item {
 
   height: 48px;
 
-  border: 2px solid var(--verde-petroleo);
+  border: 1px solid var(--rs-color-border);
 
-  border-radius: 25px;
+  border-radius: var(--rs-input-radius);
 
   color: var(--verde-petroleo);
 }
@@ -209,7 +205,7 @@ ion-icon {
 
 ion-input {
   --color: var(--texto);
-  --placeholder-color: #91a19e;
+  --placeholder-color: var(--rs-color-text-soft);
 
   --highlight-color-focused: var(--verde-petroleo);
 
@@ -228,7 +224,7 @@ ion-input {
 }
 
 .forgot-password a {
-  color: #6d7f7b;
+  color: var(--rs-color-text-muted);
 
   font-size: 10px;
 
@@ -247,13 +243,13 @@ ion-input {
 
   padding: 10px 12px;
 
-  background: #fff1f1;
+  background: var(--rs-color-danger-soft);
 
-  border: 1px solid #ffd6d6;
+  border: 1px solid var(--rs-color-danger);
 
   border-radius: 12px;
 
-  color: #c0392b;
+  color: var(--rs-color-danger);
 
   font-size: 12px;
 
@@ -311,13 +307,13 @@ ion-input {
 ================================= */
 
 .register-button {
-  --background: #c5d8d8;
+  --background: var(--rs-color-primary-soft);
 
-  --background-hover: #b9d0cf;
+  --background-hover: var(--rs-color-primary-subtle);
 
-  --background-activated: #b0c9c8;
+  --background-activated: var(--rs-color-primary-subtle);
 
-  --color: #315c57;
+  --color: var(--rs-color-primary-hover);
 
   --border-radius: 25px;
 

@@ -5,6 +5,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from usuarios.asignaciones import sincronizar_conductor_de_estudiantes
 from usuarios.models import (
     Colegio,
     Estudiante,
@@ -257,6 +258,9 @@ class GestionRutasTests(APITestCase):
             estado='activa',
         )
         ruta.estudiantes.add(self.estudiante)
+        sincronizar_conductor_de_estudiantes([self.estudiante.id])
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.conductor_id, self.conductor.id)
         ruta.estudiantes_abordados.add(self.estudiante)
 
         self.client.force_authenticate(self.conductor_user)
@@ -290,6 +294,8 @@ class GestionRutasTests(APITestCase):
         self.furgon.refresh_from_db()
         self.assertEqual(ruta.estado, 'finalizada')
         self.assertEqual(self.furgon.estado, 'disponible')
+        self.estudiante.refresh_from_db()
+        self.assertIsNone(self.estudiante.conductor_id)
         self.assertEqual(Notificacion.objects.filter(tipo='ruta_finalizada').count(), 1)
 
         self.client.force_authenticate(self.apoderado_user)

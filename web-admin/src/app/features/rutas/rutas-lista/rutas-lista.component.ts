@@ -1,6 +1,6 @@
 import { Component, OnInit, signal, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RutasService, Ruta } from '../../../core/services/rutas.service';
 import { MapaSeguimientoComponent } from '../../mapa/mapa-seguimiento.component';
 
@@ -14,18 +14,31 @@ import { MapaSeguimientoComponent } from '../../mapa/mapa-seguimiento.component'
 export class RutasListaComponent implements OnInit {
   rutas = signal<Ruta[]>([]);
   cargando = signal<boolean>(true);
-  
+  soloSinConductor = signal(false);
+
   mostrarMapa = signal<boolean>(false);
   rutaSeleccionada = signal<Ruta | null>(null);
 
   constructor(
     private rutasService: RutasService,
     private router: Router,
+    private route: ActivatedRoute,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParams.subscribe(params => {
+      this.soloSinConductor.set(params['filtro'] === 'sin_conductor');
+    });
     this.cargarRutas();
+  }
+
+  rutasVisibles(): Ruta[] {
+    if (!this.soloSinConductor()) return this.rutas();
+    return this.rutas().filter(ruta =>
+      (ruta.estado === 'activa' || ruta.estado === 'en_ruta')
+      && !ruta.conductor_id
+    );
   }
 
   cargarRutas(): void {

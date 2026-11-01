@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface Colegio {
   id: number;
@@ -51,7 +52,7 @@ export interface CoincidenciaGeo {
   providedIn: 'root'
 })
 export class ColegioService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api';
+  private readonly apiUrl = environment.apiBaseUrl;
   private readonly geoApiUrl = `${this.apiUrl}/geo`;
   private readonly SELECTED_COLEGIO_KEY = 'rutas_seguras_selected_colegio';
 

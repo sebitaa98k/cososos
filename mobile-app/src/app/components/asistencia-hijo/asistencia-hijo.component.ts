@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AlertController, IonIcon, IonSpinner, ToastController } from '@ionic/angular/standalone';
+import { AlertController, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   alertCircleOutline,
@@ -20,6 +20,7 @@ import {
   EstudianteService,
   TramoAsistencia
 } from '../../services/estudiante.service';
+import { FeedbackService, FeedbackType } from '../../services/feedback.service';
 
 interface TramoVista {
   clave: TramoAsistencia;
@@ -55,7 +56,7 @@ export class AsistenciaHijoComponent implements OnChanges {
   constructor(
     private estudianteService: EstudianteService,
     private alertController: AlertController,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {
     addIcons({
       alertCircleOutline,
@@ -182,6 +183,7 @@ export class AsistenciaHijoComponent implements OnChanges {
     const alerta = await this.alertController.create({
       header,
       message,
+      cssClass: 'rs-alert',
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
         { text: textoAceptar, role: 'confirm' }
@@ -193,7 +195,6 @@ export class AsistenciaHijoComponent implements OnChanges {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'warning' | 'danger'): Promise<void> {
-    const toast = await this.toastController.create({ message: mensaje, duration: 3000, color, position: 'bottom' });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3000);
   }
 }

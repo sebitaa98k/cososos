@@ -1,13 +1,15 @@
+@use '../module';
+
 :host {
-  --brand: #167d73;
-  --brand-dark: #0c514c;
-  --ink: #172033;
-  --muted: #64748b;
-  --surface: #ffffff;
-  --line: #e5edf0;
+  --brand: var(--rs-color-primary);
+  --brand-dark: var(--rs-color-primary-hover);
+  --ink: var(--rs-color-text);
+  --muted: var(--rs-color-text-muted);
+  --surface: var(--rs-color-surface);
+  --line: var(--rs-color-border);
 }
 
-ion-content { --background: #f4f8f7; }
+ion-content { --background: var(--rs-color-background); }
 
 .page-container {
   width: min(100%, 760px);
@@ -25,8 +27,8 @@ ion-content { --background: #f4f8f7; }
   padding: 24px 20px;
   border-radius: 26px;
   color: #fff;
-  background: linear-gradient(135deg, #16877b, var(--brand-dark));
-  box-shadow: 0 16px 34px rgba(12, 81, 76, .22);
+  background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+  box-shadow: var(--rs-shadow-raised);
 }
 
 .header-section::after {
@@ -41,8 +43,20 @@ ion-content { --background: #f4f8f7; }
 }
 
 .header-user { position: relative; z-index: 1; }
-.header-user h1 { margin: 8px 0 5px; font-size: 25px; font-weight: 800; letter-spacing: -.4px; }
-.assignment-text { margin: 0; font-size: 13px; opacity: .88; }
+.header-user h1 {
+  margin: 8px 0 5px;
+  color: var(--rs-color-surface);
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -.4px;
+}
+
+.header-section .assignment-text {
+  margin: 0;
+  color: var(--rs-color-surface) !important;
+  font-size: 13px;
+  opacity: .84;
+}
 
 .badge-role {
   display: inline-flex;
@@ -51,11 +65,16 @@ ion-content { --background: #f4f8f7; }
   padding: 6px 10px;
   border: 1px solid rgba(255, 255, 255, .2);
   border-radius: 999px;
+  color: var(--rs-color-surface);
   background: rgba(255, 255, 255, .14);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .35px;
+}
+
+.badge-role ion-icon {
+  color: inherit;
 }
 
 .logout-btn {

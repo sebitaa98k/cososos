@@ -62,4 +62,15 @@ export class ContratoService {
       { headers }
     );
   }
+
+  obtenerContratosVigentes(): Observable<Contrato[]> {
+    const token = this.authService.getToken();
+    const headers = new HttpHeaders({
+      Authorization: token ? `Token ${token}` : ''
+    });
+    return this.http.get<Contrato[]>(
+      `${this.apiUrl}/apoderados/contrato-vigente/`,
+      { headers, params: { todos: 'true' } }
+    );
+  }
 }

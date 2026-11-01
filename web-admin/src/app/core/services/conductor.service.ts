@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface EstudianteItem {
   id: number;
@@ -45,7 +46,7 @@ export interface ConductorCreateResponse {
   providedIn: 'root'
 })
 export class ConductorService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/conductores/';
+  private readonly apiUrl = `${environment.apiBaseUrl}/conductores/`;
 
   constructor(private http: HttpClient) {}
 
@@ -79,7 +80,7 @@ export class ConductorService {
   }
 
   getEstudiantesSinAsignar(): Observable<EstudianteItem[]> {
-    return this.http.get<EstudianteItem[]>('http://127.0.0.1:8000/api/estudiantes/sin-asignar/');
+    return this.http.get<EstudianteItem[]>(`${environment.apiBaseUrl}/estudiantes/sin-asignar/`);
   }
 
   getEstudiantesConductor(conductorId: number): Observable<EstudianteItem[]> {

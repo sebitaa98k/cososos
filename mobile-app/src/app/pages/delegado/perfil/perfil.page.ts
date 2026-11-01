@@ -8,8 +8,7 @@ import {
   IonInput,
   IonButton,
   IonSpinner,
-  IonIcon,
-  ToastController
+  IonIcon
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -27,6 +26,7 @@ import {
 
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   arrowBackOutline,
@@ -71,7 +71,7 @@ export class PerfilDelegadoPage implements OnInit {
     private pushNotificationService: PushNotificationService,
     private router: Router,
     private location: Location,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {}
 
   ngOnInit() {
@@ -130,12 +130,6 @@ export class PerfilDelegadoPage implements OnInit {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3000);
   }
 }

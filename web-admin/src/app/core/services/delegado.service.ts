@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface DelegadoEstudiante {
   id: number;
@@ -38,7 +39,7 @@ export interface Delegado {
   providedIn: 'root'
 })
 export class DelegadoService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/delegados/';
+  private readonly apiUrl = `${environment.apiBaseUrl}/delegados/`;
 
   constructor(private http: HttpClient) {}
 

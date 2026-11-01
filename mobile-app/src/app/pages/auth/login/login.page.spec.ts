@@ -19,15 +19,19 @@ describe('LoginPage', () => {
       inicializarPushNotifications: jasmine.createSpy('inicializar').and.resolveTo()
     };
     const router = { navigate: jasmine.createSpy('navigate') };
-    const toast = {
-      create: jasmine.createSpy('create').and.resolveTo({ present: async () => undefined })
+    const notificationService = {
+      iniciarPolling: jasmine.createSpy('iniciarPolling')
+    };
+    const feedback = {
+      show: jasmine.createSpy('show').and.resolveTo()
     };
     const page = new LoginPage(
       { queryParams: of({ rol: 'apoderado' }) } as any,
       router as any,
       authService as any,
       pushService as any,
-      toast as any,
+      notificationService as any,
+      feedback as any,
       { back: jasmine.createSpy('back') } as any
     );
     page.email = 'apoderado@example.com';
@@ -37,5 +41,6 @@ describe('LoginPage', () => {
     await Promise.resolve();
 
     expect(pushService.inicializarPushNotifications).toHaveBeenCalled();
+    expect(notificationService.iniciarPolling).toHaveBeenCalled();
   });
 });

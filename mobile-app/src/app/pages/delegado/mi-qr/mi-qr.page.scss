@@ -1,7 +1,9 @@
+@use '../module';
+
 :host {
-  --verde-petroleo: #3f7d73;
-  --verde-petroleo-oscuro: #2d5a53;
-  --amarillo-escolar: #f4b52b;
+  --verde-petroleo: var(--rs-color-primary);
+  --verde-petroleo-oscuro: var(--rs-color-primary-hover);
+  --amarillo-escolar: var(--rs-color-accent);
 }
 
 .qr-page {

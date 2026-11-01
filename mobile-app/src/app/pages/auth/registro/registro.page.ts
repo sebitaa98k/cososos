@@ -9,11 +9,11 @@ import {
   IonInputPasswordToggle,
   IonItem,
   IonButton,
-  IonSpinner,
-  ToastController
+  IonSpinner
 } from '@ionic/angular/standalone';
 
 import { AuthService } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 @Component({
   selector: 'app-registro',
@@ -48,7 +48,7 @@ export class RegistroPage {
   constructor(
     private authService: AuthService,
     private router: Router,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {}
 
   async onSubmit() {
@@ -105,13 +105,7 @@ export class RegistroPage {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType);
   }
 
 }

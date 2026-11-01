@@ -1,9 +1,11 @@
+@use '../module';
+
 :host {
-  --verde-petroleo: #3f7d73;
-  --verde-petroleo-oscuro: #2d5a53;
-  --amarillo-escolar: #f4b52b;
-  --blanco: #ffffff;
-  --texto: #2d3748;
+  --verde-petroleo: var(--rs-color-primary);
+  --verde-petroleo-oscuro: var(--rs-color-primary-hover);
+  --amarillo-escolar: var(--rs-color-accent);
+  --blanco: var(--rs-color-surface);
+  --texto: var(--rs-color-text);
 }
 
 .registro-page {
@@ -82,8 +84,8 @@
 }
 
 .info-alert {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background: var(--rs-color-info-soft);
+  border: 1px solid var(--rs-color-info);
   border-radius: 14px;
   padding: 12px 16px;
   margin-bottom: 20px;
@@ -92,15 +94,15 @@
 .info-alert p {
   margin: 0;
   font-size: 12px;
-  color: #166534;
+  color: var(--rs-color-info);
   line-height: 1.4;
 }
 
 .input-wrapper {
   margin-bottom: 14px;
-  background: #f8fafc;
+  background: var(--rs-color-surface-soft);
   border-radius: 16px;
-  border: 1.5px solid #e2e8f0;
+  border: 1px solid var(--rs-color-border);
   padding: 2px 8px;
 }
 
@@ -116,9 +118,9 @@
 }
 
 .error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--rs-color-danger-soft);
+  border: 1px solid var(--rs-color-danger);
+  color: var(--rs-color-danger);
   padding: 12px 16px;
   border-radius: 14px;
   font-size: 13px;
@@ -140,7 +142,7 @@
   text-align: center;
   margin-top: 20px;
   font-size: 13px;
-  color: #64748b;
+  color: var(--rs-color-text-muted);
 }
 
 .login-link a {

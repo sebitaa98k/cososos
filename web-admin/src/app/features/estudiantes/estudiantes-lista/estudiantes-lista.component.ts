@@ -51,10 +51,10 @@ export class EstudiantesListaComponent implements OnInit, OnDestroy {
     const filtro = this.filtroEstado();
 
     return this.estudiantes().filter(e => {
-      if (filtro === 'sin_biometria' && e.tiene_foto) return false;
-      if (filtro === 'con_biometria' && !e.tiene_foto) return false;
-      if (filtro === 'sin_conductor' && (e.conductor_nombre || e.conductor || e.conductor_id)) return false;
-      if (filtro === 'datos_incompletos' && (e.persona_autorizada && e.rut_persona_autorizada && e.direccion_principal)) return false;
+      if (filtro === 'sin_biometria' && e.tiene_biometria) return false;
+      if (filtro === 'con_biometria' && !e.tiene_biometria) return false;
+      if (filtro === 'sin_conductor' && e.tiene_conductor_operacional) return false;
+      if (filtro === 'datos_incompletos' && e.datos_entrega_completos) return false;
 
       if (!query) return true;
 

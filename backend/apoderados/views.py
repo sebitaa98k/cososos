@@ -18,11 +18,26 @@ class ContratoVigenteView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        contrato = (
+        contratos = (
             Contrato.objects.select_related('apoderado__usuario', 'colegio')
             .filter(apoderado=perfil, estado='vigente')
-            .first()
+            .order_by('colegio__nombre', 'id')
         )
+        colegio_id = request.query_params.get('colegio_id')
+        if colegio_id not in (None, ''):
+            try:
+                colegio_id = int(colegio_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {'message': 'El colegio solicitado no es válido.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            contratos = contratos.filter(colegio_id=colegio_id)
+
+        if request.query_params.get('todos', '').lower() in ('1', 'true', 'si', 'sí'):
+            return Response(ContratoSerializer(contratos, many=True).data, status=status.HTTP_200_OK)
+
+        contrato = contratos.first()
         if contrato is None:
             return Response(
                 {'message': 'No existe un contrato vigente para el apoderado autenticado.'},
@@ -30,6 +45,38 @@ class ContratoVigenteView(APIView):
             )
 
         return Response(ContratoSerializer(contrato).data, status=status.HTTP_200_OK)
+
+
+class ApoderadoPerfilView(APIView):
+    permission_classes = [IsAuthenticated, IsApoderado]
+
+    def get(self, request):
+        return Response(UsuarioResponseSerializer(request.user).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        usuario = request.user
+        perfil = getattr(usuario, 'perfil_apoderado', None)
+        if perfil is None:
+            raise Http404
+
+        if 'first_name' in request.data:
+            usuario.first_name = (request.data.get('first_name') or '').strip()
+        if 'last_name' in request.data:
+            usuario.last_name = (request.data.get('last_name') or '').strip()
+        if not usuario.first_name:
+            return Response(
+                {'message': 'El nombre es obligatorio.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if 'telefono' in request.data:
+            perfil.telefono = (request.data.get('telefono') or '').strip()
+
+        usuario.save(update_fields=['first_name', 'last_name'])
+        perfil.save(update_fields=['telefono', 'updated_at'])
+        return Response({
+            'message': 'Perfil actualizado correctamente.',
+            'usuario': UsuarioResponseSerializer(usuario).data,
+        }, status=status.HTTP_200_OK)
 
 
 def generar_numero_contrato():
@@ -101,6 +148,7 @@ class ActivarContratoView(APIView):
         return Response(ContratoSerializer(contrato).data, status=status.HTTP_201_CREATED)
 
 class RegistroApoderadoView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -297,13 +345,3 @@ class CambiarPasswordView(APIView):
         apoderado.save()
 
         return Response({'message': 'Contraseña actualizada exitosamente.'}, status=status.HTTP_200_OK)
-
-
-    def delete(self, request, apoderado_id):
-        try:
-            apoderado = Usuario.objects.get(id=apoderado_id, rol='apoderado')
-        except Usuario.DoesNotExist:
-            raise Http404
-
-        apoderado.delete()
-        return Response({'message': 'Apoderado eliminado correctamente.'}, status=status.HTTP_200_OK)

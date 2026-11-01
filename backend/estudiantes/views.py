@@ -39,8 +39,6 @@ class PersonasAutorizadasEstudianteView(APIView):
         estudiantes = Estudiante.objects.filter(
             pk=estudiante_id, apoderado=request.user.perfil_apoderado,
         )
-        if request.user.perfil_apoderado.colegio_id:
-            estudiantes = estudiantes.filter(colegio_id=request.user.perfil_apoderado.colegio_id)
         return estudiantes.first()
 
     def get(self, request, estudiante_id):
@@ -94,8 +92,6 @@ class PersonaAutorizadaEstudianteDetailView(APIView):
             pk=persona_id, estudiante_id=estudiante_id,
             apoderado=request.user.perfil_apoderado,
         )
-        if request.user.perfil_apoderado.colegio_id:
-            personas = personas.filter(colegio_id=request.user.perfil_apoderado.colegio_id)
         return personas.first()
 
     def delete(self, request, estudiante_id, persona_id):
@@ -123,6 +119,8 @@ class EstudianteListCreateView(APIView):
         else:
             return Response({'message': 'No tiene permisos para consultar estudiantes.'}, status=status.HTTP_403_FORBIDDEN)
 
+        from usuarios.dashboard_alerts import anotar_estado_alertas_estudiantes
+        estudiantes = anotar_estado_alertas_estudiantes(estudiantes)
         serializer = EstudianteSerializer(estudiantes, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 

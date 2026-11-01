@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
-from apoderados.views import ActivarContratoView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView, ContratoVigenteView
+from apoderados.views import ApoderadoPerfilView, ActivarContratoView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView, ContratoVigenteView
 from colegios.views import (
     ColegioListCreateView,
     ColegioDetailView,
@@ -92,6 +92,7 @@ urlpatterns = [
     path('api/conductores/<int:conductor_id>/asignar-estudiantes/', ConductorAsignarEstudiantesView.as_view(), name='conductor-asignar-estudiantes'),
     path('api/conductores/<int:conductor_id>/desasignar-estudiante/', ConductorDesasignarEstudianteView.as_view(), name='conductor-desasignar-estudiante'),
     path('api/apoderados/', ApoderadoListCreateView.as_view(), name='apoderados-list-create'),
+    path('api/apoderados/perfil/', ApoderadoPerfilView.as_view(), name='apoderado-perfil'),
     path('api/apoderados/contrato-vigente/', ContratoVigenteView.as_view(), name='apoderado-contrato-vigente'),
     path('api/apoderados/<int:apoderado_id>/', ApoderadoDetailView.as_view(), name='apoderado-detail'),
     path('api/apoderados/<int:apoderado_id>/activar-contrato/', ActivarContratoView.as_view(), name='apoderado-activar-contrato'),

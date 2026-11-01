@@ -26,7 +26,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (ruta of rutas(); track ruta.id) {
+        @for (ruta of rutasVisibles(); track ruta.id) {
         <tr>
           <td class="font-bold">{{ ruta.nombre }}</td>
           <td>{{ ruta.conductor_nombre || ruta.conductor }}</td>
@@ -48,9 +48,9 @@
             @if (ruta.estado === 'en_ruta') {
               <button class="action-btn operation-btn finish" (click)="finalizarRuta(ruta)">Finalizar</button>
             }
-            
-            <button 
-              class="action-btn tracking-btn" 
+
+            <button
+              class="action-btn tracking-btn"
               [disabled]="ruta.estado !== 'en_ruta'"
               (click)="abrirMapa(ruta)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -68,7 +68,7 @@
 </div>
 
 @if (mostrarMapa()) {
-  <app-mapa-seguimiento 
+  <app-mapa-seguimiento
     [rutaNombre]="rutaSeleccionada()?.nombre || ''"
     [rutaId]="rutaSeleccionada()!.id!"
     (cerrar)="cerrarMapa()">

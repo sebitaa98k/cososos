@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface Estudiante {
   id: number;
@@ -27,6 +28,9 @@ export interface Estudiante {
   rut_persona_autorizada?: string;
   foto?: string;
   tiene_foto?: boolean;
+  tiene_biometria?: boolean;
+  datos_entrega_completos?: boolean;
+  tiene_conductor_operacional?: boolean;
   apoderado?: number;
   apoderado_nombre?: string;
   apoderado_telefono?: string;
@@ -41,7 +45,7 @@ export interface Estudiante {
   providedIn: 'root'
 })
 export class EstudianteService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api';
+  private readonly apiUrl = environment.apiBaseUrl;
 
   private estudiantesListSignal = signal<Estudiante[]>([]);
   public readonly estudiantesList = this.estudiantesListSignal.asReadonly();

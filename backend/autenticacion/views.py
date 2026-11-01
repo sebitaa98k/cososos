@@ -1,6 +1,7 @@
 from usuarios.view_common import *  # noqa: F401,F403
 
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -21,6 +22,7 @@ class LoginView(APIView):
 
 
 class AdminLoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -55,6 +57,7 @@ class AdminLoginView(APIView):
 
 class SolicitarRecuperacionView(APIView):
 
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -206,6 +209,7 @@ class SolicitarRecuperacionView(APIView):
 
 class ConfirmarRecuperacionView(APIView):
 
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

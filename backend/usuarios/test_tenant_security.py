@@ -6,7 +6,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from .models import (
-    Colegio, Emergencia, Estudiante, PerfilApoderado, PerfilConductor,
+    Colegio, Emergencia, Estudiante, Furgon, PerfilApoderado, PerfilConductor,
     PerfilDelegado, Ruta, Sede, Usuario,
 )
 
@@ -97,6 +97,7 @@ class TenantEndpointSecurityTests(TestCase):
         )
         ruta_b.estudiantes.add(self.estudiante_b)
         ruta_b.estudiantes_abordados.add(self.estudiante_b)
+        ruta_b.estudiantes_entregados.add(self.estudiante_b)
         Ruta.objects.create(
             nombre='Ruta A finalizada', colegio=self.colegio_a, estado='finalizada',
             finalizada_en=timezone.now(),
@@ -107,10 +108,12 @@ class TenantEndpointSecurityTests(TestCase):
         )
 
         Emergencia.objects.create(
-            conductor=conductor_a, tipo_emergencia='Retraso', descripcion='Incidencia A',
+            conductor=conductor_b, colegio=self.colegio_a,
+            tipo_emergencia='Retraso', descripcion='Incidencia A',
         )
         Emergencia.objects.create(
-            conductor=conductor_b, tipo_emergencia='Retraso', descripcion='Incidencia B',
+            conductor=conductor_b, colegio=self.colegio_b,
+            tipo_emergencia='Retraso', descripcion='Incidencia B',
         )
 
         delegado_a_user = Usuario.objects.create_user(
@@ -136,3 +139,34 @@ class TenantEndpointSecurityTests(TestCase):
             'recorridos_completados': 1,
             'incidencias': 1,
         })
+
+        ruta_a.estudiantes_entregados.add(self.estudiante_a)
+        response = self.client.get('/api/dashboard/stats/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['operacion_hoy']['estudiantes_a_bordo'], 0)
+
+    def test_dashboard_cuenta_registros_principales_con_relacion_multicolegio(self):
+        Usuario.objects.create_user(
+            username='contador-conductor-a@example.com', email='contador-conductor-a@example.com',
+            password='Password123!', rol='conductor', colegio=self.colegio_a,
+        )
+        Usuario.objects.create_user(
+            username='contador-conductor-b@example.com', email='contador-conductor-b@example.com',
+            password='Password123!', rol='conductor', colegio=self.colegio_b,
+        )
+        Furgon.objects.create(colegio=self.colegio_a, patente='CNTD11', marca_modelo='Conteo A')
+        Furgon.objects.create(colegio=self.colegio_b, patente='CNTD22', marca_modelo='Conteo B')
+        Ruta.objects.create(nombre='Conteo ruta A', colegio=self.colegio_a, estado='activa')
+        Ruta.objects.create(nombre='Conteo ruta B', colegio=self.colegio_b, estado='activa')
+
+        # El usuario no tiene colegio directo, pero es apoderado en ambos contextos por sus hijos.
+        self.assertIsNone(self.apoderado_user.colegio_id)
+        self.autenticar(self.admin_a)
+        response = self.client.get('/api/dashboard/stats/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['estudiantes'], 1)
+        self.assertEqual(response.data['conductores'], 1)
+        self.assertEqual(response.data['apoderados'], 1)
+        self.assertEqual(response.data['furgones'], 1)
+        self.assertEqual(response.data['rutas'], 1)

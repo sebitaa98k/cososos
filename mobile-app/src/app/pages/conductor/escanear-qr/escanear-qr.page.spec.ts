@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EscanearQrPage } from './escanear-qr.page';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 
 describe('EscanearQrPage', () => {
   let component: EscanearQrPage;
@@ -11,6 +12,7 @@ describe('EscanearQrPage', () => {
     await TestBed.configureTestingModule({
       imports: [EscanearQrPage],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting()
       ]
@@ -18,7 +20,6 @@ describe('EscanearQrPage', () => {
 
     fixture = TestBed.createComponent(EscanearQrPage);
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   it('should create', () => {

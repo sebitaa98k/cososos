@@ -161,3 +161,143 @@ class DashboardAlertasTests(TestCase):
             'furgones_sin_conductor': 0,
             'rutas_sin_conductor': 0,
         })
+
+    def test_solo_activa_y_en_ruta_son_asignaciones_operacionales(self):
+        casos = (
+            ('activa', self.conductor_a, 'ALOP01'),
+            ('en_ruta', self.conductor_a, 'ALOP02'),
+            ('finalizada', self.conductor_a, 'ALOP03'),
+            ('finalizada', None, 'ALOP04'),
+            ('inactiva', None, 'ALOP05'),
+        )
+        for indice, (estado, conductor, patente) in enumerate(casos, start=1):
+            estudiante = self._crear_estudiante(
+                self.colegio_a, self.apoderado_a, f'30.000.00{indice}-{indice}'
+            )
+            self._crear_persona_autorizada(estudiante, f'40.000.00{indice}-{indice}')
+            furgon = Furgon.objects.create(
+                colegio=self.colegio_a, patente=patente, marca_modelo=estado,
+            )
+            ruta = Ruta.objects.create(
+                nombre=f'Ruta {estado} {indice}', colegio=self.colegio_a,
+                conductor_perfil=conductor, furgon=furgon, estado=estado,
+            )
+            ruta.estudiantes.add(estudiante)
+
+        Furgon.objects.create(
+            colegio=self.colegio_a, patente='ALOP06', marca_modelo='Mantenimiento',
+            estado='mantenimiento',
+        )
+        Furgon.objects.create(
+            colegio=self.colegio_a, patente='ALOP07', marca_modelo='Operativo sin ruta',
+            estado='disponible',
+        )
+
+        alertas = self.client.get('/api/dashboard/stats/').data['alertas']
+        self.assertEqual(alertas['estudiantes_sin_conductor'], 3)
+        self.assertEqual(alertas['furgones_sin_conductor'], 4)
+        self.assertEqual(alertas['rutas_sin_conductor'], 0)
+
+    def test_alertas_desaparecen_al_crear_asignacion_operacional(self):
+        estudiante = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '31.000.001-1'
+        )
+        self._crear_persona_autorizada(estudiante, '41.000.001-1')
+        furgon = Furgon.objects.create(
+            colegio=self.colegio_a, patente='ALRS01', marca_modelo='Resolución',
+        )
+
+        antes = self.client.get('/api/dashboard/stats/').data['alertas']
+        self.assertEqual(antes['estudiantes_sin_conductor'], 1)
+        self.assertEqual(antes['furgones_sin_conductor'], 1)
+
+        ruta = Ruta.objects.create(
+            nombre='Ruta operacional válida', colegio=self.colegio_a,
+            conductor_perfil=self.conductor_a, furgon=furgon, estado='activa',
+        )
+        ruta.estudiantes.add(estudiante)
+
+        despues = self.client.get('/api/dashboard/stats/').data['alertas']
+        self.assertEqual(despues['estudiantes_sin_conductor'], 0)
+        self.assertEqual(despues['furgones_sin_conductor'], 0)
+
+    def test_eliminar_conductor_reactiva_alertas_operacionales(self):
+        estudiante = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '32.000.001-1'
+        )
+        self._crear_persona_autorizada(estudiante, '42.000.001-1')
+        furgon = Furgon.objects.create(
+            colegio=self.colegio_a, patente='ALED01', marca_modelo='Eliminación',
+        )
+        ruta = Ruta.objects.create(
+            nombre='Ruta pierde conductor', colegio=self.colegio_a,
+            conductor_perfil=self.conductor_a, furgon=furgon, estado='en_ruta',
+        )
+        ruta.estudiantes.add(estudiante)
+
+        self.conductor_a.delete()
+
+        alertas = self.client.get('/api/dashboard/stats/').data['alertas']
+        self.assertEqual(alertas['estudiantes_sin_conductor'], 1)
+        self.assertEqual(alertas['furgones_sin_conductor'], 1)
+        self.assertEqual(alertas['rutas_sin_conductor'], 1)
+
+    def test_embedding_invalido_no_produce_error_y_se_marca_pendiente(self):
+        embeddings = ([0.1] * 128, [0.1] * 127, {'valor': 0.1}, 'x' * 128)
+        for indice, embedding in enumerate(embeddings, start=1):
+            estudiante = self._crear_estudiante(
+                self.colegio_a, self.apoderado_a, f'33.000.00{indice}-{indice}',
+                embedding_facial=embedding,
+            )
+            self._crear_persona_autorizada(estudiante, f'43.000.00{indice}-{indice}')
+
+        response = self.client.get('/api/dashboard/stats/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['alertas']['estudiantes_sin_biometria'], 3)
+
+    def test_relaciones_cross_colegio_no_alteran_contadores(self):
+        estudiante_a = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '34.000.001-1'
+        )
+        self._crear_persona_autorizada(estudiante_a, '44.000.001-1')
+        furgon_a = Furgon.objects.create(
+            colegio=self.colegio_a, patente='ALCC01', marca_modelo='Colegio A',
+        )
+        ruta_b = Ruta.objects.create(
+            nombre='Ruta inconsistente B', colegio=self.colegio_b,
+            conductor_perfil=self.conductor_b, furgon=furgon_a, estado='activa',
+        )
+        ruta_b.estudiantes.add(estudiante_a)
+
+        alertas = self.client.get('/api/dashboard/stats/').data['alertas']
+        self.assertEqual(alertas['estudiantes_sin_conductor'], 1)
+        self.assertEqual(alertas['furgones_sin_conductor'], 1)
+        self.assertEqual(alertas['rutas_sin_conductor'], 0)
+
+    def test_listado_expone_las_mismas_condiciones_de_alerta(self):
+        completo = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '35.000.001-1'
+        )
+        self._crear_persona_autorizada(completo, '45.000.001-1')
+        incompleto = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '35.000.002-2',
+            embedding_facial={'tipo': 'incorrecto'}, direccion_principal='',
+            ubicacion_confirmada=False, latitud=None, longitud=None,
+            persona_autorizada='Texto legacy', rut_persona_autorizada='55.000.002-2',
+        )
+        ruta = Ruta.objects.create(
+            nombre='Ruta listado', colegio=self.colegio_a,
+            conductor_perfil=self.conductor_a, estado='activa',
+        )
+        ruta.estudiantes.add(completo)
+
+        response = self.client.get('/api/estudiantes/')
+        por_id = {item['id']: item for item in response.data}
+
+        self.assertTrue(por_id[completo.id]['tiene_biometria'])
+        self.assertTrue(por_id[completo.id]['datos_entrega_completos'])
+        self.assertTrue(por_id[completo.id]['tiene_conductor_operacional'])
+        self.assertFalse(por_id[incompleto.id]['tiene_biometria'])
+        self.assertFalse(por_id[incompleto.id]['datos_entrega_completos'])
+        self.assertFalse(por_id[incompleto.id]['tiene_conductor_operacional'])

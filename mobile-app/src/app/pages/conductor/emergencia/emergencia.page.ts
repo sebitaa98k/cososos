@@ -6,7 +6,6 @@ import {
   IonIcon,
   IonMenuToggle,
   IonSpinner,
-  ToastController,
   AlertController
 } from '@ionic/angular/standalone';
 
@@ -25,6 +24,7 @@ import {
 import { NotificationService } from '../../../services/notification.service';
 import { Estudiante } from '../../../services/estudiante.service';
 import { AuthService } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   menuOutline,
@@ -65,7 +65,7 @@ export class EmergenciaPage implements OnInit {
   constructor(
     private notificationService: NotificationService,
     private authService: AuthService,
-    private toastController: ToastController,
+    private feedback: FeedbackService,
     private alertController: AlertController
   ) {}
 
@@ -132,6 +132,7 @@ export class EmergenciaPage implements OnInit {
     const alert = await this.alertController.create({
       header: 'Confirmar envío',
       message: '¿Confirmar envío de esta emergencia?',
+      cssClass: 'rs-alert',
       buttons: [
         {
           text: 'Cancelar',
@@ -141,6 +142,7 @@ export class EmergenciaPage implements OnInit {
         {
           text: 'Enviar emergencia',
           role: 'confirm',
+          cssClass: 'rs-alert__danger',
           handler: () => {
             this.procesarEnvio();
           }
@@ -181,13 +183,7 @@ export class EmergenciaPage implements OnInit {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning' = 'danger') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3500,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3500);
   }
 
 }

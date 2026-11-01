@@ -1,6 +1,7 @@
 from usuarios.view_common import *  # noqa: F401,F403
 
 class RegistroDelegadoView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

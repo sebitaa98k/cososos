@@ -1,3 +1,5 @@
+@use '../module';
+
 :host {
   display: block;
 
@@ -14,6 +16,7 @@
 
   --rojo: #c94b4b;
 }
+
 
 .profile-page-container {
   min-height: 100%;
@@ -406,9 +409,6 @@
   }
 
   .logout-button {
-    --background: #fee2e2;
-    --color: #b91c1c;
-    --box-shadow: none;
     --border-radius: 14px;
     font-weight: 800;
     margin: 0;

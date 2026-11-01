@@ -6,7 +6,7 @@
          ENCABEZADO
     ========================== -->
 
-    <div class="header-section">
+    <div class="header-section rs-page-header">
 
       <div class="header-info">
 
@@ -22,7 +22,7 @@
 
         <ion-menu-toggle menu="main-menu">
 
-          <button class="menu-button" type="button" title="Abrir menú">
+          <button class="menu-button rs-header-action" type="button" title="Abrir menú">
 
             <ion-icon name="menu-outline"></ion-icon>
 
@@ -122,13 +122,15 @@
                 {{ estudiante.colegio_nombre || 'Colegio no disponible' }}
               </p>
 
-              <span class="course">
-                {{ estudiante.curso }}
-              </span>
+              <div class="student-meta-chips">
+                <span class="course">
+                  {{ estudiante.curso }}
+                </span>
 
-              <div class="conductor-tag" [class.assigned]="estudiante.conductor_nombre">
-                <ion-icon name="bus-outline"></ion-icon>
-                <span>{{ estudiante.conductor_nombre ? 'Furgón: ' + estudiante.conductor_nombre : 'Sin conductor asignado' }}</span>
+                <div class="conductor-tag" [class.assigned]="estudiante.conductor_nombre">
+                  <ion-icon name="bus-outline"></ion-icon>
+                  <span>{{ estudiante.conductor_nombre ? 'Furgón: ' + estudiante.conductor_nombre : 'Sin conductor asignado' }}</span>
+                </div>
               </div>
 
               @if (estudiante.asistencia_hoy?.no_asiste_ida || estudiante.asistencia_hoy?.no_asiste_vuelta) {

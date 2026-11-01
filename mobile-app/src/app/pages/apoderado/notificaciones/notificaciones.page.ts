@@ -8,8 +8,7 @@ import {
   IonButton,
   IonMenuToggle,
   IonIcon,
-  IonSpinner,
-  ToastController
+  IonSpinner
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -33,6 +32,7 @@ import {
 
 import { NotificationService, NotificacionItem } from '../../../services/notification.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   notificationsOutline,
@@ -77,7 +77,7 @@ export class NotificacionesPage implements OnInit, OnDestroy {
   constructor(
     private notificationService: NotificationService,
     private pushNotificationService: PushNotificationService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {}
 
   ngOnInit() {
@@ -222,13 +222,7 @@ export class NotificacionesPage implements OnInit, OnDestroy {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 2500,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 2500);
   }
 
 }

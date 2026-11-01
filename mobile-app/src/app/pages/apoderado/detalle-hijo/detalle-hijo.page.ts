@@ -8,9 +8,10 @@ import {
   IonIcon,
   IonSpinner,
   IonMenuToggle,
-  ToastController, IonButton, IonInput, IonTextarea } from '@ionic/angular/standalone';
+  IonButton, IonInput, IonTextarea } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 import {
   schoolOutline,
@@ -105,7 +106,7 @@ export class DetalleHijoPage implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private estudianteService: EstudianteService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {
       addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline,closeOutline,cameraOutline});}
 
@@ -441,20 +442,7 @@ export class DetalleHijoPage implements OnInit {
     color: 'success' | 'danger' | 'warning'
   ) {
 
-    const toast =
-      await this.toastController.create({
-
-        message: mensaje,
-
-        duration: 3000,
-
-        color: color,
-
-        position: 'bottom'
-
-      });
-
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType);
 
   }
 

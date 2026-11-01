@@ -572,7 +572,7 @@ class SeguimientoView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if colegio_id:
+        if colegio_id and not es_apoderado:
             estudiantes = estudiantes.filter(colegio_id=colegio_id)
 
         if es_apoderado:

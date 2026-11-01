@@ -21,6 +21,24 @@
     </div>
   </div>
 
+  @if (cargando() && !tieneDatos()) {
+    <div class="dashboard-state loading" role="status" aria-live="polite">
+      <span class="state-spinner" aria-hidden="true"></span>
+      <strong>Cargando Dashboard</strong>
+      <span>Estamos obteniendo la información actualizada.</span>
+    </div>
+  } @else if (errorCarga() && !tieneDatos()) {
+    <div class="dashboard-state error" role="alert">
+      <strong>No fue posible cargar el Dashboard</strong>
+      <span>La información se actualizará automáticamente cuando se restablezca la conexión.</span>
+    </div>
+  } @else {
+    @if (datosDesactualizados()) {
+      <div class="dashboard-stale" role="status" aria-live="polite">
+        Mostrando la última información disponible. No fue posible obtener una actualización reciente.
+      </div>
+    }
+
   <section class="records-section" aria-labelledby="records-title">
     <div class="records-heading">
       <h3 id="records-title">{{ colegioNombre() ? 'Registros del colegio' : 'Registros generales' }}</h3>
@@ -228,8 +246,8 @@
           @if (alertas()!.furgones_sin_conductor > 0) {
             <div
               class="alert-card warning clickable"
-              [routerLink]="['/furgones']"
-              title="Asignar conductor a furgones"
+              [routerLink]="['/rutas/nuevo']"
+              title="Crear una asignación operacional de ruta, conductor y furgón"
             >
               <div class="alert-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -261,6 +279,7 @@
             <div
               class="alert-card warning clickable"
               [routerLink]="['/rutas']"
+              [queryParams]="{ filtro: 'sin_conductor' }"
               title="Asignar conductor a rutas"
             >
               <div class="alert-icon-box">
@@ -356,5 +375,6 @@
         </article>
       </div>
     </section>
+  }
   }
 </div>

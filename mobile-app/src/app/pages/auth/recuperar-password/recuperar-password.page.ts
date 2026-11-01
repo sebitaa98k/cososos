@@ -9,10 +9,10 @@ import {
   IonInputPasswordToggle,
   IonItem,
   IonButton,
-  IonSpinner,
-  ToastController
+  IonSpinner
 } from '@ionic/angular/standalone';
 import { AuthService } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 @Component({
   selector: 'app-recuperar-password',
@@ -46,7 +46,7 @@ export class RecuperarPasswordPage implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private authService: AuthService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {}
 
   ngOnInit() {
@@ -113,13 +113,7 @@ export class RecuperarPasswordPage implements OnInit {
     mensaje: string,
     color: 'success' | 'danger'
   ) {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3500,
-      color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3500);
   }
 
 }

@@ -4,9 +4,12 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import Exists, OuterRef
 
-from .asignaciones import ESTADOS_RUTA_VIGENTE
-from .models import PersonaAutorizada
-
+from .dashboard_alerts import (
+    ESTADOS_RUTA_OPERACIONAL,
+    anotar_estado_alertas_estudiantes,
+    datos_entrega_completos,
+    embedding_facial_valido,
+)
 class DashboardStatsView(APIView):
     permission_classes = [IsAdministrador]
 
@@ -22,7 +25,11 @@ class DashboardStatsView(APIView):
         if colegio_id:
             estudiantes_qs = estudiantes_qs.filter(colegio_id=colegio_id)
             conductores_qs = conductores_qs.filter(colegio_id=colegio_id)
-            apoderados_qs = apoderados_qs.filter(colegio_id=colegio_id)
+            apoderados_qs = queryset_usuarios_por_colegio(
+                apoderados_qs,
+                colegio_id,
+                'apoderado',
+            )
             furgones_qs = furgones_qs.filter(colegio_id=colegio_id)
             rutas_qs = rutas_qs.filter(colegio_id=colegio_id)
 
@@ -48,15 +55,20 @@ class DashboardStatsView(APIView):
             fin_dia = datetime.combine(hoy_santiago, time.max, tzinfo=zona_santiago)
 
             rutas_en_recorrido = rutas_qs.filter(estado='en_ruta')
+            abordaje_vigente = Ruta.objects.filter(
+                pk__in=rutas_en_recorrido,
+                estudiantes_abordados=OuterRef('pk'),
+            ).exclude(estudiantes_entregados=OuterRef('pk'))
             estudiantes_a_bordo = Estudiante.objects.filter(
-                rutas_abordadas__in=rutas_en_recorrido,
                 colegio_id=colegio_id,
-            ).distinct().count()
+            ).annotate(
+                esta_a_bordo=Exists(abordaje_vigente),
+            ).filter(esta_a_bordo=True).count()
             recorridos_completados = rutas_qs.filter(
                 finalizada_en__range=(inicio_dia, fin_dia),
             ).count()
             incidencias_hoy = Emergencia.objects.filter(
-                conductor__colegio_id=colegio_id,
+                colegio_id=colegio_id,
                 creado_en__range=(inicio_dia, fin_dia),
             ).count()
 
@@ -71,41 +83,35 @@ class DashboardStatsView(APIView):
                 'incidencias': incidencias_hoy,
             }
 
-            embeddings = estudiantes_qs.values_list('embedding_facial', flat=True)
-            sin_biometria = sum(1 for emb in embeddings if not (emb and len(emb) == 128))
-
-            rutas_vigentes_con_conductor = Ruta.objects.filter(
-                estudiantes=OuterRef('pk'),
-                estado__in=ESTADOS_RUTA_VIGENTE,
-                conductor_perfil__isnull=False,
+            estudiantes_alertas = anotar_estado_alertas_estudiantes(estudiantes_qs)
+            sin_biometria = sum(
+                1 for estudiante in estudiantes_alertas
+                if not embedding_facial_valido(estudiante.embedding_facial)
             )
-            sin_conductor = estudiantes_qs.annotate(
-                tiene_conductor_vigente=Exists(rutas_vigentes_con_conductor),
-            ).filter(tiene_conductor_vigente=False).count()
-
-            personas_autorizadas_activas = PersonaAutorizada.objects.filter(
-                estudiante=OuterRef('pk'),
-                activa=True,
-            )
-            datos_incompletos = estudiantes_qs.annotate(
-                tiene_persona_autorizada=Exists(personas_autorizadas_activas),
-            ).filter(
-                Q(tiene_persona_autorizada=False) |
-                Q(direccion_principal__isnull=True) | Q(direccion_principal='') |
-                Q(ubicacion_confirmada=False) |
-                Q(latitud__isnull=True) | Q(longitud__isnull=True)
+            sin_conductor = estudiantes_alertas.filter(
+                tiene_conductor_operacional=False,
             ).count()
+            datos_incompletos = sum(
+                1 for estudiante in estudiantes_alertas
+                if not datos_entrega_completos(estudiante)
+            )
 
             rutas_vigentes_del_furgon = Ruta.objects.filter(
                 furgon=OuterRef('pk'),
-                estado__in=ESTADOS_RUTA_VIGENTE,
+                colegio_id=colegio_id,
+                estado__in=ESTADOS_RUTA_OPERACIONAL,
                 conductor_perfil__isnull=False,
             )
-            furgones_sin_conductor = furgones_qs.annotate(
+            furgones_sin_conductor = furgones_qs.exclude(
+                estado='mantenimiento',
+            ).annotate(
                 tiene_conductor_vigente=Exists(rutas_vigentes_del_furgon),
             ).filter(tiene_conductor_vigente=False).count()
 
-            rutas_sin_conductor = rutas_qs.filter(conductor_perfil__isnull=True).count()
+            rutas_sin_conductor = rutas_qs.filter(
+                estado__in=ESTADOS_RUTA_OPERACIONAL,
+                conductor_perfil__isnull=True,
+            ).count()
 
             data['alertas'] = {
                 'estudiantes_sin_biometria': sin_biometria,

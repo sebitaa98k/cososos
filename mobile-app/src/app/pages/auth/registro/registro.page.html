@@ -39,7 +39,7 @@
       </div>
 
 
-      <form (ngSubmit)="onSubmit()">
+      <form class="rs-form" (ngSubmit)="onSubmit()">
 
 
         <!-- DATOS PERSONALES -->
@@ -50,11 +50,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Nombre *" labelPlacement="floating" type="text" name="nombre" [(ngModel)]="nombre"
+            <ion-input label="Nombre *" labelPlacement="stacked" type="text" name="nombre" [(ngModel)]="nombre"
               placeholder="Ingresa tu nombre" required>
             </ion-input>
 
@@ -63,11 +63,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Apellido *" labelPlacement="floating" type="text" name="apellido" [(ngModel)]="apellido"
+            <ion-input label="Apellido *" labelPlacement="stacked" type="text" name="apellido" [(ngModel)]="apellido"
               placeholder="Ingresa tu apellido" required>
             </ion-input>
 
@@ -76,11 +76,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="RUT *" labelPlacement="floating" type="text" name="rut" [(ngModel)]="rut"
+            <ion-input label="RUT *" labelPlacement="stacked" type="text" name="rut" [(ngModel)]="rut"
               placeholder="12.345.678-9" required>
             </ion-input>
 
@@ -89,11 +89,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Teléfono" labelPlacement="floating" type="tel" name="telefono" [(ngModel)]="telefono"
+            <ion-input label="Teléfono" labelPlacement="stacked" type="tel" name="telefono" [(ngModel)]="telefono"
               placeholder="+56 9 1234 5678">
             </ion-input>
 
@@ -110,11 +110,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Correo electrónico *" labelPlacement="floating" type="email" name="email"
+            <ion-input label="Correo electrónico *" labelPlacement="stacked" type="email" name="email"
               [(ngModel)]="email" placeholder="correo@ejemplo.com" required>
             </ion-input>
 
@@ -123,11 +123,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Contraseña *" labelPlacement="floating" type="password" name="password"
+            <ion-input label="Contraseña *" labelPlacement="stacked" type="password" name="password"
               [(ngModel)]="password" placeholder="Ingresa una contraseña" required>
               <ion-input-password-toggle slot="end"></ion-input-password-toggle>
             </ion-input>
@@ -137,11 +137,11 @@
         </div>
 
 
-        <div class="field">
+        <div class="field rs-field">
 
-          <ion-item lines="none" class="input-item">
+          <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Confirmar contraseña *" labelPlacement="floating" type="password" name="confirmarPassword"
+            <ion-input label="Confirmar contraseña *" labelPlacement="stacked" type="password" name="confirmarPassword"
               [(ngModel)]="confirmarPassword" placeholder="Repite tu contraseña" required>
               <ion-input-password-toggle slot="end"></ion-input-password-toggle>
             </ion-input>
@@ -155,7 +155,7 @@
 
         @if (errorMensaje) {
 
-        <div class="error-message">
+        <div class="error-message rs-feedback rs-feedback--danger" role="alert">
 
           <span>
             {{ errorMensaje }}
@@ -168,7 +168,7 @@
 
         <!-- BOTÓN -->
 
-        <ion-button expand="block" type="submit" class="register-button" [disabled]="cargando">
+        <ion-button expand="block" type="submit" class="register-button rs-button rs-button--primary" [disabled]="cargando">
 
           @if (cargando) {
 
@@ -191,7 +191,7 @@
             ¿Ya tienes una cuenta?
           </p>
 
-          <ion-button fill="clear" routerLink="/login" class="login-button">
+          <ion-button fill="clear" routerLink="/login" class="login-button rs-button rs-button--tertiary">
 
             Iniciar sesión
 

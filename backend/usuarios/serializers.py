@@ -565,7 +565,9 @@ class RegistroDelegadoSerializer(serializers.Serializer):
     def validate_colegio_id(self, value):
         if value:
             colegio = Colegio.objects.filter(id=value).first()
-            if colegio and not colegio.activo:
+            if not colegio:
+                raise serializers.ValidationError('El colegio seleccionado no existe.')
+            if not colegio.activo:
                 raise serializers.ValidationError('El colegio seleccionado se encuentra desactivado y no admite nuevas asignaciones.')
         return value
 
@@ -946,6 +948,9 @@ class EstudianteSerializer(serializers.ModelSerializer):
     apoderado_telefono = serializers.SerializerMethodField(read_only=True)
     conductor_id = serializers.SerializerMethodField(read_only=True)
     conductor_nombre = serializers.SerializerMethodField(read_only=True)
+    tiene_biometria = serializers.SerializerMethodField(read_only=True)
+    datos_entrega_completos = serializers.SerializerMethodField(read_only=True)
+    tiene_conductor_operacional = serializers.SerializerMethodField(read_only=True)
     colegio_nombre = serializers.SerializerMethodField(read_only=True)
     sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
 
@@ -964,6 +969,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
             'rut_persona_autorizada', 'foto', 'tiene_foto',
             'apoderado', 'apoderado_nombre', 'apoderado_telefono',
             'conductor', 'conductor_id', 'conductor_nombre',
+            'tiene_biometria', 'datos_entrega_completos', 'tiene_conductor_operacional',
             'asistencia_hoy',
             'created_at', 'updated_at'
         ]
@@ -1029,6 +1035,23 @@ class EstudianteSerializer(serializers.ModelSerializer):
 
     def get_tiene_foto(self, obj):
         return bool(obj.foto)
+
+    def get_tiene_biometria(self, obj):
+        from .dashboard_alerts import embedding_facial_valido
+        return embedding_facial_valido(obj.embedding_facial)
+
+    def get_datos_entrega_completos(self, obj):
+        from .dashboard_alerts import datos_entrega_completos
+        return datos_entrega_completos(obj)
+
+    def get_tiene_conductor_operacional(self, obj):
+        valor = getattr(obj, 'tiene_conductor_operacional', None)
+        if valor is not None:
+            return bool(valor)
+        from .dashboard_alerts import anotar_estado_alertas_estudiantes
+        return anotar_estado_alertas_estudiantes(
+            Estudiante.objects.filter(pk=obj.pk)
+        ).values_list('tiene_conductor_operacional', flat=True).first() or False
 
     def get_asistencia_hoy(self, obj):
         """Aviso de inasistencia del apoderado para hoy (False = sí usa el furgón)."""

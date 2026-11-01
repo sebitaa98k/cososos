@@ -1,12 +1,12 @@
 """Asignación conductor-estudiante derivada de las rutas.
 
 La ruta es la única fuente de verdad: un estudiante está a cargo de un
-conductor cuando pertenece a una ruta no inactiva de ese conductor.
+conductor cuando pertenece a una ruta operacional de ese conductor.
 `Estudiante.conductor` se mantiene sincronizado solo como dato de consulta.
 """
 from .models import Estudiante
 
-ESTADOS_RUTA_VIGENTE = ('activa', 'en_ruta', 'finalizada')
+ESTADOS_RUTA_VIGENTE = ('activa', 'en_ruta')
 
 
 def estudiantes_del_conductor(perfil_conductor):

@@ -1,3 +1,5 @@
+@use '../module';
+
 :host {
   display: block;
 
@@ -21,6 +23,7 @@
   --amarillo: #d97706;
   --amarillo-suave: #fef3c7;
 }
+
 
 .notifications-page-container {
   min-height: 100%;

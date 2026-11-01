@@ -1,3 +1,5 @@
+@use '../module';
+
 :host {
   display: block;
 
@@ -19,6 +21,7 @@
   --fondo: #f5f9f8;
   --blanco: #ffffff;
 }
+
 
 /* =====================================================
    PÁGINA

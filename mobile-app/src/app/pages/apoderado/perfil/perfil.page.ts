@@ -12,7 +12,6 @@ import {
   IonInputPasswordToggle,
   IonItem,
   IonSpinner,
-  ToastController,
   MenuController
 } from '@ionic/angular/standalone';
 
@@ -38,6 +37,7 @@ import {
 
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   personOutline,
@@ -99,7 +99,7 @@ export class PerfilPage implements OnInit {
     private authService: AuthService,
     private pushNotificationService: PushNotificationService,
     private router: Router,
-    private toastController: ToastController,
+    private feedback: FeedbackService,
     private menuController: MenuController
   ) {}
 
@@ -153,7 +153,7 @@ export class PerfilPage implements OnInit {
 
     this.cargandoPerfil = true;
 
-    this.authService.actualizarPerfilApoderado(this.usuario.id, {
+    this.authService.actualizarPerfilApoderado({
       first_name: this.nombre.trim(),
       last_name: this.apellido.trim(),
       telefono: this.telefono.trim()
@@ -235,13 +235,7 @@ export class PerfilPage implements OnInit {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType);
   }
 
 }

@@ -1,14 +1,16 @@
 <ion-content [fullscreen]="true" class="contrato-content">
-
   <div class="contrato-page">
-
     <!-- =========================================
          HEADER
     ========================================== -->
 
-    <header class="page-header">
-
-      <button class="back-button" type="button" routerLink="/apoderado/inicio" aria-label="Volver">
+    <header class="page-header rs-detail-header">
+      <button
+        class="back-button rs-header-action"
+        type="button"
+        routerLink="/apoderado/inicio"
+        aria-label="Volver"
+      >
         <ion-icon name="arrow-back-outline"></ion-icon>
       </button>
 
@@ -17,389 +19,467 @@
         <h1>Mi contrato</h1>
       </div>
 
-      <button class="menu-button" type="button" aria-label="Abrir menú">
+      <button class="menu-button rs-header-action" type="button" aria-label="Abrir menú">
         <ion-icon name="menu-outline"></ion-icon>
       </button>
-
     </header>
-
 
     @if (cargando) {
 
-      <div class="loading-state" style="text-align: center; padding: 50px 0; color: var(--verde-rutas);">
-        <ion-spinner name="crescent"></ion-spinner>
-        <p style="margin-top: 12px; font-size: 13px; font-weight: 600;">Cargando información de tu contrato...</p>
-      </div>
+    <div class="loading-state rs-screen-state" role="status" aria-live="polite">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>
+        Cargando información de tu contrato...
+      </p>
+    </div>
 
     } @else if (sinContrato) {
 
-      <section class="contract-status-card">
-        <div class="status-icon">
-          <ion-icon name="document-text-outline"></ion-icon>
-        </div>
-        <div class="status-content">
-          <h2>Sin contrato vigente</h2>
-          <p>No existe un contrato vigente asociado a tu cuenta.</p>
-        </div>
-      </section>
+    <section class="contract-status-card rs-screen-state">
+      <div class="status-icon rs-screen-state__icon">
+        <ion-icon name="document-text-outline"></ion-icon>
+      </div>
+      <div class="status-content">
+        <h2>Sin contrato vigente</h2>
+        <p>No existe un contrato vigente asociado a tu cuenta.</p>
+      </div>
+    </section>
 
     } @else if (errorCarga) {
 
-      <section class="contract-status-card">
-        <div class="status-icon">
-          <ion-icon name="information-circle-outline"></ion-icon>
-        </div>
-        <div class="status-content">
-          <h2>No pudimos cargar tu contrato</h2>
-          <p>Revisa tu conexion e intenta nuevamente.</p>
-          <button class="view-button" type="button" (click)="cargarDatos()">
-            Reintentar
-          </button>
-        </div>
-      </section>
+    <section class="contract-status-card rs-screen-state rs-screen-state--error" role="alert">
+      <div class="status-icon rs-screen-state__icon">
+        <ion-icon name="information-circle-outline"></ion-icon>
+      </div>
+      <div class="status-content">
+        <h2>No pudimos cargar tu contrato</h2>
+        <p>Revisa tu conexion e intenta nuevamente.</p>
+        <button class="view-button rs-button rs-button--primary" type="button" (click)="cargarDatos()">
+          Reintentar
+        </button>
+      </div>
+    </section>
 
     } @else if (contrato) {
 
-      <!-- =========================================
+    @if (contratos.length > 1) {
+      <label class="contract-selector">
+        <span>Contrato por colegio</span>
+        <select [value]="contrato.id" (change)="seleccionarContrato($event)">
+          @for (item of contratos; track item.id) {
+            <option [value]="item.id">{{ item.colegio.nombre }} · {{ item.numero_contrato }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <!-- =========================================
            ESTADO DEL CONTRATO
       ========================================== -->
 
-      <section class="contract-status-card">
+    <section class="contract-status-card">
+      <div class="status-icon">
+        <ion-icon name="document-text-outline"></ion-icon>
+      </div>
 
-        <div class="status-icon">
-          <ion-icon name="document-text-outline"></ion-icon>
+      <div class="status-content">
+        <div class="status-badge">
+          <span class="status-dot"></span>
+          Contrato {{ estadoContrato | lowercase }}
         </div>
 
-        <div class="status-content">
+        <h2>Contrato de transporte escolar</h2>
 
-          <div class="status-badge">
-            <span class="status-dot"></span>
-            Contrato {{ estadoContrato | lowercase }}
-          </div>
+        <p>
+          Tu acuerdo con Rutas Seguras se encuentra registrado y disponible para
+          consulta.
+        </p>
+      </div>
+    </section>
 
-          <h2>Contrato de transporte escolar</h2>
-
-          <p>
-            Tu acuerdo con Rutas Seguras se encuentra
-            registrado y disponible para consulta.
-          </p>
-
-        </div>
-
-      </section>
-
-
-      <!-- =========================================
+    <!-- =========================================
            INFORMACIÓN DEL CONTRATO
       ========================================== -->
 
-      <section class="info-section">
-
-        <div class="section-heading">
-
-          <div class="heading-icon">
-            <ion-icon name="information-circle-outline"></ion-icon>
-          </div>
-
-          <div>
-            <span>DETALLES</span>
-            <h2>Información del contrato</h2>
-          </div>
-
-        </div>
-
-
-        <div class="info-card">
-
-          <div class="info-row">
-
-            <div class="row-icon">
-              <ion-icon name="document-outline"></ion-icon>
-            </div>
-
-            <div class="row-content">
-              <span>Número de contrato</span>
-              <strong>{{ numeroContrato }}</strong>
-            </div>
-
-          </div>
-
-
-          <div class="info-row">
-
-            <div class="row-icon">
-              <ion-icon name="calendar-outline"></ion-icon>
-            </div>
-
-            <div class="row-content">
-              <span>Fecha de firma</span>
-              <strong>{{ fechaFirma }}</strong>
-            </div>
-
-          </div>
-
-
-          <div class="info-row">
-
-            <div class="row-icon">
-              <ion-icon name="person-outline"></ion-icon>
-            </div>
-
-            <div class="row-content">
-              <span>Titular del contrato</span>
-              <strong>{{ titularNombre }}</strong>
-            </div>
-
-          </div>
-
-
-          <div class="info-row">
-
-            <div class="row-icon">
-              <ion-icon name="shield-checkmark-outline"></ion-icon>
-            </div>
-
-            <div class="row-content">
-              <span>Estado</span>
-              <strong class="active-text">{{ estadoContrato }}</strong>
-            </div>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <!-- =========================================
-           ESTUDIANTES
-      ========================================== -->
-
-      <section class="info-section">
-
-        <div class="section-heading">
-
-          <div class="heading-icon">
-            <ion-icon name="people-outline"></ion-icon>
-          </div>
-
-          <div>
-            <span>BENEFICIARIOS</span>
-            <h2>Estudiantes asociados ({{ estudiantes.length }})</h2>
-          </div>
-
-        </div>
-
-
-        <div class="students-card">
-
-          @if (estudiantes.length === 0) {
-
-            <div class="empty-students">
-
-              <div class="empty-icon">
-                <ion-icon name="school-outline"></ion-icon>
-              </div>
-
-              <div>
-                <strong>Sin estudiantes asociados</strong>
-
-                <span>
-                  No hay estudiantes vinculados a este contrato actualmente.
-                </span>
-              </div>
-
-            </div>
-
-          } @else {
-
-            <div class="students-list">
-              @for (est of estudiantes; track est.id) {
-                <div class="info-row">
-
-                  <div class="row-icon">
-                    <ion-icon name="school-outline"></ion-icon>
-                  </div>
-
-                  <div class="row-content">
-                    <strong>{{ est.nombre }} {{ est.apellido }}</strong>
-                    <span>RUT: {{ est.rut }} · {{ colegioNombre }} ({{ est.curso }})</span>
-                  </div>
-
-                </div>
-              }
-            </div>
-
-          }
-
-        </div>
-
-      </section>
-
-
-      <!-- =========================================
-           DOCUMENTO
-      ========================================== -->
-
-      <section class="info-section">
-
-        <div class="section-heading">
-
-          <div class="heading-icon">
-            <ion-icon name="reader-outline"></ion-icon>
-          </div>
-
-          <div>
-            <span>DOCUMENTO</span>
-            <h2>Contrato firmado</h2>
-          </div>
-
-        </div>
-
-
-        <div class="document-card">
-
-          <div class="document-preview">
-
-            <div class="pdf-icon">
-              <ion-icon name="document-text-outline"></ion-icon>
-            </div>
-
-            <div class="document-info">
-
-              <strong>
-                Contrato de prestación de
-                servicios de transporte escolar
-              </strong>
-
-              <span>
-                Documento firmado digitalmente
-              </span>
-
-              <small>
-                PDF · Documento oficial
-              </small>
-
-            </div>
-
-          </div>
-
-
-          <div class="document-actions">
-
-            <button class="view-button" type="button" (click)="verContrato()">
-              <ion-icon name="eye-outline"></ion-icon>
-              Ver contrato
-            </button>
-
-
-            <button class="download-button" type="button" (click)="descargarPDF()">
-              <ion-icon name="download-outline"></ion-icon>
-              Descargar PDF
-            </button>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <!-- =========================================
-           RESUMEN
-      ========================================== -->
-
-      <section class="summary-card">
-
-        <div class="summary-icon">
-          <ion-icon name="shield-checkmark-outline"></ion-icon>
+    <section class="info-section">
+      <div class="section-heading">
+        <div class="heading-icon">
+          <ion-icon name="information-circle-outline"></ion-icon>
         </div>
 
         <div>
+          <span>DETALLES</span>
+          <h2>Información del contrato</h2>
+        </div>
+      </div>
 
-          <strong>
-            Sobre tu contrato
-          </strong>
+      <div class="info-card">
+        <div class="info-row">
+          <div class="row-icon">
+            <ion-icon name="document-outline"></ion-icon>
+          </div>
 
-          <p>
-            El contrato establece las condiciones del
-            servicio de transporte escolar, las
-            responsabilidades de las partes y las
-            condiciones de seguridad y protección de
-            los estudiantes.
-          </p>
-
+          <div class="row-content">
+            <span>Número de contrato</span>
+            <strong>{{ numeroContrato }}</strong>
+          </div>
         </div>
 
-      </section>
+        <div class="info-row">
+          <div class="row-icon">
+            <ion-icon name="calendar-outline"></ion-icon>
+          </div>
 
+          <div class="row-content">
+            <span>Fecha de firma</span>
+            <strong>{{ fechaFirma }}</strong>
+          </div>
+        </div>
 
-      <!-- =========================================
+        <div class="info-row">
+          <div class="row-icon">
+            <ion-icon name="person-outline"></ion-icon>
+          </div>
+
+          <div class="row-content">
+            <span>Titular del contrato</span>
+            <strong>{{ titularNombre }}</strong>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="row-icon">
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+          </div>
+
+          <div class="row-content">
+            <span>Estado</span>
+            <strong class="active-text">{{ estadoContrato }}</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================
+           ESTUDIANTES
+      ========================================== -->
+
+    <section class="info-section">
+      <div class="section-heading">
+        <div class="heading-icon">
+          <ion-icon name="people-outline"></ion-icon>
+        </div>
+
+        <div>
+          <span>BENEFICIARIOS</span>
+          <h2>Estudiantes asociados ({{ estudiantes.length }})</h2>
+        </div>
+      </div>
+
+      <div class="students-card">
+        @if (estudiantes.length === 0) {
+
+        <div class="empty-students">
+          <div class="empty-icon">
+            <ion-icon name="school-outline"></ion-icon>
+          </div>
+
+          <div>
+            <strong>Sin estudiantes asociados</strong>
+
+            <span>
+              No hay estudiantes vinculados a este contrato actualmente.
+            </span>
+          </div>
+        </div>
+
+        } @else {
+
+        <div class="students-list">
+          @for (est of estudiantes; track est.id) {
+          <div class="info-row">
+            <div class="row-icon">
+              <ion-icon name="school-outline"></ion-icon>
+            </div>
+
+            <div class="row-content">
+              <strong>{{ est.nombre }} {{ est.apellido }}</strong>
+              <span
+                >RUT: {{ est.rut }} · {{ colegioNombre }} ({{ est.curso
+                }})</span
+              >
+            </div>
+          </div>
+          }
+        </div>
+
+        }
+      </div>
+    </section>
+
+    <!-- =========================================
+           DOCUMENTO
+      ========================================== -->
+
+    <section class="info-section">
+      <div class="section-heading">
+        <div class="heading-icon">
+          <ion-icon name="reader-outline"></ion-icon>
+        </div>
+
+        <div>
+          <span>DOCUMENTO</span>
+          <h2>Contrato firmado</h2>
+        </div>
+      </div>
+
+      <div class="document-card">
+        <div class="document-preview">
+          <div class="pdf-icon">
+            <ion-icon name="document-text-outline"></ion-icon>
+          </div>
+
+          <div class="document-info">
+            <strong>
+              Contrato de prestación de servicios de transporte escolar
+            </strong>
+
+            <span> Documento firmado digitalmente </span>
+
+            <small> PDF · Documento oficial </small>
+          </div>
+        </div>
+
+        <div class="document-actions">
+          <button class="view-button" type="button" (click)="verContrato()">
+            <ion-icon name="eye-outline"></ion-icon>
+            Ver contrato
+          </button>
+
+          <button
+            class="download-button"
+            type="button"
+            (click)="descargarPDF()"
+          >
+            <ion-icon name="download-outline"></ion-icon>
+            Descargar PDF
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================
+           RESUMEN
+      ========================================== -->
+
+    <section class="summary-card">
+      <div class="summary-icon">
+        <ion-icon name="shield-checkmark-outline"></ion-icon>
+      </div>
+
+      <div>
+        <strong> Sobre tu contrato </strong>
+
+        <p>
+          El contrato establece las condiciones del servicio de transporte
+          escolar, las responsabilidades de las partes y las condiciones de
+          seguridad y protección de los estudiantes.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================
            FOOTER
       ========================================== -->
 
-      <p class="footer-text">
-        Rutas Seguras · Transporte Escolar
-      </p>
+    <p class="footer-text">Rutas Seguras · Transporte Escolar</p>
 
     }
-
   </div>
 
   <!-- MODAL DE VISUALIZACIÓN DE CONTRATO -->
-  <ion-modal [isOpen]="showModalVerContrato" (didDismiss)="cerrarModalContrato()">
+  <ion-modal
+    cssClass="contract-document-modal"
+    [isOpen]="showModalVerContrato"
+    (didDismiss)="cerrarModalContrato()"
+  >
     <ng-template>
-      <ion-header>
-        <ion-toolbar color="primary">
-          <ion-title>Contrato Oficial Rutas Seguras</ion-title>
-          <ion-buttons slot="end">
-            <ion-button (click)="cerrarModalContrato()">
-              <ion-icon name="close-outline"></ion-icon>
-            </ion-button>
-          </ion-buttons>
-        </ion-toolbar>
-      </ion-header>
-      <ion-content class="ion-padding" style="line-height: 1.6; color: #173330;">
-        <div style="max-width: 600px; margin: 0 auto; padding: 10px;">
-          <h2 style="color: #0f766e; text-align: center; margin-bottom: 20px; font-weight: 800;">
-            CONTRATO DE PRESTACIÓN DE SERVICIOS DE TRANSPORTE ESCOLAR
-          </h2>
+      <div class="contract-modal-shell">
+        <ion-header class="contract-modal-header">
+          <ion-toolbar>
+            <div class="modal-brand" slot="start">
+              <span class="brand-mark">RS</span>
+              <span>Rutas Seguras</span>
+            </div>
+            <ion-buttons slot="end">
+              <ion-button
+                class="modal-close-icon"
+                aria-label="Cerrar contrato"
+                (click)="cerrarModalContrato()"
+              >
+                <ion-icon name="close-outline"></ion-icon>
+              </ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
 
-          <div style="background: #e8f5f3; padding: 15px; border-radius: 12px; margin-bottom: 20px; font-size: 13px;">
-            <p style="margin: 4px 0;"><strong>N° Contrato:</strong> {{ numeroContrato }}</p>
-            <p style="margin: 4px 0;"><strong>Fecha de Emisión:</strong> {{ fechaFirma }}</p>
-            <p style="margin: 4px 0;"><strong>Titular:</strong> {{ titularNombre }} (RUT: {{ rutTitular }})</p>
-            <p style="margin: 4px 0;"><strong>Estado:</strong> {{ estadoContrato }}</p>
-            <p style="margin: 4px 0;"><strong>Correo:</strong> {{ emailTitular }}</p>
-          </div>
+        <ion-content class="contract-modal-content">
+          <article class="contract-paper">
+            <header class="contract-title-block">
+              <p class="contract-kicker">Documento contractual oficial</p>
+              <h2>Contrato de prestación de servicios de transporte escolar</h2>
+              <div class="contract-title-meta">
+                <span>N.º {{ numeroContrato }}</span>
+                <span class="contract-state-badge"
+                  ><span class="state-dot"></span>{{ estadoContrato }}</span
+                >
+              </div>
+            </header>
 
-          <h3 style="color: #0f766e; font-size: 15px; margin-top: 15px;">Estudiantes Asignados:</h3>
-          @if (estudiantes.length === 0) {
-            <p style="font-size: 13px; color: #6b7c79;">Sin estudiantes registrados.</p>
-          } @else {
-            <ul style="font-size: 13px; padding-left: 20px; margin-bottom: 20px;">
-              @for (est of estudiantes; track est.id) {
-                <li style="margin-bottom: 6px;"><strong>{{ est.nombre }} {{ est.apellido }}</strong> - RUT: {{ est.rut }} ({{ colegioNombre }} - {{ est.curso }})</li>
+            <section class="contract-section">
+              <div class="contract-section-heading">
+                <span class="section-number">01</span>
+                <div>
+                  <p>Identificación</p>
+                  <h3>Datos del contrato</h3>
+                </div>
+              </div>
+              <dl class="contract-data-grid">
+                <div class="contract-data-item">
+                  <dt>Titular</dt>
+                  <dd>{{ titularNombre }}</dd>
+                </div>
+                <div class="contract-data-item">
+                  <dt>RUT</dt>
+                  <dd>{{ rutTitular || 'No informado' }}</dd>
+                </div>
+                <div class="contract-data-item">
+                  <dt>Correo</dt>
+                  <dd>{{ emailTitular }}</dd>
+                </div>
+                <div class="contract-data-item">
+                  <dt>Fecha de emisión</dt>
+                  <dd>{{ fechaFirma }}</dd>
+                </div>
+                <div class="contract-data-item">
+                  <dt>N.º de contrato</dt>
+                  <dd>{{ numeroContrato }}</dd>
+                </div>
+                <div class="contract-data-item">
+                  <dt>Estado</dt>
+                  <dd class="contract-status-text">{{ estadoContrato }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="contract-section">
+              <div class="contract-section-heading">
+                <span class="section-number">02</span>
+                <div>
+                  <p>Beneficiarios</p>
+                  <h3>Estudiantes asignados</h3>
+                </div>
+                <span class="student-count">{{ estudiantes.length }}</span>
+              </div>
+              @if (estudiantes.length === 0) {
+              <div class="contract-empty-state">
+                <ion-icon name="school-outline"></ion-icon
+                ><span>Sin estudiantes registrados.</span>
+              </div>
+              } @else {
+              <div class="contract-students-list">
+                @for (est of estudiantes; track est.id) {
+                <article class="contract-student-card">
+                  <div class="student-avatar">
+                    {{ est.nombre.charAt(0) }}{{ est.apellido.charAt(0) }}
+                  </div>
+                  <div class="student-main-data">
+                    <h4>{{ est.nombre }} {{ est.apellido }}</h4>
+                    <span>RUT {{ est.rut }}</span>
+                  </div>
+                  <div class="student-school-data">
+                    <span>Colegio</span><strong>{{ colegioNombre }}</strong>
+                  </div>
+                  <div class="student-course-data">
+                    <span>Curso</span><strong>{{ est.curso }}</strong>
+                  </div>
+                </article>
+                }
+              </div>
               }
-            </ul>
-          }
+            </section>
 
-          <h3 style="color: #0f766e; font-size: 15px; margin-top: 15px;">Términos y Condiciones del Servicio:</h3>
-          <ol style="font-size: 12px; color: #475569; padding-left: 20px;">
-            <li style="margin-bottom: 8px;"><strong>Prestación del Servicio:</strong> Rutas Seguras se compromete a realizar el traslado seguro de los estudiantes en los furgones autorizados y con conductores certificados.</li>
-            <li style="margin-bottom: 8px;"><strong>Monitoreo y Seguridad:</strong> El apoderado podrá realizar seguimiento en tiempo real y recibir notificaciones de abordaje y desembarque desde la aplicación móvil.</li>
-            <li style="margin-bottom: 8px;"><strong>Responsabilidad del Apoderado:</strong> El apoderado debe asegurar la puntualidad del estudiante en el punto de encuentro fijado.</li>
-          </ol>
+            <section class="contract-section contract-terms">
+              <div class="contract-section-heading">
+                <span class="section-number">03</span>
+                <div>
+                  <p>Marco del servicio</p>
+                  <h3>Términos y condiciones del servicio</h3>
+                </div>
+              </div>
+              <ol class="contract-clauses">
+                <li>
+                  <span class="clause-index">1</span>
+                  <div>
+                    <h4>Prestación del servicio</h4>
+                    <p>
+                      Rutas Seguras se compromete a realizar el traslado seguro
+                      de los estudiantes en los furgones autorizados y con
+                      conductores certificados.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span class="clause-index">2</span>
+                  <div>
+                    <h4>Monitoreo y seguridad</h4>
+                    <p>
+                      El apoderado podrá realizar seguimiento en tiempo real y
+                      recibir notificaciones de abordaje y desembarque desde la
+                      aplicación móvil.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span class="clause-index">3</span>
+                  <div>
+                    <h4>Responsabilidad del apoderado</h4>
+                    <p>
+                      El apoderado debe asegurar la puntualidad del estudiante
+                      en el punto de encuentro fijado.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </section>
 
-          <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #dce7e5;">
-            <p style="font-size: 12px; color: #0f766e; font-weight: bold;">Documento validado y firmado electrónicamente</p>
-            <button type="button" class="download-button" (click)="descargarPDF(); cerrarModalContrato()" style="margin: 15px auto 0; padding: 12px 24px; display: inline-flex;">
-              <ion-icon name="download-outline"></ion-icon> Descargar en PDF
-            </button>
-          </div>
+            <footer class="contract-validation">
+              <ion-icon name="shield-checkmark-outline"></ion-icon>
+              <div>
+                <strong>Documento validado y firmado electrónicamente</strong
+                ><span>Rutas Seguras · Transporte escolar seguro</span>
+              </div>
+            </footer>
+          </article>
+        </ion-content>
+
+        <div class="contract-modal-actions">
+          <button
+            class="modal-secondary-action"
+            type="button"
+            (click)="cerrarModalContrato()"
+          >
+            Cerrar
+          </button>
+          <button
+            class="modal-primary-action"
+            type="button"
+            (click)="descargarPDF(); cerrarModalContrato()"
+          >
+            <ion-icon name="download-outline"></ion-icon>Descargar PDF
+          </button>
         </div>
-      </ion-content>
+      </div>
     </ng-template>
   </ion-modal>
-
 </ion-content>

@@ -3,7 +3,7 @@
   <div class="login-page">
 
     <!-- Decoración superior -->
-    <button class="back-button" type="button" (click)="volver()">
+    <button class="back-button rs-header-action" type="button" (click)="volver()">
 
       <ion-icon name="arrow-back-outline"></ion-icon>
 
@@ -27,17 +27,17 @@
     <!-- TARJETA INFERIOR -->
     <section class="login-card">
 
-      <form (ngSubmit)="onSubmit()">
+      <form class="rs-form" (ngSubmit)="onSubmit()">
 
         <!-- Correo -->
-        <div class="input-wrapper">
+        <div class="input-wrapper rs-field">
 
-          <ion-item lines="none">
+          <ion-item lines="none" class="rs-control">
 
             <ion-icon slot="start" name="person-outline">
             </ion-icon>
 
-            <ion-input label="Correo o Teléfono" labelPlacement="floating" type="email" name="email" [(ngModel)]="email"
+            <ion-input label="Correo o Teléfono" labelPlacement="stacked" type="email" name="email" [(ngModel)]="email"
               placeholder="Correo o Teléfono" required>
             </ion-input>
 
@@ -47,14 +47,14 @@
 
 
         <!-- Contraseña -->
-        <div class="input-wrapper">
+        <div class="input-wrapper rs-field">
 
-          <ion-item lines="none">
+          <ion-item lines="none" class="rs-control">
 
             <ion-icon slot="start" name="lock-closed-outline">
             </ion-icon>
 
-            <ion-input label="Contraseña" labelPlacement="floating" type="password" name="password"
+            <ion-input label="Contraseña" labelPlacement="stacked" type="password" name="password"
               [(ngModel)]="password" placeholder="Contraseña" required>
               <ion-input-password-toggle slot="end"></ion-input-password-toggle>
             </ion-input>
@@ -80,7 +80,7 @@
         <!-- Error -->
         @if (errorMensaje) {
 
-        <div class="error-message">
+        <div class="error-message rs-feedback rs-feedback--danger" role="alert">
           {{ errorMensaje }}
         </div>
 
@@ -88,7 +88,7 @@
 
 
         <!-- Iniciar sesión -->
-        <ion-button expand="block" type="submit" class="login-button" [disabled]="cargando">
+        <ion-button expand="block" type="submit" class="login-button rs-button rs-button--primary" [disabled]="cargando">
 
           @if (cargando) {
 
@@ -108,14 +108,14 @@
         <div class="separator">
           o
         </div>
-        <ion-button expand="block" fill="clear" routerLink="/registro" class="register-button">
+        <ion-button expand="block" fill="clear" routerLink="/registro" class="register-button rs-button rs-button--secondary">
           Crear Cuenta
         </ion-button>
         } @else if (rol === 'delegado') {
         <div class="separator">
           o
         </div>
-        <ion-button expand="block" fill="clear" routerLink="/delegado/registro" class="register-button">
+        <ion-button expand="block" fill="clear" routerLink="/delegado/registro" class="register-button rs-button rs-button--secondary">
           Registrarme como Delegado
         </ion-button>
         }

@@ -10,8 +10,7 @@ import {
   IonItem,
   IonButton,
   IonSpinner,
-  IonIcon,
-  ToastController
+  IonIcon
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -24,6 +23,7 @@ import {
 import { AuthService } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { NotificationService } from '../../../services/notification.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   personOutline,
@@ -65,7 +65,7 @@ export class LoginPage implements OnInit {
     private authService: AuthService,
     private pushNotificationService: PushNotificationService,
     private notificationService: NotificationService,
-    private toastController: ToastController,
+    private feedback: FeedbackService,
     private location: Location
   ) {
       addIcons({arrowBackOutline,personOutline,lockClosedOutline});}
@@ -191,20 +191,7 @@ export class LoginPage implements OnInit {
     color: 'success' | 'danger' | 'warning'
   ) {
 
-    const toast =
-      await this.toastController.create({
-
-        message: mensaje,
-
-        duration: 3000,
-
-        color: color,
-
-        position: 'bottom'
-
-      });
-
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType);
 
   }
 

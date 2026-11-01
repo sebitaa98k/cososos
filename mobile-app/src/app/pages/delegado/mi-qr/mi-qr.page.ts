@@ -8,8 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   IonContent,
   IonButton,
-  IonIcon,
-  ToastController
+  IonIcon
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -24,6 +23,7 @@ import {
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   arrowBackOutline,
@@ -68,7 +68,7 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
     private authService: AuthService,
     private sanitizer: DomSanitizer,
     private location: Location,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) { }
 
   ngOnInit() {
@@ -192,12 +192,6 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3000);
   }
 }

@@ -2,9 +2,10 @@ import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { Subscription, timer, switchMap } from 'rxjs';
+import { EMPTY, Subject, Subscription, catchError, map, merge, switchMap, timer } from 'rxjs';
 import { ColegioService } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { environment } from '../../../../environments/environment';
 
 interface StatCard {
   key: string;
@@ -53,10 +54,17 @@ export interface DashboardOperation {
 export class DashboardHomeComponent implements OnInit, OnDestroy {
   private subscription?: Subscription;
   private clockSubscription?: Subscription;
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/dashboard/stats/';
+  private readonly colegioChanged$ = new Subject<void>();
+  private readonly apiUrl = `${environment.apiBaseUrl}/dashboard/stats/`;
   private colegioService = inject(ColegioService);
   protected authService = inject(AuthService);
-  private onColegioChangedListener = () => this.fetchStatsNow();
+  private onColegioChangedListener = () => {
+    this.cargando.set(true);
+    this.errorCarga.set(false);
+    this.datosDesactualizados.set(false);
+    this.tieneDatos.set(false);
+    this.colegioChanged$.next();
+  };
 
   isAdminColegio = computed(() => this.authService.currentUser()?.role === 'ADMIN_COLEGIO');
   alertas = signal<DashboardAlerts | null>(null);
@@ -64,6 +72,10 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
   colegioNombre = signal<string | null>(this.authService.currentUser()?.colegioNombre ?? null);
   ahora = signal(new Date());
   ultimaActualizacion = signal<Date | null>(null);
+  cargando = signal(true);
+  errorCarga = signal(false);
+  datosDesactualizados = signal(false);
+  tieneDatos = signal(false);
 
   fechaActual = computed(() => new Intl.DateTimeFormat('es-CL', {
     weekday: 'long',
@@ -142,11 +154,29 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     window.addEventListener('colegio-changed', this.onColegioChangedListener);
 
-    this.subscription = timer(0, 5000).pipe(
-      switchMap(() => this.http.get<DashboardStatsResponse>(this.apiUrl))
+    this.subscription = merge(timer(0, 5000), this.colegioChanged$).pipe(
+      switchMap(() => {
+        const colegioSolicitado = this.colegioService.selectedColegioId();
+        return this.http.get<DashboardStatsResponse>(this.apiUrl).pipe(
+          map(data => ({ data, colegioSolicitado })),
+          catchError(err => {
+            console.error('Error al actualizar estadísticas del dashboard:', err);
+            this.cargando.set(false);
+            if (this.tieneDatos()) {
+              this.datosDesactualizados.set(true);
+            } else {
+              this.errorCarga.set(true);
+            }
+            return EMPTY;
+          })
+        );
+      })
     ).subscribe({
-      next: (data) => this.processStatsResponse(data),
-      error: (err) => console.error('Error al actualizar estadísticas del dashboard:', err)
+      next: ({ data, colegioSolicitado }) => {
+        if (colegioSolicitado === this.colegioService.selectedColegioId()) {
+          this.processStatsResponse(data);
+        }
+      }
     });
 
     this.clockSubscription = timer(0, 1000).subscribe(() => this.ahora.set(new Date()));
@@ -157,23 +187,19 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
     if (this.subscription) {
       this.subscription.unsubscribe();
     }
+    this.colegioChanged$.complete();
     this.clockSubscription?.unsubscribe();
-  }
-
-  private fetchStatsNow(): void {
-    this.http.get<DashboardStatsResponse>(this.apiUrl).subscribe({
-      next: (data) => this.processStatsResponse(data),
-      error: (err) => console.error('Error al actualizar estadísticas:', err)
-    });
   }
 
   private processStatsResponse(data: DashboardStatsResponse): void {
     if (!data) return;
 
+    this.cargando.set(false);
+    this.errorCarga.set(false);
+    this.datosDesactualizados.set(false);
+    this.tieneDatos.set(true);
     this.ultimaActualizacion.set(new Date());
-    if (data.colegio_nombre) {
-      this.colegioNombre.set(data.colegio_nombre);
-    }
+    this.colegioNombre.set(data.colegio_nombre ?? null);
 
     if (data.alertas && (this.isAdminColegio() || this.colegioService.selectedColegioId())) {
       this.alertas.set(data.alertas);

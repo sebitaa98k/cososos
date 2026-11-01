@@ -1,3 +1,5 @@
+@use '../module';
+
 :host {
 
     --rs-primary: #3f8178;
@@ -13,6 +15,7 @@
 
     --rs-border: #dce7e5;
 }
+
 
 
 /* =========================================
@@ -248,7 +251,7 @@
     border: 3px solid #ffffff;
     border-radius: 50%;
     color: #ffffff;
-    background: #167d73;
+    background: var(--rs-color-primary);
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
     font-size: 13px;
     font-weight: 800;

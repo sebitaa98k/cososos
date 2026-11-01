@@ -441,6 +441,9 @@ class RutaFinalizarView(APIView):
         ruta.estado = 'finalizada'
         ruta.finalizada_en = timezone.now()
         ruta.save(update_fields=['estado', 'finalizada_en', 'updated_at'])
+        sincronizar_conductor_de_estudiantes(
+            ruta.estudiantes.values_list('id', flat=True)
+        )
         if ruta.furgon and ruta.furgon.estado == 'en_ruta':
             ruta.furgon.estado = 'disponible'
             ruta.furgon.save(update_fields=['estado', 'updated_at'])

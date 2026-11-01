@@ -13,11 +13,11 @@ import {
   IonIcon,
   IonSelect,
   IonSelectOption,
-  ToastController,
   IonMenuToggle
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 import {
   menuOutline,
@@ -124,7 +124,7 @@ export class AgregarHijoPage implements OnInit {
   constructor(
     private router: Router,
     private estudianteService: EstudianteService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {
     addIcons({ menuOutline, alertCircleOutline, cameraOutline, imagesOutline, closeOutline });
   }
@@ -505,20 +505,7 @@ export class AgregarHijoPage implements OnInit {
     color: 'success' | 'danger' | 'warning'
   ) {
 
-    const toast =
-      await this.toastController.create({
-
-        message: mensaje,
-
-        duration: 3000,
-
-        color: color,
-
-        position: 'bottom'
-
-      });
-
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType);
   }
 
 }

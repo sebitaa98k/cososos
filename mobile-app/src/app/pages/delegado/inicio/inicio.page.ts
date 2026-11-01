@@ -8,8 +8,7 @@ import {
   IonButton,
   IonSpinner,
   IonIcon,
-  IonMenuToggle,
-  ToastController
+  IonMenuToggle
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -29,6 +28,7 @@ import {
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   shieldCheckmarkOutline,
@@ -89,7 +89,7 @@ export class InicioDelegadoPage implements OnInit {
 
   constructor(
     private authService: AuthService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {}
 
   ngOnInit() {
@@ -162,12 +162,6 @@ export class InicioDelegadoPage implements OnInit {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 3000);
   }
 }

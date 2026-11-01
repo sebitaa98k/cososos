@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export type RutaEstado = 'activa' | 'en_ruta' | 'finalizada' | 'inactiva';
 export type RutaSentido = 'hacia_colegio' | 'desde_colegio';
@@ -9,7 +10,7 @@ export interface Ruta {
   id?: number | string;
   nombre: string;
   conductor?: string;
-  conductor_id: number;
+  conductor_id?: number | null;
   conductor_nombre?: string;
   colegio: number;
   colegio_nombre?: string;
@@ -69,9 +70,9 @@ export interface RutaOperacionResponse {
 
 @Injectable({ providedIn: 'root' })
 export class RutasService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/rutas-admin/';
-  private readonly operacionesUrl = 'http://127.0.0.1:8000/api/rutas/';
-  private readonly geoApiUrl = 'http://127.0.0.1:3000/api/geo';
+  private readonly apiUrl = `${environment.apiBaseUrl}/rutas-admin/`;
+  private readonly operacionesUrl = `${environment.apiBaseUrl}/rutas/`;
+  private readonly geoApiUrl = environment.routingApiBaseUrl;
 
   constructor(private http: HttpClient) {}
 

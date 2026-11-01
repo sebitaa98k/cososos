@@ -5,14 +5,12 @@ import { RouterLink } from '@angular/router';
 import {
   IonContent,
   IonHeader,
-  IonTitle,
   IonToolbar,
   IonIcon,
   IonSpinner,
   IonModal,
   IonButton,
-  IonButtons,
-  ToastController
+  IonButtons
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -38,6 +36,7 @@ import {
   ContratoEstudiante,
   ContratoService
 } from '../../../services/contrato.service';
+import { FeedbackService } from '../../../services/feedback.service';
 
 @Component({
   selector: 'app-contrato',
@@ -49,7 +48,6 @@ import {
     RouterLink,
     IonContent,
     IonHeader,
-    IonTitle,
     IonToolbar,
     IonIcon,
     IonSpinner,
@@ -60,6 +58,7 @@ import {
 })
 export class ContratoPage implements OnInit {
   contrato: Contrato | null = null;
+  contratos: Contrato[] = [];
   estudiantes: ContratoEstudiante[] = [];
   cargando = true;
   sinContrato = false;
@@ -77,7 +76,7 @@ export class ContratoPage implements OnInit {
 
   constructor(
     private contratoService: ContratoService,
-    private toastController: ToastController
+    private feedback: FeedbackService
   ) {
     addIcons({
       arrowBackOutline,
@@ -106,20 +105,16 @@ export class ContratoPage implements OnInit {
     this.sinContrato = false;
     this.errorCarga = false;
     this.contrato = null;
+    this.contratos = [];
     this.estudiantes = [];
 
-    this.contratoService.obtenerContratoVigente().subscribe({
-      next: (contrato) => {
-        this.contrato = contrato;
-        this.numeroContrato = contrato.numero_contrato;
-        this.fechaFirma = this.formatearFecha(contrato.fecha_firma);
-        this.titularNombre = contrato.apoderado.nombre;
-        this.rutTitular = contrato.apoderado.rut || '';
-        this.emailTitular = contrato.apoderado.email;
-        this.telefonoTitular = contrato.apoderado.telefono || '';
-        this.estadoContrato = contrato.estado_display;
-        this.colegioNombre = contrato.colegio.nombre;
-        this.estudiantes = contrato.estudiantes;
+    this.contratoService.obtenerContratosVigentes().subscribe({
+      next: (contratos) => {
+        this.contratos = contratos;
+        this.sinContrato = contratos.length === 0;
+        if (contratos.length > 0) {
+          this.aplicarContrato(contratos[0]);
+        }
         this.cargando = false;
       },
       error: (err: HttpErrorResponse) => {
@@ -128,6 +123,27 @@ export class ContratoPage implements OnInit {
         this.cargando = false;
       }
     });
+  }
+
+  seleccionarContrato(event: Event): void {
+    const contratoId = Number((event.target as HTMLSelectElement).value);
+    const contrato = this.contratos.find(item => item.id === contratoId);
+    if (contrato) {
+      this.aplicarContrato(contrato);
+    }
+  }
+
+  private aplicarContrato(contrato: Contrato): void {
+    this.contrato = contrato;
+    this.numeroContrato = contrato.numero_contrato;
+    this.fechaFirma = this.formatearFecha(contrato.fecha_firma);
+    this.titularNombre = contrato.apoderado.nombre;
+    this.rutTitular = contrato.apoderado.rut || '';
+    this.emailTitular = contrato.apoderado.email;
+    this.telefonoTitular = contrato.apoderado.telefono || '';
+    this.estadoContrato = contrato.estado_display;
+    this.colegioNombre = contrato.colegio.nombre;
+    this.estudiantes = contrato.estudiantes;
   }
 
   private formatearFecha(fecha: string): string {
@@ -298,22 +314,10 @@ export class ContratoPage implements OnInit {
       const filename = `Contrato_Rutas_Seguras_${this.numeroContrato.replace(/[^a-zA-Z0-9]/g, '')}.pdf`;
       doc.save(filename);
 
-      const toast = await this.toastController.create({
-        message: 'Contrato descargado exitosamente en formato PDF.',
-        duration: 3000,
-        color: 'success',
-        position: 'bottom'
-      });
-      await toast.present();
+      await this.feedback.success('Contrato descargado exitosamente en formato PDF.', 3000);
     } catch (err) {
       console.error('Error al generar PDF del contrato:', err);
-      const toast = await this.toastController.create({
-        message: 'Ocurrió un error al generar el PDF del contrato.',
-        duration: 3000,
-        color: 'danger',
-        position: 'bottom'
-      });
-      await toast.present();
+      await this.feedback.error('Ocurrió un error al generar el PDF del contrato.', 3000);
     }
   }
 }

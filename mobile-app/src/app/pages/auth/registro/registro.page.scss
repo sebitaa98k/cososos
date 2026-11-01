@@ -1,13 +1,13 @@
 :host {
   display: block;
 
-  --verde-rutas: #0f766e;
-  --verde-rutas-oscuro: #0b5f59;
-  --verde-suave: #e8f5f3;
-  --texto-principal: #173330;
-  --texto-secundario: #6b7c79;
-  --borde: #dce7e5;
-  --fondo: #f7faf9;
+  --verde-rutas: var(--rs-color-primary);
+  --verde-rutas-oscuro: var(--rs-color-primary-hover);
+  --verde-suave: var(--rs-color-primary-soft);
+  --texto-principal: var(--rs-color-text);
+  --texto-secundario: var(--rs-color-text-muted);
+  --borde: var(--rs-color-border);
+  --fondo: var(--rs-color-background);
 }
 
 

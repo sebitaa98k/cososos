@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface Furgon {
   id?: number | string;
@@ -21,7 +22,7 @@ export interface Furgon {
   providedIn: 'root'
 })
 export class FurgonesService {
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/furgones/';
+  private readonly apiUrl = `${environment.apiBaseUrl}/furgones/`;
 
   constructor(private http: HttpClient) {}
 

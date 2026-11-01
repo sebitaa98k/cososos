@@ -35,4 +35,15 @@ describe('ContratoService', () => {
     expect(request.request.params.has('apoderado_id')).toBeFalse();
     request.flush({});
   });
+
+  it('consulta todos los contratos vigentes para permitir seleccionar colegio', () => {
+    service.obtenerContratosVigentes().subscribe();
+
+    const request = httpMock.expectOne(req =>
+      req.url.endsWith('/apoderados/contrato-vigente/') && req.params.get('todos') === 'true'
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.headers.get('Authorization')).toBe('Token token-contrato');
+    request.flush([]);
+  });
 });

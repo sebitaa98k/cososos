@@ -10,14 +10,14 @@ import {
   IonItem,
   IonButton,
   IonSpinner,
-  IonIcon,
-  ToastController
+  IonIcon
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
 import { arrowBackOutline, shieldCheckmarkOutline, personOutline, cardOutline, mailOutline, callOutline, lockClosedOutline } from 'ionicons/icons';
 
 import { AuthService } from '../../../services/auth.service';
+import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 addIcons({
   arrowBackOutline,
@@ -63,7 +63,7 @@ export class RegistroDelegadoPage {
   constructor(
     private authService: AuthService,
     private router: Router,
-    private toastController: ToastController,
+    private feedback: FeedbackService,
     private location: Location
   ) {}
 
@@ -125,12 +125,6 @@ export class RegistroDelegadoPage {
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 4500,
-      color: color,
-      position: 'bottom'
-    });
-    await toast.present();
+    await this.feedback.show(mensaje, color as FeedbackType, 4500);
   }
 }

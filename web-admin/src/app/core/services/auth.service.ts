@@ -2,6 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export interface UserProfile {
   id: string;
@@ -36,7 +37,7 @@ export class AuthService {
   private readonly STORAGE_KEY = 'rutas_seguras_auth_session';
   private readonly TOKEN_KEY = 'rutas_seguras_auth_token';
 
-  private readonly apiUrl = 'http://127.0.0.1:8000/api';
+  private readonly apiUrl = environment.apiBaseUrl;
 
   private currentUserSignal = signal<UserProfile | null>(this.getStoredUser());
 

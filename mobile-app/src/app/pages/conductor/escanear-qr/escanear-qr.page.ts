@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
+import { environment } from '../../../../environments/environment';
 
 import {
   IonContent,
@@ -122,6 +123,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   errorCamara: string = '';
 
   codigoManual: string = '';
+  readonly mostrarHerramientasDesarrollo = !environment.production;
 
   qrEscaneado: QrDataEscaneado | null = null;
   qrEsValido: boolean = false;

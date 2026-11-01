@@ -1,3 +1,5 @@
+@use '../module';
+
 :host {
   display: block;
 
@@ -255,12 +257,24 @@
   }
 
   .logout-button {
-    --background: #fee2e2;
-    --color: #b91c1c;
+    --background: var(--rs-color-danger);
+    --background-hover: var(--rs-color-danger);
+    --background-activated: var(--rs-color-danger);
+    --border-color: var(--rs-color-danger);
+    --color: #ffffff;
     --box-shadow: none;
     --border-radius: 14px;
     font-weight: 800;
     margin: 0;
+
+    ion-icon {
+      color: #ffffff;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--rs-focus-ring);
+    }
   }
 }
 

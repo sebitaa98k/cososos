@@ -44,9 +44,9 @@ describe('ContratoPage', () => {
 
   beforeEach(async () => {
     contratoService = jasmine.createSpyObj<ContratoService>('ContratoService', [
-      'obtenerContratoVigente'
+      'obtenerContratosVigentes'
     ]);
-    contratoService.obtenerContratoVigente.and.returnValue(of(contrato));
+    contratoService.obtenerContratosVigentes.and.returnValue(of([contrato]));
     const toast = { present: jasmine.createSpy('present').and.resolveTo() };
     const toastController = {
       create: jasmine.createSpy('create').and.resolveTo(toast)
@@ -71,7 +71,7 @@ describe('ContratoPage', () => {
   it('carga y renderiza los datos reales del contrato', () => {
     crearComponente();
 
-    expect(contratoService.obtenerContratoVigente).toHaveBeenCalledTimes(1);
+    expect(contratoService.obtenerContratosVigentes).toHaveBeenCalledTimes(1);
     expect(component.numeroContrato).toBe('CTR-REAL-009');
     expect(component.titularNombre).toBe('Elena Apoderada');
     expect(component.estadoContrato).toBe('Vigente');
@@ -93,8 +93,29 @@ describe('ContratoPage', () => {
     expect(contenido).toContain('Colegio Seguro');
   });
 
+  it('permite seleccionar otro contrato vigente por colegio', () => {
+    const segundo: Contrato = {
+      ...contrato,
+      id: 10,
+      numero_contrato: 'CTR-REAL-010',
+      colegio: { ...contrato.colegio, id: 8, nombre: 'Colegio Norte' },
+      estudiantes: []
+    };
+    contratoService.obtenerContratosVigentes.and.returnValue(of([contrato, segundo]));
+    crearComponente();
+
+    const selector: HTMLSelectElement = fixture.nativeElement.querySelector('.contract-selector select');
+    selector.value = '10';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component.contrato?.id).toBe(10);
+    expect(component.numeroContrato).toBe('CTR-REAL-010');
+    expect(component.colegioNombre).toBe('Colegio Norte');
+  });
+
   it('muestra estado sin contrato ante una respuesta 404', () => {
-    contratoService.obtenerContratoVigente.and.returnValue(throwError(() =>
+    contratoService.obtenerContratosVigentes.and.returnValue(throwError(() =>
       new HttpErrorResponse({ status: 404 })
     ));
 
@@ -106,7 +127,7 @@ describe('ContratoPage', () => {
   });
 
   it('muestra error de conexion sin inventar datos ante un fallo de API', () => {
-    contratoService.obtenerContratoVigente.and.returnValue(throwError(() =>
+    contratoService.obtenerContratosVigentes.and.returnValue(throwError(() =>
       new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })
     ));
 

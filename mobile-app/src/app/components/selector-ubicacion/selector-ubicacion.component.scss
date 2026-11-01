@@ -30,7 +30,7 @@
 }
 
 .input-item:focus-within {
-  border-color: var(--verde-rutas, #3f7d73);
+  border-color: var(--verde-rutas, var(--rs-color-primary));
   box-shadow: 0 0 0 3px rgba(63, 125, 115, 0.10);
 }
 

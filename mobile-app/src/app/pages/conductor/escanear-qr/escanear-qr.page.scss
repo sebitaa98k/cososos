@@ -1,6 +1,8 @@
+@use '../module';
+
 :host {
-  --verde-rutas: #3f7d73;
-  --verde-rutas-oscuro: #2f675f;
+  --verde-rutas: var(--rs-color-primary);
+  --verde-rutas-oscuro: var(--rs-color-primary-hover);
   --verde-suave: #e8f3f1;
   --amarillo-escolar: #f4b52b;
   --amarillo-suave: #fff4d6;
@@ -954,5 +956,3 @@
     margin: 0;
   }
 }
-
-
