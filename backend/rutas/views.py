@@ -1,7 +1,11 @@
 from usuarios.view_common import *  # noqa: F401,F403
 from usuarios.asignaciones import estudiantes_del_conductor
+from usuarios.autorizaciones import autorizado_para_estudiante, estudiantes_autorizados_de
 from usuarios.inasistencias import ids_no_asisten
+from usuarios.push_service import notificar_delegados
+from .auditoria import registrar_evento
 from .abordaje import (
+    paradas_pendientes,
     registrar_abordaje,
     registrar_entrega,
     ruta_en_curso_del_estudiante,
@@ -19,6 +23,23 @@ QR_TIPOS = {
     'abordaje': 'RUTAS_SEGURAS_ABORDAJE',
     'entrega': 'RUTAS_SEGURAS_ENTREGA',
 }
+MENSAJE_QR_GENERAL_SOLO_IDA = (
+    'El QR general de la persona autorizada solo sirve para subir en la ida. '
+    'Para entregar, debe mostrar el QR de cada estudiante.'
+)
+
+
+MENSAJE_FALTAN_PARADAS = 'Aún faltan casas por pasar. El inspector recibe a los estudiantes al terminar el recorrido.'
+
+
+def qr_general_no_sirve_en_vuelta(codigo, persona):
+    """Con más de un estudiante a su nombre, en la vuelta se entrega con el QR de cada uno."""
+    return (
+        not codigo.estudiante_id
+        and isinstance(persona, PerfilDelegado)
+        and persona.tipo_delegado != 'inspector'
+        and len(estudiantes_autorizados_de(persona)) > 1
+    )
 
 
 def obtener_conductor_autenticado(request):
@@ -72,13 +93,19 @@ class GenerarQREntregaView(APIView):
         estudiante = None
         estudiante_id = request.data.get('estudiante_id')
         if estudiante_id:
-            if not hasattr(request.user, 'perfil_apoderado'):
-                return Response({'message': 'Solo el apoderado puede generar un QR individual.'}, status=403)
-            estudiante = Estudiante.objects.filter(
-                pk=estudiante_id, apoderado=request.user.perfil_apoderado
-            ).first()
-            if not estudiante:
-                raise Http404
+            delegado = getattr(request.user, 'perfil_delegado', None)
+            if delegado and delegado.tipo_delegado != 'inspector' and proposito == 'entrega':
+                estudiante = Estudiante.objects.filter(pk=estudiante_id).first()
+                if not estudiante or not autorizado_para_estudiante(estudiante, delegado):
+                    raise Http404
+            elif not hasattr(request.user, 'perfil_apoderado'):
+                return Response({'message': 'No puedes generar un QR individual.'}, status=403)
+            else:
+                estudiante = Estudiante.objects.filter(
+                    pk=estudiante_id, apoderado=request.user.perfil_apoderado
+                ).first()
+                if not estudiante:
+                    raise Http404
         if proposito == 'abordaje' and estudiante is None:
             return Response(
                 {'message': 'El QR de abordaje debe identificar a un estudiante.'},
@@ -126,6 +153,25 @@ class RutaEscanearQRView(APIView):
         if not ruta:
             return Response(
                 {'message': 'El estudiante no pertenece a la ruta activa del conductor.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
+            # El QR no se consume: queda disponible si se escaneó por error.
+            siguiente_paso = (
+                'Para entregarlo, escanea el QR del apoderado o de la persona autorizada.'
+                if ruta.sentido == 'desde_colegio'
+                else 'Este QR ya no es necesario: escanea el del estudiante que falta.'
+            )
+            return Response(
+                {
+                    'message': f'{estudiante.nombre} {estudiante.apellido} ya subió al furgón. {siguiente_paso}',
+                    'ya_registrado': True,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        if ruta.sentido == 'desde_colegio':
+            return Response(
+                {'message': 'En la vuelta, si falla la biometría, la subida se valida con el QR del inspector.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -206,10 +252,7 @@ def _contexto_validacion_institucional(request, bloquear=False):
     ).exists():
         return None, ('El delegado no corresponde a la sede del estudiante.', 403)
 
-    if (
-        ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists()
-        or RegistroAbordaje.objects.filter(ruta=ruta, estudiante=estudiante).exists()
-    ):
+    if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
         return None, ('El estudiante ya tiene un abordaje registrado en esta ruta.', 409)
 
     return {
@@ -285,9 +328,9 @@ class RutaConfirmarAbordajeInstitucionalView(APIView):
             delegado=contexto['delegado'],
         )
         notificacion = abordaje.pop('notificacion', None)
-        registro = RegistroAbordaje.objects.get(
+        registro = RegistroAbordaje.objects.filter(
             ruta=contexto['ruta'], estudiante=contexto['estudiante']
-        )
+        ).first()
         return Response({
             'message': abordaje['mensaje'],
             'abordaje': abordaje,
@@ -358,6 +401,9 @@ class EmergenciaCrearView(APIView):
                 descripcion=descripcion,
                 estudiante=estudiante
             )
+            registrar_evento(
+                ruta, 'emergencia', estudiante, metodo=tipo_emergencia, detalle=descripcion,
+            )
 
             titulo_notif = f" Emergencia relacionada con {estudiante.nombre} {estudiante.apellido}"
             mensaje_notif = (
@@ -371,7 +417,8 @@ class EmergenciaCrearView(APIView):
                 titulo=titulo_notif,
                 mensaje=mensaje_notif,
                 tipo="emergencia",
-                estudiante=estudiante
+                estudiante=estudiante,
+                ruta=ruta,
             )
 
             return Response({
@@ -396,6 +443,7 @@ class EmergenciaCrearView(APIView):
                 tipo_emergencia=tipo_emergencia,
                 descripcion=descripcion
             )
+            registrar_evento(ruta, 'emergencia', metodo=tipo_emergencia, detalle=descripcion)
 
             apoderados_unicos = set()
             for est in estudiantes_ruta:
@@ -418,6 +466,8 @@ class EmergenciaCrearView(APIView):
                     tipo="emergencia"
                 )
                 cnt_notificados += 1
+
+            notificar_delegados(estudiantes_ruta, titulo_notif, mensaje_notif, 'emergencia', ruta)
 
             return Response({
                 'message': 'Emergencia en ruta reportada y notificada exitosamente.',
@@ -474,21 +524,25 @@ class RutaEscaneoFacialView(APIView):
                 })
                 return Response(resultado, status=status.HTTP_200_OK)
 
+        if modo == 'entregar' and estudiante_solicitado:
+            try:
+                estudiante_solicitado = int(estudiante_solicitado)
+            except (TypeError, ValueError):
+                return Response({'message': 'La seleccion de estudiante no es valida.'}, status=400)
+            if resultado.get('estudiante_id') != estudiante_solicitado:
+                resultado.update({
+                    'coincidencia': False,
+                    'evento_registrado': False,
+                    'requiere_verificacion_alternativa': True,
+                    'mensaje': 'El rostro no corresponde al estudiante seleccionado.',
+                })
+                return Response(resultado, status=status.HTTP_200_OK)
+
         if confirmar:
             estudiante_id = resultado.get('estudiante_id')
             estudiante = estudiantes_del_conductor(conductor_perfil).filter(id=estudiante_id).first()
 
             if estudiante:
-                if modo == 'abordar':
-                    titulo = " Estudiante Aborda (Verificacion Facial)"
-                    mensaje = f"¡{estudiante.nombre} {estudiante.apellido} ha abordado el furgón mediante reconocimiento facial!"
-                    tipo = "estudiante_abordo"
-                else:
-                    persona_recibe = resultado.get('nombre_identificado', 'Persona Autorizada')
-                    titulo = "🏠 Estudiante Llegó (Entrega Facial)"
-                    mensaje = f"¡{estudiante.nombre} {estudiante.apellido} fue entregado(a) a {persona_recibe} mediante reconocimiento facial!"
-                    tipo = "estudiante_llego"
-
                 notificacion = None
                 if modo == 'abordar':
                     ruta = ruta_seleccionada or ruta_en_curso_del_estudiante(conductor_perfil, estudiante)
@@ -504,14 +558,13 @@ class RutaEscaneoFacialView(APIView):
                             {'message': 'El estudiante no pertenece a la ruta activa del conductor.'},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
+                    if ruta.sentido != 'desde_colegio':
+                        return Response(
+                            {'message': 'En la ida, la recepción se registra con el QR del inspector del colegio.'},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                     try:
-                        if resultado.get('tipo_identificado') in (None, 'APODERADO'):
-                            receptor = estudiante.apoderado
-                        else:
-                            receptor = PerfilDelegado.objects.filter(pk=resultado.get('perfil_id')).first()
-                        if not receptor:
-                            return Response({'message': 'No se pudo determinar el receptor autorizado.'}, status=400)
-                        entrega = registrar_entrega(ruta, estudiante, receptor, 'facial')
+                        entrega = registrar_entrega(ruta, estudiante, None, 'facial')
                         notificacion = entrega.pop('notificacion', None)
                         resultado['entrega'] = entrega
                     except ValueError as exc:
@@ -550,19 +603,30 @@ class RutaConsultarQREntregaView(APIView):
         if not persona:
             return Response({'message': 'El propietario del QR no esta autorizado.'}, status=400)
 
-        from usuarios.autorizaciones import autorizado_para_estudiante
         rut = persona.rut or ''
         ruta = Ruta.objects.filter(conductor_perfil=conductor, estado='en_ruta').first()
         es_institucional = isinstance(persona, PerfilDelegado) and persona.tipo_delegado == 'inspector'
+        # En la ida, la persona autorizada es quien manda al estudiante al furgón.
+        abordaje_autorizado = (
+            isinstance(persona, PerfilDelegado) and not es_institucional
+            and bool(ruta) and ruta.sentido == 'hacia_colegio'
+        )
+        if ruta and ruta.sentido == 'desde_colegio' and qr_general_no_sirve_en_vuelta(codigo, persona):
+            return Response({'message': MENSAJE_QR_GENERAL_SOLO_IDA, 'valido': False}, status=400)
         if es_institucional and (
             not ruta or ruta.sentido != 'hacia_colegio' or persona.colegio_id != ruta.colegio_id
         ):
             return Response({'message': 'El QR institucional no corresponde a la ruta de ida de este colegio.'}, status=403)
+        if es_institucional and paradas_pendientes(ruta):
+            return Response({'message': MENSAJE_FALTAN_PARADAS, 'valido': False}, status=409)
+        if ruta and not es_institucional and not abordaje_autorizado and ruta.sentido == 'hacia_colegio':
+            return Response({'message': 'En la ida (casa → colegio) el apoderado no entrega estudiantes. Para registrar la subida, escanea el QR del estudiante.', 'valido': False}, status=400)
         estudiantes = ruta.estudiantes.all() if ruta else Estudiante.objects.none()
-        if es_institucional:
-            estudiantes = estudiantes.filter(
-                rutas_abordadas=ruta,
-            ).exclude(rutas_entregadas=ruta)
+        if abordaje_autorizado:
+            estudiantes = estudiantes.exclude(rutas_abordadas=ruta)
+        else:
+            # Solo se puede entregar a quien está a bordo y aún no fue entregado.
+            estudiantes = estudiantes.filter(rutas_abordadas=ruta).exclude(rutas_entregadas=ruta)
         if codigo.estudiante_id:
             estudiantes = estudiantes.filter(pk=codigo.estudiante_id)
 
@@ -579,12 +643,20 @@ class RutaConsultarQREntregaView(APIView):
                     'seleccionado': True,
                 })
         if not autorizados:
-            return Response({'message': 'El QR no autoriza estudiantes de este conductor.'}, status=400)
+            return Response(
+                {'message': (
+                    'Ningún estudiante autorizado por este QR falta por subir al furgón.'
+                    if abordaje_autorizado
+                    else 'Ningún estudiante autorizado por este QR está a bordo del furgón para ser entregado.'
+                )},
+                status=400,
+            )
         return Response({
             'valido': True,
             'persona': {'id': persona.id, 'rut': rut, 'nombre': usuario.get_full_name() or usuario.email, 'rol': rol},
             'estudiantes': autorizados,
             'entrega_institucional': es_institucional,
+            'abordaje_autorizado': abordaje_autorizado,
             'cantidad_estudiantes': len(autorizados),
         })
 
@@ -635,6 +707,16 @@ class RutaConfirmarEntregaMultipleView(APIView):
             ruta.sentido != 'hacia_colegio' or persona_perfil.colegio_id != ruta.colegio_id
         ):
             return Response({'message': 'El inspector no corresponde a la ruta de ida de este colegio.'}, status=403)
+        if es_institucional and paradas_pendientes(ruta):
+            return Response({'message': MENSAJE_FALTAN_PARADAS}, status=409)
+        abordaje_autorizado = (
+            isinstance(persona_perfil, PerfilDelegado) and not es_institucional
+            and ruta.sentido == 'hacia_colegio'
+        )
+        if ruta.sentido == 'desde_colegio' and qr_general_no_sirve_en_vuelta(codigo, persona_perfil):
+            return Response({'message': MENSAJE_QR_GENERAL_SOLO_IDA}, status=400)
+        if not es_institucional and not abordaje_autorizado and ruta.sentido == 'hacia_colegio':
+            return Response({'message': 'En la ida (casa → colegio) el apoderado no entrega estudiantes. Para registrar la subida, escanea el QR del estudiante.'}, status=400)
 
         if es_institucional:
             esperados_ids = set(
@@ -650,13 +732,33 @@ class RutaConfirmarEntregaMultipleView(APIView):
         seleccionados = ruta.estudiantes.filter(id__in=estudiante_ids)
         if codigo.estudiante_id:
             seleccionados = seleccionados.filter(pk=codigo.estudiante_id)
-        from usuarios.autorizaciones import autorizado_para_estudiante
         autorizados_ids = []
         for estudiante in seleccionados.select_related('apoderado'):
             if autorizado_para_estudiante(estudiante, persona_perfil):
                 autorizados_ids.append(estudiante.id)
         if set(estudiante_ids) != set(autorizados_ids):
             return Response({'message': 'La seleccion contiene estudiantes no autorizados por este QR.'}, status=403)
+
+        if abordaje_autorizado:
+            if ruta.estudiantes_abordados.filter(id__in=estudiante_ids).exists():
+                return Response({'message': 'Uno o más estudiantes ya subieron al furgón.'}, status=409)
+            consumido = CodigoQREntrega.objects.filter(
+                pk=codigo.pk, usado_en__isnull=True, expira_en__gt=timezone.now()
+            ).update(usado_en=timezone.now())
+            if consumido != 1:
+                return Response({'message': 'El codigo QR ya fue utilizado o ha expirado.'}, status=400)
+            abordajes = []
+            for estudiante in seleccionados:
+                abordaje = registrar_abordaje(ruta, estudiante, metodo='qr', delegado=persona_perfil)
+                abordaje.pop('notificacion', None)
+                abordajes.append(abordaje)
+            return Response({
+                'message': (
+                    abordajes[0]['mensaje'] if len(abordajes) == 1
+                    else f'{len(abordajes)} estudiantes subieron al furgón.'
+                ),
+                'abordajes': abordajes,
+            }, status=status.HTTP_200_OK)
 
         abordados_ids = set(
             ruta.estudiantes_abordados.filter(id__in=estudiante_ids).values_list('id', flat=True)

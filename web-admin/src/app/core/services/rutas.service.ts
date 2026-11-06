@@ -48,6 +48,7 @@ export interface Ruta {
     longitud: number | string;
   }>;
   estado: RutaEstado;
+  hora_programada?: string | null;
   iniciada_en?: string | null;
   finalizada_en?: string | null;
   ultima_latitud?: number | string | null;

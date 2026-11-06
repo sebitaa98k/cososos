@@ -93,10 +93,10 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
       const centro: L.LatLngExpression = gps ?? (puntos[0] ? [puntos[0].latitud, puntos[0].longitud] : [-33.45, -70.66]);
       this.map = L.map(contenedor, { zoomControl: false }).setView(centro, 14);
       L.control.zoom({ position: 'bottomright' }).addTo(this.map);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      // Mismas teselas que el resto de los mapas: CARTO ahora exige API key.
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
+        attribution: '&copy; OpenStreetMap'
       }).addTo(this.map);
       setTimeout(() => this.map?.invalidateSize(), 300);
     }

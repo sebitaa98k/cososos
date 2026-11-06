@@ -6,12 +6,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from usuarios.asignaciones import sincronizar_conductor_de_estudiantes
-from usuarios.models import Ruta
-from usuarios.push_service import notificar_apoderados_de_estudiantes, notificar_inicio_ruta_agrupado
+from usuarios.inasistencias import fecha_local, hoy_chile, ids_no_asisten
+from usuarios.models import Notificacion, Ruta
+from usuarios.push_service import (
+    crear_y_despachar_notificacion,
+    notificar_apoderados_de_estudiantes,
+    notificar_inicio_ruta_agrupado,
+)
 from usuarios.serializers import RutaSerializer
 from usuarios.view_common import get_colegio_id_for_request
 
-from .abordaje import registrar_ausencia
+from .abordaje import nombre_estudiante, paradas_pendientes, registrar_ausencia
+from .auditoria import registrar_evento, registrar_fin, registrar_inicio
 
 
 def es_administrador_rutas(user):
@@ -44,6 +50,40 @@ def obtener_ruta_operativa(request):
     if ruta_id:
         return rutas.filter(pk=ruta_id).first()
     return rutas.filter(estado__in=('activa', 'en_ruta')).order_by('id').first()
+
+
+def preparar_ruta_siguiente(rutas):
+    """
+    Rotación diaria del conductor: el día parte con la ida y, al finalizarla, sigue la vuelta.
+    Una ruta finalizada se reabre al volver a ser la siguiente, con sus paradas limpias.
+    Devuelve la ruta, o None si hay más de una activa para el mismo tramo.
+    """
+    ultima = rutas.filter(estado='finalizada', finalizada_en__isnull=False).order_by('-finalizada_en', '-id').first()
+    hoy = hoy_chile()
+    ultima_es_de_hoy = bool(ultima) and fecha_local(ultima.finalizada_en) == hoy
+    sentido = 'desde_colegio' if ultima_es_de_hoy and ultima.sentido == 'hacia_colegio' else 'hacia_colegio'
+
+    # Un conductor con un solo tramo sigue operando con ese tramo.
+    candidatas = rutas.filter(sentido=sentido)
+    if not candidatas.exists():
+        candidatas = rutas
+
+    activas = list(candidatas.filter(estado='activa')[:2])
+    if len(activas) > 1:
+        return None
+    if activas:
+        return activas[0]
+
+    ruta = candidatas.filter(estado='finalizada').order_by('-finalizada_en', '-id').first()
+    if ruta and (not ultima_es_de_hoy or ruta.pk != ultima.pk):
+        ruta.paradas_completadas.clear()
+        ruta.estudiantes_ausentes.clear()
+        ruta.estudiantes_abordados.clear()
+        ruta.estudiantes_entregados.clear()
+        ruta.estado = 'activa'
+        ruta.save(update_fields=['estado', 'updated_at'])
+        return rutas.get(pk=ruta.pk)
+    return ruta
 
 
 class RutaConductorActualView(APIView):
@@ -89,23 +129,19 @@ class RutaConductorActualView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        activas = list(rutas.filter(estado='activa')[:2])
-        if len(activas) == 1:
-            return Response(RutaSerializer(activas[0]).data)
-        if len(activas) > 1:
+        ruta = preparar_ruta_siguiente(rutas)
+        if ruta is None and rutas.exists():
             return Response(
                 {
                     'message': (
-                        'Tienes más de una ruta activa. El administrador debe dejar una sola '
-                        'ruta operativa para evitar iniciar el recorrido incorrecto.'
+                        'Tienes más de una ruta activa para el mismo tramo. El administrador debe dejar '
+                        'una sola para evitar iniciar el recorrido incorrecto.'
                     )
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-
-        ultima_finalizada = rutas.filter(estado='finalizada').order_by('-finalizada_en', '-id').first()
-        if ultima_finalizada:
-            return Response(RutaSerializer(ultima_finalizada).data)
+        if ruta:
+            return Response(RutaSerializer(ruta).data)
 
         if not rutas.exists():
             return Response(
@@ -327,6 +363,7 @@ class RutaIniciarView(APIView):
         ])
         ruta.furgon.estado = 'en_ruta'
         ruta.furgon.save(update_fields=['estado', 'updated_at'])
+        registrar_inicio(ruta)
 
         estudiantes_abordados = list(
             ruta.estudiantes_abordados.filter(id__in=[est.id for est in estudiantes])
@@ -340,8 +377,14 @@ class RutaIniciarView(APIView):
         })
 
 
-class RutaConfirmarParadaView(APIView):
+class RutaAvisarLlegadaView(APIView):
+    """
+    En la vuelta, avisa que el furgón llegó al domicilio. Es solo un aviso: la parada
+    se completa cuando la entrega se valida con rostro o QR.
+    """
+
     permission_classes = [IsAuthenticated]
+    TITULO = 'El furgón llegó al domicilio'
 
     def post(self, request):
         ruta = obtener_ruta_operativa(request)
@@ -349,33 +392,45 @@ class RutaConfirmarParadaView(APIView):
             return Response({'message': 'No existe una ruta autorizada.'}, status=status.HTTP_404_NOT_FOUND)
         if ruta.estado != 'en_ruta':
             return Response({'message': 'La ruta no se encuentra en recorrido.'}, status=status.HTTP_400_BAD_REQUEST)
+        if ruta.sentido != 'desde_colegio':
+            return Response(
+                {'message': 'El aviso de llegada solo aplica al recorrido de vuelta.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             estudiante_id = int(request.data.get('estudiante_id'))
         except (TypeError, ValueError):
             return Response({'message': 'Debes indicar un estudiante válido.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        estudiante = ruta.estudiantes.filter(pk=estudiante_id).first()
+        estudiante = ruta.estudiantes_abordados.select_related('apoderado__usuario').filter(pk=estudiante_id).first()
         if not estudiante:
-            return Response(
-                {'message': 'El estudiante no pertenece a esta ruta.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return Response({'message': 'El estudiante no está a bordo del furgón.'}, status=status.HTTP_400_BAD_REQUEST)
+        if ruta.estudiantes_entregados.filter(pk=estudiante.pk).exists():
+            return Response({'message': 'El estudiante ya fue entregado.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        ruta.paradas_completadas.add(estudiante)
-        total = ruta.estudiantes.count()
-        completadas = ruta.paradas_completadas.count()
-        return Response({
-            'message': 'Parada confirmada exitosamente.',
-            'estudiante_id': estudiante.id,
-            'completadas': completadas,
-            'total': total,
-            'todas_completadas': total > 0 and completadas == total,
-        })
+        nombre = f'{estudiante.nombre} {estudiante.apellido}'.strip()
+        ya_avisado = Notificacion.objects.filter(
+            estudiante=estudiante, apoderado=estudiante.apoderado, titulo=self.TITULO,
+            creado_en__gte=ruta.iniciada_en,
+        ).exists()
+        if ya_avisado:
+            return Response({'message': f'Ya se había avisado la llegada de {nombre}.', 'ya_avisado': True})
+
+        crear_y_despachar_notificacion(
+            apoderado=estudiante.apoderado,
+            titulo=self.TITULO,
+            mensaje=f'El furgón llegó al domicilio de {nombre} ({estudiante.direccion_completa}). Prepárate para recibirlo.',
+            tipo='estudiante_llego',
+            estudiante=estudiante,
+            ruta=ruta,
+        )
+        registrar_evento(ruta, 'aviso_llegada', estudiante, detalle=estudiante.direccion_completa or '')
+        return Response({'message': f'Se avisó la llegada de {nombre}. Falta registrar su entrega.', 'ya_avisado': False})
 
 
 class RutaMarcarAusenteView(APIView):
-    """En la ida, salta la parada de un estudiante que no se presentó y avisa a su apoderado."""
+    """Salta a un estudiante que no se presentó (ida) o que no subió en el colegio (vuelta) y avisa a su apoderado."""
 
     permission_classes = [IsAuthenticated]
 
@@ -385,11 +440,6 @@ class RutaMarcarAusenteView(APIView):
             return Response({'message': 'No existe una ruta autorizada.'}, status=status.HTTP_404_NOT_FOUND)
         if ruta.estado != 'en_ruta':
             return Response({'message': 'La ruta no se encuentra en recorrido.'}, status=status.HTTP_400_BAD_REQUEST)
-        if ruta.sentido != 'hacia_colegio':
-            return Response(
-                {'message': 'Solo se puede marcar ausencia en el recorrido de ida.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
 
         try:
             estudiante_id = int(request.data.get('estudiante_id'))
@@ -399,6 +449,11 @@ class RutaMarcarAusenteView(APIView):
         estudiante = ruta.estudiantes.select_related('apoderado__usuario').filter(pk=estudiante_id).first()
         if not estudiante:
             return Response({'message': 'El estudiante no pertenece a esta ruta.'}, status=status.HTTP_400_BAD_REQUEST)
+        if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
+            return Response(
+                {'message': 'El estudiante ya está a bordo del furgón.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if ruta.paradas_completadas.filter(pk=estudiante.pk).exists():
             return Response(
                 {'message': 'La parada de este estudiante ya fue completada.'},
@@ -422,6 +477,20 @@ class RutaFinalizarView(APIView):
         if ruta.estado != 'en_ruta':
             return Response({'message': 'La ruta no se encuentra en recorrido.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Quien va a bordo en la vuelta tiene su propio mensaje más abajo.
+        sin_resolver = [
+            estudiante for estudiante in paradas_pendientes(ruta)
+            if ruta.sentido == 'hacia_colegio'
+            or not ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists()
+        ]
+        if sin_resolver:
+            nombres = ', '.join(nombre_estudiante(estudiante) for estudiante in sin_resolver)
+            accion = 'súbelos o márcalos como ausentes' if ruta.sentido == 'hacia_colegio' else 'súbelos o márcalos como "No subió"'
+            return Response({
+                'message': f'No puedes finalizar: faltan {nombres}. Primero {accion}.',
+                'estudiantes_pendientes': len(sin_resolver),
+            }, status=status.HTTP_409_CONFLICT)
+
         if ruta.sentido == 'hacia_colegio':
             pendientes = ruta.estudiantes_abordados.exclude(
                 pk__in=ruta.estudiantes_entregados.values('pk')
@@ -437,10 +506,19 @@ class RutaFinalizarView(APIView):
                     'ruta_id': ruta.id,
                     'estudiantes_pendientes': cantidad_pendientes,
                 }, status=status.HTTP_409_CONFLICT)
+        else:
+            a_bordo = ruta.estudiantes_abordados.exclude(pk__in=ruta.estudiantes_entregados.values('pk'))
+            if a_bordo.exists():
+                nombres = ', '.join(f'{est.nombre} {est.apellido}'.strip() for est in a_bordo)
+                return Response({
+                    'message': f'No puedes finalizar: aún van a bordo {nombres}. Regístralos como entregados con rostro o QR.',
+                    'estudiantes_pendientes': a_bordo.count(),
+                }, status=status.HTTP_409_CONFLICT)
 
         ruta.estado = 'finalizada'
         ruta.finalizada_en = timezone.now()
         ruta.save(update_fields=['estado', 'finalizada_en', 'updated_at'])
+        registrar_fin(ruta, ids_no_asisten(ruta))
         sincronizar_conductor_de_estudiantes(
             ruta.estudiantes.values_list('id', flat=True)
         )
@@ -456,6 +534,7 @@ class RutaFinalizarView(APIView):
             titulo='Ruta finalizada',
             mensaje_template=f'La ruta {ruta.nombre} ha finalizado su recorrido.',
             tipo='ruta_finalizada',
+            ruta=ruta,
         )
         ruta.estudiantes_abordados.clear()
         return Response({

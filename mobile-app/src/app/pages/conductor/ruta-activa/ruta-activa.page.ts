@@ -27,7 +27,8 @@ import {
   shieldCheckmarkOutline,
   playCircleOutline,
   personRemoveOutline,
-  schoolOutline
+  schoolOutline,
+  notificationsOutline
 } from 'ionicons/icons';
 
 import { NotificationService } from '../../../services/notification.service';
@@ -48,7 +49,8 @@ addIcons({
   shieldCheckmarkOutline,
   playCircleOutline,
   personRemoveOutline,
-  schoolOutline
+  schoolOutline,
+  notificationsOutline
 });
 
 export interface ParadaRuta {
@@ -57,9 +59,11 @@ export interface ParadaRuta {
   estudiante: string;
   colegioOCurso: string;
   direccion: string;
-  personaAutorizada: string;
-  relacion: string;
+  /** Apoderado, personas autorizadas e inspector, cada uno con su rol. */
+  contactos: { rol: string; nombre: string }[];
   estado: 'actual' | 'pendiente' | 'completada' | 'ausente' | 'entregado' | 'no_asiste';
+  /** Ya subió al furgón (en la vuelta sigue pendiente hasta entregarlo en casa). */
+  abordo: boolean;
   latitud: number;
   longitud: number;
 }
@@ -91,7 +95,8 @@ interface RutaConductor {
     latitud: number | string;
     longitud: number | string;
     curso?: string;
-    persona_autorizada?: string;
+    personas_autorizadas?: { nombre: string; rut: string }[];
+    inspectores?: string[];
     apoderado_nombre?: string;
     completada?: boolean;
     estado?: 'pendiente' | 'completada' | 'ausente' | 'entregado' | 'no_asiste';
@@ -118,7 +123,7 @@ export class RutaActivaPage implements OnDestroy {
   rutaIniciada = false;
   iniciandoRuta = false;
   finalizandoRuta = false;
-  confirmandoParada = false;
+  avisandoLlegada = false;
   marcandoAusente = false;
   /** Último aviso de abordaje ("Juan subió. Siguiente: Pepito."), visible sobre la próxima parada. */
   avisoAbordaje = '';
@@ -241,17 +246,27 @@ export class RutaActivaPage implements OnDestroy {
       estudiante: e.estudiante_nombre,
       colegioOCurso: `${e.curso || ''}${ruta.colegio_nombre ? ' · ' + ruta.colegio_nombre : ''}`,
       direccion: e.direccion,
-      personaAutorizada: e.persona_autorizada || e.apoderado_nombre || 'Apoderado / Tutor',
-      relacion: 'Contacto',
+      contactos: [
+        ...(e.apoderado_nombre ? [{ rol: 'Apoderado', nombre: e.apoderado_nombre }] : []),
+        ...(e.personas_autorizadas || []).map(p => ({ rol: 'Persona autorizada', nombre: p.nombre })),
+        ...(e.inspectores || []).map(nombre => ({ rol: 'Inspector/a', nombre })),
+      ],
       estado: e.estado === 'entregado'
         ? 'entregado'
         : (e.estado === 'ausente'
           ? 'ausente'
           : (e.completada ? 'completada' : (e.estado === 'no_asiste' ? 'no_asiste' : 'pendiente'))),
+      abordo: !!e.abordo,
       latitud: Number(e.latitud),
       longitud: Number(e.longitud)
     }));
-    this.paradaActualIndex = this.paradas.findIndex(parada => parada.estado === 'pendiente');
+    // En la vuelta primero suben todos en el colegio; recién después se reparte por las casas.
+    const faltaSubir = ruta.sentido === 'desde_colegio'
+      ? this.paradas.findIndex(parada => parada.estado === 'pendiente' && !parada.abordo)
+      : -1;
+    this.paradaActualIndex = faltaSubir >= 0
+      ? faltaSubir
+      : this.paradas.findIndex(parada => parada.estado === 'pendiente');
     if (this.paradaActualIndex < 0) {
       this.paradaActualIndex = this.paradas.length;
     } else {
@@ -267,7 +282,7 @@ export class RutaActivaPage implements OnDestroy {
    */
   private refrescarRuta(): void {
     const ocupado = this.cargandoParadas || this.iniciandoRuta || this.finalizandoRuta
-      || this.confirmandoParada || this.marcandoAusente;
+      || this.avisandoLlegada || this.marcandoAusente;
     if (!this.ruta || ocupado) return;
 
     this.notificationService.obtenerMiRuta().subscribe({
@@ -383,13 +398,17 @@ export class RutaActivaPage implements OnDestroy {
       attribution: '&copy; colaboradores de OpenStreetMap'
     }).addTo(this.mapa);
 
-    // Los pines de estudiantes se numeran igual que la lista de paradas (sin contar el colegio).
-    const numeroParada = new Map(this.paradas.map(parada => [parada.id, parada.numero]));
+    // Los pines de estudiantes se numeran igual que la lista de paradas (sin contar el colegio);
+    // las paradas ya resueltas (subió, entregado, ausente) muestran ✓ en vez del número.
+    const paradaPorId = new Map(this.paradas.map(parada => [parada.id, parada]));
     puntosExactos.forEach(punto => {
       const esSede = punto.tipo === 'sede' || punto.tipo === 'colegio';
+      const parada = esSede ? undefined : paradaPorId.get(punto.id);
+      const resuelta = !!parada && this.paradaResuelta(parada);
       const icono = L.divIcon({
-        className: esSede ? 'route-pin school-pin' : 'route-pin student-pin',
-        html: `<span>${esSede ? '🏫' : (numeroParada.get(punto.id) ?? '•')}</span>`,
+        className: esSede ? 'route-pin school-pin' : `route-pin student-pin${resuelta ? ' done-pin' : ''}`,
+        // El pin va girado para formar su punta: el <b> endereza el contenido.
+        html: `<span>${esSede ? '🏫' : `<b>${resuelta ? '✓' : (parada?.numero ?? '•')}</b>`}</span>`,
         iconSize: [34, 34],
         iconAnchor: [17, 34]
       });
@@ -511,28 +530,20 @@ export class RutaActivaPage implements OnDestroy {
     );
   }
 
-  confirmarLlegada(): void {
-    if (!this.ruta?.id || !this.rutaIniciada || this.confirmandoParada) {
-      this.lanzarToast('Primero debes iniciar la ruta.', 'warning');
-      return;
-    }
-    if (this.paradaActualIndex >= this.paradas.length) {
-      this.lanzarToast('Todas las paradas ya fueron completadas.', 'warning');
-      return;
-    }
+  /** Solo avisa al apoderado: la parada se completa al validar la entrega con rostro o QR. */
+  avisarLlegada(): void {
+    const actual = this.paradaActual;
+    if (!this.ruta?.id || !actual || this.accionVuelta(actual) !== 'entregar' || this.avisandoLlegada) return;
 
-    const actual = this.paradas[this.paradaActualIndex];
-    this.confirmandoParada = true;
-    this.notificationService.confirmarParada(this.ruta.id, actual.id).subscribe({
+    this.avisandoLlegada = true;
+    this.notificationService.avisarLlegada(this.ruta.id, actual.id).subscribe({
       next: respuesta => {
-        this.confirmandoParada = false;
-        this.lanzarToast(respuesta?.message || `Llegada a ${actual.estudiante} confirmada.`, 'success');
-        // El backend recalcula el orden desde esta casa: se recargan paradas y mapa.
-        this.cargarRutaAsignada();
+        this.avisandoLlegada = false;
+        this.lanzarToast(respuesta?.message || `Se avisó la llegada de ${actual.estudiante}.`, 'success');
       },
       error: err => {
-        this.confirmandoParada = false;
-        this.lanzarToast(err?.error?.message || 'No se pudo confirmar la parada.', 'danger');
+        this.avisandoLlegada = false;
+        this.lanzarToast(err?.error?.message || 'No se pudo enviar el aviso.', 'danger');
       }
     });
   }
@@ -583,6 +594,11 @@ export class RutaActivaPage implements OnDestroy {
       : null;
   }
 
+  /** "03", "12": número de parada con dos dígitos. */
+  numeroDosDigitos(numero: number): string {
+    return String(numero).padStart(2, '0');
+  }
+
   get completadasCount(): number {
     return this.paradas.filter(p => this.paradaResuelta(p)).length;
   }
@@ -616,6 +632,12 @@ export class RutaActivaPage implements OnDestroy {
     });
   }
 
+  /** Una ruta sin estudiantes igual debe poder cerrarse. */
+  get puedeFinalizar(): boolean {
+    return this.rutaIniciada && !this.finalizandoRuta
+      && (this.paradas.length === 0 || this.todasCompletadas);
+  }
+
   get todasCompletadas(): boolean {
     return this.paradas.length > 0 && this.completadasCount === this.paradas.length;
   }
@@ -626,7 +648,19 @@ export class RutaActivaPage implements OnDestroy {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
+  /** Qué corresponde en la vuelta: subirlo en el colegio o, ya a bordo, entregarlo en su casa. */
+  accionVuelta(parada: ParadaRuta | null): 'abordar' | 'entregar' | null {
+    if (!this.rutaIniciada || !parada || (parada.estado !== 'actual' && parada.estado !== 'pendiente')) return null;
+    return parada.abordo ? 'entregar' : 'abordar';
+  }
+
   irAEscanearQR(parada?: ParadaRuta): void {
+    if (!this.esIda && this.ruta?.id && parada && this.accionVuelta(parada) === 'entregar') {
+      this.router.navigate(['/conductor/escanear-qr'], {
+        queryParams: { entrega_domicilio: 1, estudiante_id: parada.id }
+      });
+      return;
+    }
     if (!this.esIda && this.ruta?.id && parada) {
       this.router.navigate(['/conductor/escanear-qr'], {
         queryParams: {
@@ -648,6 +682,7 @@ export class RutaActivaPage implements OnDestroy {
           ruta_id: this.ruta.id,
           estudiante_id: seleccionada.id,
           estudiante_nombre: seleccionada.estudiante,
+          modo: this.accionVuelta(seleccionada) === 'entregar' ? 'entregar' : 'abordar',
         }
       });
       return;

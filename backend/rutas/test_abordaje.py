@@ -64,7 +64,7 @@ class AbordajeRecorridoIdaTests(APITestCase):
             latitud=latitud, longitud=longitud, ubicacion_confirmada=True,
         )
 
-    def abordar(self, estudiante):
+    def escanear_qr(self, estudiante):
         self.client.force_authenticate(estudiante.apoderado.usuario)
         generado = self.client.post(
             '/api/rutas/generar-qr-entrega/',
@@ -73,11 +73,14 @@ class AbordajeRecorridoIdaTests(APITestCase):
         )
         self.assertEqual(generado.status_code, 201, generado.data)
         self.client.force_authenticate(self.conductor_user)
-        respuesta = self.client.post(
+        return self.client.post(
             '/api/rutas/escanear-qr/',
             {'qr_payload': generado.data['qr_payload']},
             format='json',
         )
+
+    def abordar(self, estudiante):
+        respuesta = self.escanear_qr(estudiante)
         self.assertEqual(respuesta.status_code, 200, respuesta.data)
         return respuesta.data['abordaje']
 
@@ -118,9 +121,10 @@ class AbordajeRecorridoIdaTests(APITestCase):
 
     def test_escaneo_repetido_no_duplica_aviso(self):
         self.abordar(self.juan)
-        abordaje = self.abordar(self.juan)
+        respuesta = self.escanear_qr(self.juan)
 
-        self.assertTrue(abordaje['ya_registrado'])
+        self.assertEqual(respuesta.status_code, 409, respuesta.data)
+        self.assertTrue(respuesta.data['ya_registrado'])
         self.assertEqual(Notificacion.objects.filter(estudiante=self.juan, tipo='estudiante_abordo').count(), 1)
 
     def test_marcar_ausente_salta_la_parada_y_avisa_al_apoderado(self):
@@ -164,12 +168,3 @@ class AbordajeRecorridoIdaTests(APITestCase):
         abordaje = self.abordar(self.pepito)
         self.assertFalse(abordaje['fuera_de_domicilio'])
 
-    def test_no_se_puede_marcar_ausente_en_la_vuelta(self):
-        self.ruta.sentido = 'desde_colegio'
-        self.ruta.save(update_fields=['sentido'])
-        respuesta = self.client.post(
-            '/api/rutas/marcar-ausente/',
-            {'ruta_id': self.ruta.id, 'estudiante_id': self.juan.id},
-            format='json',
-        )
-        self.assertEqual(respuesta.status_code, 400)

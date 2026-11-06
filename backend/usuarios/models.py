@@ -562,6 +562,8 @@ class Ruta(models.Model):
     destino_longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     estudiantes_count = models.IntegerField(default=0)
     estado = models.CharField(max_length=20, choices=ESTADOS, default='activa')
+    # Hora de salida esperada; sin ella no se puede medir si el recorrido partió atrasado.
+    hora_programada = models.TimeField(null=True, blank=True)
     iniciada_en = models.DateTimeField(null=True, blank=True)
     finalizada_en = models.DateTimeField(null=True, blank=True)
     ultima_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -668,13 +670,8 @@ class RegistroAbordaje(models.Model):
     abordado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        # Historial: la ruta se repite cada día, así que hay un registro por recorrido.
         ordering = ['-abordado_en']
-        constraints = [
-            models.UniqueConstraint(
-                fields=['ruta', 'estudiante'],
-                name='abordaje_unico_por_ruta_estudiante',
-            ),
-        ]
 
 
 class RegistroEntrega(models.Model):
@@ -682,6 +679,7 @@ class RegistroEntrega(models.Model):
         ('apoderado', 'Apoderado titular'),
         ('persona_autorizada', 'Persona autorizada'),
         ('delegado_institucional', 'Delegado institucional'),
+        ('domicilio', 'Entrega en domicilio (rostro del estudiante)'),
     )
     METODOS = (('facial', 'Reconocimiento facial'), ('qr', 'Código QR'))
 
@@ -705,10 +703,60 @@ class RegistroEntrega(models.Model):
     entregado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        # Historial: la ruta se repite cada día, así que hay un registro por recorrido.
         ordering = ['-entregado_en']
-        constraints = [
-            models.UniqueConstraint(fields=['ruta', 'estudiante'], name='entrega_unica_por_ruta_estudiante'),
-        ]
+
+
+class RecorridoRuta(models.Model):
+    """Una pasada de una ruta. Copia sus datos para que el historial sobreviva a cambios en la ruta."""
+
+    ruta = models.ForeignKey(Ruta, on_delete=models.SET_NULL, null=True, blank=True, related_name='recorridos')
+    colegio = models.ForeignKey(Colegio, on_delete=models.SET_NULL, null=True, blank=True, related_name='recorridos')
+    nombre_ruta = models.CharField(max_length=150)
+    sentido = models.CharField(max_length=20, choices=Ruta.SENTIDOS, default='hacia_colegio')
+    conductor_nombre = models.CharField(max_length=200, blank=True, default='')
+    furgon_patente = models.CharField(max_length=20, blank=True, default='')
+    hora_programada = models.TimeField(null=True, blank=True)
+    minutos_atraso = models.IntegerField(null=True, blank=True)
+    estudiantes = models.JSONField(default=list, blank=True)
+    iniciado_en = models.DateTimeField(null=True, blank=True)
+    finalizado_en = models.DateTimeField(null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'{self.nombre_ruta} ({self.creado_en:%Y-%m-%d %H:%M})'
+
+
+class EventoRecorrido(models.Model):
+    TIPOS = (
+        ('inicio', 'Inicio de ruta'),
+        ('abordaje', 'Subió al furgón'),
+        ('ausente', 'No subió / ausente'),
+        ('no_asiste', 'Avisó inasistencia'),
+        ('aviso_llegada', 'Aviso de llegada'),
+        ('entrega', 'Entregado'),
+        ('emergencia', 'Emergencia'),
+        ('fin', 'Fin de ruta'),
+    )
+
+    recorrido = models.ForeignKey(RecorridoRuta, on_delete=models.CASCADE, related_name='eventos')
+    tipo = models.CharField(max_length=20, choices=TIPOS)
+    estudiante = models.ForeignKey(
+        Estudiante, on_delete=models.SET_NULL, null=True, blank=True, related_name='eventos_recorrido',
+    )
+    estudiante_nombre = models.CharField(max_length=300, blank=True, default='')
+    metodo = models.CharField(max_length=60, blank=True, default='')
+    persona_nombre = models.CharField(max_length=200, blank=True, default='')
+    persona_rol = models.CharField(max_length=60, blank=True, default='')
+    persona_rut = models.CharField(max_length=12, blank=True, default='')
+    detalle = models.TextField(blank=True, default='')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado_en', 'id']
 
 
 class InasistenciaEstudiante(models.Model):

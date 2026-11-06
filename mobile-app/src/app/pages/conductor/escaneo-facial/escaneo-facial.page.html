@@ -30,9 +30,10 @@
     ================================== -->
     <section class="mode-selector-card">
 
-      <span class="mode-title">SELECCIONA LA ACCIÓN</span>
+      <span class="mode-title" *ngIf="accionDefinida">{{ tipoAccion === 'entregar' ? 'ENTREGA' : 'SUBIDA' }}{{ estudianteNombre ? ' DE ' + estudianteNombre : '' }}</span>
+      <span class="mode-title" *ngIf="!accionDefinida">SELECCIONA LA ACCIÓN</span>
 
-      <div class="mode-buttons">
+      <div class="mode-buttons" *ngIf="!accionDefinida">
 
         <button type="button" class="mode-btn" [class.active]="tipoAccion === 'abordar'" (click)="setModo('abordar')">
           <ion-icon name="bus-outline"></ion-icon>
@@ -51,7 +52,7 @@
       </p>
 
       <p class="mode-hint" *ngIf="tipoAccion === 'entregar'">
-        Ubica el rostro del apoderado o delegado autorizado dentro del marco.
+        Ubica el rostro del estudiante dentro del marco para registrar su entrega.
       </p>
 
     </section>
@@ -79,6 +80,12 @@
           <div class="corner bottom-right"></div>
           <span class="target-label" *ngIf="camaraActiva && !procesandoEscaneo && !resultadoBackend">Ubica el rostro aquí</span>
         </div>
+
+        <button type="button" class="switch-camera-btn" *ngIf="camaraActiva && !resultadoBackend"
+          title="Cambiar cámara" aria-label="Cambiar cámara"
+          [disabled]="cargandoCamara || procesandoEscaneo" (click)="alternarCamara()">
+          <ion-icon name="camera-reverse-outline"></ion-icon>
+        </button>
 
         <!-- Video de Cámara Web real -->
         <video #videoElement playsinline autoplay muted class="video-feed" [class.hidden]="!camaraActiva"></video>
@@ -182,29 +189,15 @@
           <small>Volviendo a la ruta automáticamente...</small>
         </div>
 
-        <!-- Botones de Confirmación / Reintento -->
-        <div class="card-actions" *ngIf="!confirmado && !resultadoBackend.abordaje">
-
-          <button type="button" class="confirm-btn" (click)="confirmarRegistro()" [disabled]="procesandoEscaneo">
-            <ion-icon name="checkmark-done-circle-outline"></ion-icon>
-            <span>Confirmar {{ tipoAccion === 'abordar' ? 'Abordaje' : 'Entrega' }} y Notificar</span>
-          </button>
-
-          <button type="button" class="retry-btn" (click)="resetearEscaneo()">
-            <ion-icon name="refresh-outline"></ion-icon>
-            Volver a Escanear
-          </button>
-
-        </div>
-
-        <!-- Confirmación Exitosa -->
-        <div class="confirmed-box" *ngIf="confirmado && !resultadoBackend.abordaje">
-          <ion-icon name="shield-checkmark-outline"></ion-icon>
-          <h4>¡Registro realizado correctamente!</h4>
-          <p>Se ha actualizado la ruta y notificado automáticamente al apoderado.</p>
+        <!-- Entrega registrada automáticamente -->
+        <div class="boarding-result" *ngIf="resultadoBackend.entrega as entrega">
+          <ion-icon name="checkmark-done-circle-outline"></ion-icon>
+          <h4>{{ entrega.estudiante_nombre }} entregado</h4>
+          <p>{{ entrega.mensaje }}</p>
           <button type="button" class="finish-btn" (click)="volverARuta()">
-            Volver a la Ruta Activa
+            Volver a la ruta ahora
           </button>
+          <small>Volviendo a la ruta automáticamente...</small>
         </div>
 
       </div>
@@ -226,7 +219,7 @@
           </h3>
           <p class="error-msg">{{ resultadoBackend.mensaje }}</p>
           <p class="security-note">
-            Por seguridad, solo se verifican estudiantes y personas autorizadas de tu ruta activa.
+            Por seguridad, solo se verifican estudiantes de tu ruta activa.
           </p>
         </div>
 
@@ -236,10 +229,10 @@
             Reintentar reconocimiento
           </button>
 
-          <button *ngIf="resultadoBackend.requiere_verificacion_alternativa && rutaId && estudianteId" type="button" class="confirm-btn"
+          <button *ngIf="resultadoBackend.requiere_verificacion_alternativa" type="button" class="confirm-btn"
             (click)="usarCodigoQR()">
             <ion-icon name="scan-outline"></ion-icon>
-            Validación institucional{{ estudianteNombre ? ' de ' + estudianteNombre : '' }}
+            {{ tipoAccion === 'entregar' ? 'Validar entrega con QR' : (rutaId ? 'Validación institucional' : 'Validar subida con QR') }}{{ estudianteNombre ? ' de ' + estudianteNombre : '' }}
           </button>
         </div>
 

@@ -25,6 +25,9 @@ import { FurgonesFormComponent } from './features/furgones/furgones-form/furgone
 import { RutasListaComponent } from './features/rutas/rutas-lista/rutas-lista.component';
 import { RutasFormComponent } from './features/rutas/rutas-form/rutas-form.component';
 
+// Auditoría
+import { AuditoriaListaComponent } from './features/auditoria/auditoria-lista.component';
+
 // Colegios
 import { ColegiosListaComponent } from './features/colegios/colegios-lista/colegios-lista.component';
 import { ColegiosFormComponent } from './features/colegios/colegios-form/colegios-form.component';
@@ -85,7 +88,10 @@ export const routes: Routes = [
       // Rutas
       { path: 'rutas', component: RutasListaComponent },
       { path: 'rutas/nuevo', component: RutasFormComponent },
-      { path: 'rutas/editar/:id', component: RutasFormComponent }
+      { path: 'rutas/editar/:id', component: RutasFormComponent },
+
+      // Auditoría
+      { path: 'auditoria', component: AuditoriaListaComponent }
     ]
   },
   {

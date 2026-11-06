@@ -48,6 +48,59 @@ def autorizado_para_estudiante(estudiante, perfil):
             'rut': autorizacion.rut, 'perfil': perfil, 'autorizacion': autorizacion}
 
 
+def ruts_inspectores():
+    from .models import PerfilDelegado
+    return {
+        normalizar_rut(rut)
+        for rut in PerfilDelegado.objects.filter(tipo_delegado='inspector').values_list('rut', flat=True)
+    }
+
+
+def personas_autorizadas_a_mostrar(estudiante):
+    """Quienes pueden retirar al estudiante además de su apoderado. Un inspector nunca es uno de ellos."""
+    inspectores = ruts_inspectores()
+    personas = []
+    vistos = set()
+    registros = [(item.nombre, item.rut) for item in estudiante.personas_autorizadas.filter(activa=True)]
+    registros.append((estudiante.persona_autorizada, estudiante.rut_persona_autorizada))
+    for nombre, rut in registros:
+        rut_normalizado = normalizar_rut(rut)
+        if nombre and rut_normalizado not in inspectores and rut_normalizado not in vistos:
+            personas.append({'nombre': nombre, 'rut': rut or ''})
+            vistos.add(rut_normalizado)
+    return personas
+
+
+def inspectores_de(estudiante):
+    """Nombres de los inspectores responsables del colegio o sede del estudiante."""
+    from .models import DelegadoSede, PerfilDelegado
+    nombres = []
+    inspectores = PerfilDelegado.objects.filter(
+        tipo_delegado='inspector', colegio_id=estudiante.colegio_id,
+    ).select_related('usuario')
+    for perfil in inspectores:
+        sedes = DelegadoSede.objects.filter(delegado=perfil, activo=True)
+        if not sedes.exists() or sedes.filter(sede_id=estudiante.sede_id).exists():
+            nombres.append(perfil.usuario.get_full_name() or perfil.usuario.email)
+    return nombres
+
+
+def estudiantes_autorizados_de(perfil):
+    """Estudiantes de una persona autorizada; se compara por RUT porque el vínculo al perfil puede faltar."""
+    from .models import Estudiante, PersonaAutorizada
+    rut = normalizar_rut(perfil.rut)
+    ids = {
+        item.estudiante_id for item in PersonaAutorizada.objects.filter(activa=True)
+        if item.perfil_delegado_id == perfil.id or (rut and normalizar_rut(item.rut) == rut)
+    }
+    if rut:
+        ids |= {
+            estudiante.id for estudiante in Estudiante.objects.exclude(rut_persona_autorizada__isnull=True)
+            if normalizar_rut(estudiante.rut_persona_autorizada) == rut
+        }
+    return Estudiante.objects.filter(id__in=ids)
+
+
 def perfiles_receptores_autorizados(estudiante):
     from .models import DelegadoSede, PerfilDelegado
     perfiles = []

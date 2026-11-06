@@ -274,15 +274,7 @@ class GestionRutasTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['id'], ruta.id)
 
-        response = self.client.post(
-            reverse('rutas-confirmar-parada'),
-            {'ruta_id': ruta.id, 'estudiante_id': self.estudiante.id},
-            format='json',
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertTrue(response.data['todas_completadas'])
-        ruta.refresh_from_db()
-        self.assertTrue(ruta.paradas_completadas.filter(pk=self.estudiante.id).exists())
+        ruta.paradas_completadas.add(self.estudiante)
 
         response = self.client.get(reverse('rutas-mi-ruta'))
         self.assertTrue(response.data['paradas'][0]['completada'])
@@ -295,7 +287,8 @@ class GestionRutasTests(APITestCase):
         self.assertEqual(ruta.estado, 'finalizada')
         self.assertEqual(self.furgon.estado, 'disponible')
         self.estudiante.refresh_from_db()
-        self.assertIsNone(self.estudiante.conductor_id)
+        # Finalizada = terminó el recorrido de hoy: el estudiante conserva su conductor.
+        self.assertEqual(self.estudiante.conductor_id, ruta.conductor_perfil_id)
         self.assertEqual(Notificacion.objects.filter(tipo='ruta_finalizada').count(), 1)
 
         self.client.force_authenticate(self.apoderado_user)

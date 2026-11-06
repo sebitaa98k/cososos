@@ -12,6 +12,13 @@ import {
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
+/** Bandeja de avisos de cada rol; el conductor ve los suyos en su ruta activa. */
+export function rutaNotificaciones(rol?: string | null): string {
+  if (rol === 'delegado') return '/delegado/notificaciones';
+  if (rol === 'conductor') return '/conductor/ruta-activa';
+  return '/apoderado/notificaciones';
+}
+
 @Injectable({ providedIn: 'root' })
 export class PushNotificationService {
   private apiUrl = environment.apiUrl;
@@ -97,7 +104,7 @@ export class PushNotificationService {
 
     this.listeners.push(await this.pushNotifications.addListener(
       'pushNotificationActionPerformed',
-      (_action: ActionPerformed) => this.router.navigate(['/apoderado/notificaciones'])
+      (_action: ActionPerformed) => this.router.navigate([rutaNotificaciones(this.authService.getUsuario()?.rol)])
     ));
   }
 

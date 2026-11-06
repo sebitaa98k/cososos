@@ -607,6 +607,10 @@
   gap: 9px;
 }
 
+.secondary-actions.single-action {
+  grid-template-columns: 1fr;
+}
+
 .secondary-action {
   background: white;
 
@@ -783,6 +787,36 @@
   }
 }
 
+.stop-action {
+  width: 100%;
+  min-height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  margin-top: 10px;
+
+  border: 1px solid #a7d8d2;
+  border-radius: 12px;
+
+  background: white;
+
+  color: var(--verde-rutas);
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.stop-action ion-icon {
+  font-size: 16px;
+}
+
 .stop-content p {
   margin: 4px 0 5px;
 
@@ -791,7 +825,19 @@
   font-size: 10px;
 }
 
+.finish-hint {
+  margin: 0 0 8px;
+
+  color: var(--texto-secundario);
+
+  font-size: 11px;
+
+  text-align: center;
+}
+
 .receiver-small {
+  display: block;
+
   color: var(--texto-secundario);
 
   font-size: 9px;
@@ -903,12 +949,12 @@
   font-size: 0.92rem;
 }
 
-.route-pin {
+:host ::ng-deep .route-pin {
   background: transparent;
   border: none;
 }
 
-.route-pin span {
+:host ::ng-deep .route-pin span {
   display: grid;
   place-items: center;
   width: 34px;
@@ -922,12 +968,17 @@
   font-weight: 800;
 }
 
-.route-pin span > * {
+:host ::ng-deep .route-pin span > * {
   transform: rotate(45deg);
 }
 
-.school-pin span,
-.van-pin span {
+:host ::ng-deep .done-pin span {
+  background: #9aa5a2;
+  opacity: 0.8;
+}
+
+:host ::ng-deep .school-pin span,
+:host ::ng-deep .van-pin span {
   transform: none;
   border-radius: 50%;
   background: #0d4d47;
@@ -975,6 +1026,12 @@
   }
 }
 
+.action-note {
+  margin: 8px 2px 0;
+  color: var(--texto-secundario);
+  font-size: 13px;
+}
+
 .absent-action {
   display: flex;
   align-items: center;
@@ -982,6 +1039,7 @@
   gap: 8px;
   width: 100%;
   margin-top: 10px;
+  margin-bottom: 14px;
   padding: 12px;
   border: 1px solid #fcd34d;
   border-radius: 14px;
@@ -1017,4 +1075,10 @@
   margin-top: 4px;
   font-size: 0.78rem;
   color: #92400e;
+}
+
+.notify-action {
+  border-color: var(--verde-rutas);
+  background: #ffffff;
+  color: var(--verde-rutas);
 }

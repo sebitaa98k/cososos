@@ -143,7 +143,7 @@ class IntegrationCorrectionsTests(TestCase):
         self.assertIn('colegio_id', response.data['errors'])
         self.assertFalse(Usuario.objects.filter(email='delegado-invalido@example.com').exists())
 
-    def test_ruta_finalizada_no_mantiene_asignacion_operacional(self):
+    def test_ruta_finalizada_mantiene_la_asignacion(self):
         conductor_user = Usuario.objects.create_user(
             username='asignacion-conductor@example.com', email='asignacion-conductor@example.com',
             password='Password123!', rol='conductor', colegio=self.colegio_a,
@@ -156,10 +156,8 @@ class IntegrationCorrectionsTests(TestCase):
             conductor_perfil=conductor, estado='finalizada',
         )
         ruta.estudiantes.add(self.estudiante_a)
-        self.estudiante_a.conductor = conductor
-        self.estudiante_a.save(update_fields=['conductor'])
-
+        # Finalizada solo indica que el recorrido de hoy terminó; mañana se vuelve a iniciar.
         sincronizar_conductor_de_estudiantes([self.estudiante_a.id])
         self.estudiante_a.refresh_from_db()
-        self.assertIsNone(self.estudiante_a.conductor_id)
-        self.assertFalse(estudiantes_del_conductor(conductor).filter(pk=self.estudiante_a.id).exists())
+        self.assertEqual(self.estudiante_a.conductor_id, conductor.id)
+        self.assertTrue(estudiantes_del_conductor(conductor).filter(pk=self.estudiante_a.id).exists())

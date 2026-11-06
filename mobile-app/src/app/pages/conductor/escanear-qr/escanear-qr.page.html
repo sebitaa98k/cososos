@@ -41,7 +41,13 @@
         <div class="loading-consulting-card">
           <ion-icon name="shield-checkmark-outline"></ion-icon>
           <h3>Validación institucional de abordaje</h3>
-          <p>Escanea el QR temporal del delegado o inspector del colegio para validar al estudiante seleccionado.</p>
+          <p>Escanea el QR del inspector del colegio para validar la subida del estudiante.</p>
+        </div>
+      } @else if (modoEntregaDomicilio) {
+        <div class="loading-consulting-card">
+          <ion-icon name="person-outline"></ion-icon>
+          <h3>Entrega en el domicilio</h3>
+          <p>Escanea el QR del apoderado o de la persona autorizada que recibe al estudiante.</p>
         </div>
       } @else if (recepcionInstitucionalRequerida) {
         <div class="loading-consulting-card">
@@ -63,11 +69,21 @@
 
           </div>
 
-          <button type="button" class="flash-btn" (click)="toggleFlash()">
+          <div class="camera-buttons">
 
-            <ion-icon [name]="flashEncendido ? 'flash-outline' : 'flash-off-outline'"></ion-icon>
+            <button type="button" class="flash-btn" title="Cambiar cámara" aria-label="Cambiar cámara" [disabled]="cargandoCamara" (click)="alternarCamara()">
 
-          </button>
+              <ion-icon name="camera-reverse-outline"></ion-icon>
+
+            </button>
+
+            <button type="button" class="flash-btn" title="Linterna" aria-label="Linterna" (click)="toggleFlash()">
+
+              <ion-icon [name]="flashEncendido ? 'flash-outline' : 'flash-off-outline'"></ion-icon>
+
+            </button>
+
+          </div>
 
         </div>
 
@@ -127,70 +143,6 @@
         }
 
       </div>
-
-
-      <!-- =========================
-           BOTONES DE PRUEBA RÁPIDA (SIMULADOR)
-      ========================== -->
-      @if (false) {
-      <div class="simulation-section">
-
-        <div class="sim-header">
-
-          <span class="sim-label">PRUEBAS Y SIMULACIÓN</span>
-
-          <h3>Probador Rápido de QR</h3>
-
-        </div>
-
-        <div class="sim-buttons">
-
-          <button type="button" class="sim-btn apoderado" (click)="simularEscaneoApoderado()">
-
-            <span class="sim-icon">👤</span>
-
-            <div class="sim-text">
-
-              <strong>Escanear QR Apoderado / Delegado</strong>
-
-              <span>Carlos Pérez · RUT 15.432.890-K</span>
-
-            </div>
-
-          </button>
-
-          <button type="button" class="sim-btn estudiante" (click)="simularEscaneoEstudiante()">
-
-            <span class="sim-icon">🎓</span>
-
-            <div class="sim-text">
-
-              <strong>Escanear QR Estudiante (Abordaje)</strong>
-
-              <span>Lucía Pérez · Colegio San José</span>
-
-            </div>
-
-          </button>
-
-          <button type="button" class="sim-btn expirado" (click)="simularEscaneoExpirado()">
-
-            <span class="sim-icon">⚠️</span>
-
-            <div class="sim-text">
-
-              <strong>Probar QR Expirado</strong>
-
-              <span>Simula un QR vencido (+5 min)</span>
-
-            </div>
-
-          </button>
-
-        </div>
-
-      </div>
-      }
 
 
       <!-- INGRESO MANUAL -->
@@ -254,9 +206,9 @@
 
           <div>
 
-            <h2>{{ qrEsValido ? (modoValidacionInstitucional ? 'VALIDACIÓN INSTITUCIONAL' : (entregaInstitucional ? 'RECEPCIÓN INSTITUCIONAL' : (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO'))) : 'CÓDIGO QR NO VÁLIDO' }}</h2>
+            <h2>{{ qrEsValido ? (validandoInstitucional ? 'VALIDACIÓN INSTITUCIONAL' : (entregaInstitucional ? 'RECEPCIÓN INSTITUCIONAL' : (modoEntregaMultiple ? 'RECEPCIÓN DE ESTUDIANTES' : 'QR VÁLIDO Y VERIFICADO'))) : 'CÓDIGO QR NO VÁLIDO' }}</h2>
 
-            <p>{{ qrEsValido ? (modoValidacionInstitucional ? 'Revisa los datos y confirma el abordaje del estudiante' : (entregaInstitucional ? 'Confirma la recepción de todos los estudiantes a bordo' : (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado'))) : errorValidacion }}</p>
+            <p>{{ qrEsValido ? (validandoInstitucional ? 'Revisa los datos y confirma el abordaje del estudiante' : (entregaInstitucional ? 'Confirma la recepción de todos los estudiantes a bordo' : (modoEntregaMultiple ? 'Selecciona los estudiantes a entregar a la persona' : 'Detalles del estudiante escaneado'))) : errorValidacion }}</p>
 
           </div>
 
@@ -311,7 +263,7 @@
 
                     <ion-icon name="people-outline"></ion-icon>
 
-                    <h4>{{ modoValidacionInstitucional ? 'Estudiante seleccionado' : (entregaInstitucional ? 'Estudiantes que recibirá' : 'Estudiantes autorizados') }}</h4>
+                    <h4>{{ modoValidacionInstitucional ? 'Estudiante seleccionado' : (abordajeAutorizado ? 'Estudiantes que suben' : (entregaInstitucional ? 'Estudiantes que recibirá' : 'Estudiantes autorizados')) }}</h4>
 
                     <span class="count-badge">{{ estudiantesEntrega.length }}</span>
 
@@ -418,7 +370,7 @@
 
                 <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
 
-                {{ modoValidacionInstitucional ? 'Confirmar abordaje institucional' : 'Confirmar Recepción (' + totalSeleccionadosCount + ' Estudiantes)' }}
+                {{ modoValidacionInstitucional ? 'Confirmar abordaje institucional' : (abordajeAutorizado ? 'Confirmar subida (' + totalSeleccionadosCount + ')' : 'Confirmar Recepción (' + totalSeleccionadosCount + ' Estudiantes)') }}
 
               </ion-button>
 
@@ -450,74 +402,9 @@
 
                 <div class="subject-text">
 
-                  <h3>{{ qrEscaneado.nombre_estudiante || qrEscaneado.nombre }}</h3>
+                  <h3>QR de estudiante firmado</h3>
 
-                  <p>RUT: <strong>{{ qrEscaneado.rut_estudiante || qrEscaneado.rut }}</strong></p>
-
-                </div>
-
-              </div>
-
-
-              <div class="detail-grid">
-
-                <div class="grid-item" *ngIf="qrEscaneado.colegio">
-
-                  <span class="item-lbl">Colegio:</span>
-
-                  <strong>{{ qrEscaneado.colegio }}</strong>
-
-                </div>
-
-                <div class="grid-item" *ngIf="qrEscaneado.curso">
-
-                  <span class="item-lbl">Curso:</span>
-
-                  <strong>{{ qrEscaneado.curso }}</strong>
-
-                </div>
-
-                <div class="grid-item full" *ngIf="qrEscaneado.apoderado_nombre">
-
-                  <span class="item-lbl">Apoderado Responsable:</span>
-
-                  <strong>{{ qrEscaneado.apoderado_nombre }}</strong>
-
-                </div>
-
-              </div>
-
-
-              <!-- Opciones de Registro -->
-              <div class="action-type-selector">
-
-                <span class="selector-lbl">TIPO DE REGISTRO EN RUTA:</span>
-
-                <div class="action-buttons-group">
-
-                  <button
-                    type="button"
-                    class="type-btn"
-                    [class.selected]="tipoAccion === 'RECEPCION'"
-                    (click)="tipoAccion = 'RECEPCION'">
-
-                    <ion-icon name="bus-outline"></ion-icon>
-
-                    <span>Abordaje (Subida)</span>
-
-                  </button>
-
-                  <button
-                    type="button"
-                    class="type-btn"
-                    [class.selected]="tipoAccion === 'ENTREGA'"
-                    (click)="tipoAccion = 'ENTREGA'">
-
-                    <ion-icon name="person-outline"></ion-icon>
-
-                    <span>Entrega (Bajada)</span>
-
-                  </button>
+                  <p>Al confirmar se verifica que pertenezca a tu ruta y se registra su subida al furgón.</p>
 
                 </div>
 
@@ -547,7 +434,7 @@
 
                 <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
 
-                Confirmar Registro de {{ tipoAccion === 'RECEPCION' ? 'Abordaje' : 'Entrega' }}
+                Confirmar subida al furgón
 
               </ion-button>
 
@@ -603,7 +490,7 @@
 
             <span>Acción:</span>
 
-            <strong>{{ modoValidacionInstitucional ? 'Abordaje con validación institucional' : (modoEntregaMultiple ? 'Entrega Múltiple a Receptor' : (tipoAccion === 'RECEPCION' ? 'Abordaje al Furgón' : 'Entregado a Apoderado')) }}</strong>
+            <strong>{{ validandoInstitucional ? 'Abordaje con validación institucional' : (modoEntregaMultiple ? 'Entrega Múltiple a Receptor' : 'Abordaje al Furgón') }}</strong>
 
           </div>
 
@@ -631,7 +518,7 @@
 
               <span>Nombre:</span>
 
-              <strong>{{ qrEscaneado?.nombre_estudiante || qrEscaneado?.nombre }}</strong>
+              <strong>{{ estudianteConfirmado || qrEscaneado?.nombre_estudiante || qrEscaneado?.nombre }}</strong>
 
             </div>
 
@@ -641,7 +528,7 @@
 
             <span>Fecha y Hora:</span>
 
-            <strong>{{ fechaActual | date:'dd/MM/yyyy HH:mm' }}</strong>
+            <strong>{{ fechaConfirmacion | date:'dd/MM/yyyy HH:mm' }}</strong>
 
           </div>
 

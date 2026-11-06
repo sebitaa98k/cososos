@@ -113,8 +113,11 @@ export class InicioPage implements OnInit {
           curso: parada.curso || '',
           direccion: parada.direccion || '',
           apoderadoNombre: parada.apoderado_nombre || '',
-          personaAutorizada: parada.persona_autorizada || '',
-          rutPersonaAutorizada: parada.rut_persona_autorizada || '',
+          personaAutorizada: [
+            ...(parada.apoderado_nombre ? [`${parada.apoderado_nombre} (Apoderado)`] : []),
+            ...(parada.personas_autorizadas || []).map((p: any) => `${p.nombre} (Persona autorizada)`),
+          ].join(' · '),
+          rutPersonaAutorizada: '',
           completada: ruta.estado === 'en_ruta' && !!parada.completada,
           noAsiste: parada.estado === 'no_asiste'
         }));

@@ -107,6 +107,8 @@ def bloqueo_tramo(estudiante, tramo, fecha, rutas=None):
         if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
             return f'{nombre} ya está en el furgón.'
         if ruta.estado == 'en_ruta' and ruta.estudiantes_ausentes.filter(pk=estudiante.pk).exists():
+            if tramo == 'vuelta':
+                return 'El conductor ya registró que no subió al furgón.'
             return 'El conductor ya pasó por el domicilio y registró que no se presentó.'
     return None
 

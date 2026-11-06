@@ -114,6 +114,24 @@ ion-content { --background: var(--fondo); }
   align-items: center;
   justify-content: center;
 
+  .switch-camera-btn {
+    position: absolute;
+    z-index: 6;
+    top: 12px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 22px;
+    cursor: pointer;
+    &:disabled { opacity: 0.5; }
+  }
   .video-feed { width: 100%; height: 100%; object-fit: cover; &.hidden { display: none; } }
   .biometric-grid { display: none; }
   .scan-beam { position: absolute; z-index: 5; left: 14%; right: 14%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(15, 118, 110, 0.85), transparent); box-shadow: 0 0 10px rgba(15, 118, 110, 0.35); animation: scanAnimation 2.5s ease-in-out infinite alternate; }

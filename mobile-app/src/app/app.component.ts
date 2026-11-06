@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -11,8 +11,12 @@ import {
   IonMenuToggle,
   IonIcon,
   ToastController,
-  MenuController
+  MenuController,
+  NavController,
+  Platform
 } from '@ionic/angular/standalone';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { addIcons } from 'ionicons';
 import {
   documentTextOutline,
@@ -30,9 +34,10 @@ import {
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from './services/auth.service';
-import { PushNotificationService } from './services/push-notification.service';
+import { PushNotificationService, rutaNotificaciones } from './services/push-notification.service';
 import { NotificationService, NotificacionItem } from './services/notification.service';
 import { FeedbackService, FeedbackType } from './services/feedback.service';
+import { rutaInicioDe } from './guards/auth.guard';
 
 interface BottomNavItem {
   label: string;
@@ -47,6 +52,7 @@ const BOTTOM_NAV_BY_ROLE: Record<string, BottomNavItem[]> = {
     { label: 'Inicio', icon: 'home-outline', route: '/delegado/inicio', exact: true },
     { label: 'Ruta', icon: 'navigate-outline', route: '/delegado/seguimiento' },
     { label: 'Mi QR', icon: 'qr-code-outline', route: '/delegado/mi-qr' },
+    { label: 'Avisos', icon: 'notifications-outline', route: '/delegado/notificaciones', variant: 'notifications' },
     { label: 'Perfil', icon: 'person-outline', route: '/delegado/perfil' }
   ],
   apoderado: [
@@ -84,6 +90,7 @@ const BOTTOM_NAV_BY_ROLE: Record<string, BottomNavItem[]> = {
 })
 export class AppComponent implements OnInit, OnDestroy {
 
+  @ViewChild(IonRouterOutlet) private routerOutlet?: IonRouterOutlet;
   private alertSub?: Subscription;
 
   constructor(
@@ -94,7 +101,9 @@ export class AppComponent implements OnInit, OnDestroy {
     private router: Router,
     private toastController: ToastController,
     private feedback: FeedbackService,
-    private menuController: MenuController
+    private menuController: MenuController,
+    private navController: NavController,
+    private platform: Platform
   ) {
     addIcons({
       documentTextOutline,
@@ -113,6 +122,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.configurarBotonVolver();
+
     if (this.estaAutenticado) {
       this.pushNotificationService.inicializarPushNotifications();
       this.notificationService.iniciarPolling();
@@ -131,6 +142,28 @@ export class AppComponent implements OnInit, OnDestroy {
       this.alertSub.unsubscribe();
     }
     this.notificationService.detenerPolling();
+  }
+
+  /**
+   * Botón físico de Android: desde la pantalla principal minimiza la app en vez de
+   * llegar al login. Los menús y ventanas abiertas se atienden antes (mayor prioridad).
+   */
+  private configurarBotonVolver(): void {
+    if (!Capacitor.isNativePlatform()) return;
+
+    // Sin un listener, Android usa el historial del WebView, que incluye el login.
+    void App.addListener('backButton', () => {});
+    this.platform.backButton.subscribeWithPriority(10, procesarSiguiente => {
+      const ruta = this.router.url.split('?')[0].split('#')[0];
+      const destino = this.estaAutenticado ? rutaInicioDe(this.usuario?.rol) : '/home';
+      if (ruta === destino) {
+        void App.minimizeApp();
+      } else if (this.routerOutlet?.canGoBack()) {
+        procesarSiguiente();
+      } else {
+        void this.navController.navigateRoot(destino, { animationDirection: 'back' });
+      }
+    });
   }
 
   get usuario(): Usuario | null {
@@ -170,7 +203,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.authService.logout();
     await this.menuController.close('main-menu');
     await this.mostrarToast('Has cerrado sesión correctamente.', 'success');
-    this.router.navigate(['/login'], { replaceUrl: true });
+    await this.navController.navigateRoot('/login');
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {
@@ -189,7 +222,7 @@ export class AppComponent implements OnInit, OnDestroy {
         {
           text: 'Ver',
           handler: () => {
-            this.router.navigate(['/apoderado/notificaciones']);
+            this.router.navigate([rutaNotificaciones(this.usuario?.rol)]);
           }
         }
       ]

@@ -26,6 +26,8 @@ export interface Estudiante {
   direccion_alternativa?: string;
   persona_autorizada?: string;
   rut_persona_autorizada?: string;
+  /** Quienes pueden retirarlo además del apoderado; no incluye inspectores. */
+  personas_autorizadas?: { nombre: string; rut: string }[];
   foto?: string;
   tiene_foto?: boolean;
   tiene_biometria?: boolean;

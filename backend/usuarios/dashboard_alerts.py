@@ -3,10 +3,13 @@ import math
 
 from django.db.models import Exists, OuterRef
 
-from .models import PersonaAutorizada, Ruta
+from .models import Ruta
 
 
-ESTADOS_RUTA_OPERACIONAL = ('activa', 'en_ruta')
+from .asignaciones import ESTADOS_RUTA_VIGENTE
+
+# Una ruta finalizada hoy sigue teniendo conductor asignado.
+ESTADOS_RUTA_OPERACIONAL = ESTADOS_RUTA_VIGENTE
 EMBEDDING_FACIAL_DIMENSION = 128
 
 
@@ -32,27 +35,15 @@ def anotar_estado_alertas_estudiantes(queryset):
         estado__in=ESTADOS_RUTA_OPERACIONAL,
         conductor_perfil__isnull=False,
     )
-    autorizados_activos = PersonaAutorizada.objects.filter(
-        estudiante=OuterRef('pk'),
-        colegio_id=OuterRef('colegio_id'),
-        activa=True,
-    )
     return queryset.annotate(
         tiene_conductor_operacional=Exists(rutas_operacionales),
-        tiene_persona_autorizada_activa=Exists(autorizados_activos),
     )
 
 
 def datos_entrega_completos(estudiante):
-    tiene_autorizado = getattr(estudiante, 'tiene_persona_autorizada_activa', None)
-    if tiene_autorizado is None:
-        tiene_autorizado = estudiante.personas_autorizadas.filter(
-            activa=True,
-            colegio_id=estudiante.colegio_id,
-        ).exists()
+    # La persona autorizada es opcional: el apoderado siempre puede recibir al estudiante.
     return bool(
-        tiene_autorizado
-        and (estudiante.direccion_principal or '').strip()
+        (estudiante.direccion_principal or '').strip()
         and estudiante.ubicacion_confirmada
         and estudiante.latitud is not None
         and estudiante.longitud is not None

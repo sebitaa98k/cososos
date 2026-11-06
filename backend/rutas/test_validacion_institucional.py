@@ -11,6 +11,7 @@ from usuarios.models import (
     PerfilApoderado,
     PerfilConductor,
     PerfilDelegado,
+    PersonaAutorizada,
     RegistroAbordaje,
     Ruta,
     Sede,
@@ -123,6 +124,119 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
         self.assertEqual(registro.metodo_validacion, 'validacion_institucional')
         self.assertIsNotNone(registro.abordado_en)
 
+    def test_vuelta_rechaza_el_qr_del_estudiante(self):
+        self.ruta.estado = 'en_ruta'
+        self.ruta.save(update_fields=['estado', 'updated_at'])
+        self.client.force_authenticate(self.apoderado.usuario)
+        generado = self.client.post(
+            '/api/rutas/generar-qr-entrega/',
+            {'estudiante_id': self.estudiante.id, 'proposito': 'abordaje'}, format='json',
+        )
+        self.client.force_authenticate(self.conductor_user)
+        respuesta = self.client.post(
+            '/api/rutas/escanear-qr/', {'qr_payload': generado.data['qr_payload']}, format='json',
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('inspector', respuesta.data['message'])
+        self.assertFalse(self.ruta.estudiantes_abordados.exists())
+
+    def _felipe(self, *estudiantes):
+        usuario = Usuario.objects.create_user(
+            username='felipe@example.com', email='felipe@example.com', password='Password123!',
+            rol='delegado', first_name='Felipe',
+        )
+        perfil = PerfilDelegado.objects.create(usuario=usuario, rut='21900121-1', tipo_delegado='autorizado')
+        for estudiante in estudiantes:
+            PersonaAutorizada.objects.create(
+                estudiante=estudiante, apoderado=self.apoderado, colegio=self.colegio,
+                nombre='Felipe', rut='21900121-1',
+            )
+        return usuario, perfil
+
+    def _segundo_estudiante(self):
+        otro = Estudiante.objects.create(
+            apoderado=self.apoderado, colegio=self.colegio, nombre='Beto', apellido='Dos',
+            rut='77.777.777-7', fecha_nacimiento=date(2015, 1, 1), curso='5 basico',
+            direccion_principal='Otra 456',
+        )
+        self.ruta.estudiantes.add(otro)
+        return otro
+
+    def _en_ruta(self, sentido):
+        self.ruta.sentido = sentido
+        self.ruta.estado = 'en_ruta'
+        self.ruta.save(update_fields=['sentido', 'estado', 'updated_at'])
+
+    def _qr_de(self, usuario, estudiante=None):
+        self.client.force_authenticate(usuario)
+        datos = {'estudiante_id': estudiante.id} if estudiante else {}
+        respuesta = self.client.post('/api/rutas/generar-qr-entrega/', datos, format='json')
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        self.client.force_authenticate(self.conductor_user)
+        return respuesta.data['qr_payload']
+
+    def _confirmar_autorizado(self, qr, *estudiantes):
+        return self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'estudiante_ids': [est.id for est in estudiantes], 'qr_payload': qr}, format='json',
+        )
+
+    def test_un_solo_qr_de_la_persona_autorizada_sirve_en_ambos_sentidos(self):
+        usuario, perfil = self._felipe(self.estudiante)
+
+        self._en_ruta('hacia_colegio')
+        qr = self._qr_de(usuario, self.estudiante)
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
+        self.assertTrue(consulta.data['abordaje_autorizado'])
+        self.assertEqual(self._confirmar_autorizado(qr, self.estudiante).status_code, 200)
+        self.assertTrue(self.ruta.estudiantes_abordados.filter(pk=self.estudiante.pk).exists())
+        self.assertFalse(self.ruta.estudiantes_entregados.exists())
+        self.assertEqual(RegistroAbordaje.objects.get().delegado, perfil)
+
+        self.ruta.sentido = 'desde_colegio'
+        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        qr = self._qr_de(usuario, self.estudiante)
+        respuesta = self._confirmar_autorizado(qr, self.estudiante)
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertTrue(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+
+    def test_qr_general_con_varios_estudiantes_solo_sirve_en_la_ida(self):
+        otro = self._segundo_estudiante()
+        usuario, _ = self._felipe(self.estudiante, otro)
+
+        self._en_ruta('hacia_colegio')
+        qr = self._qr_de(usuario)
+        self.assertEqual(self._confirmar_autorizado(qr, self.estudiante, otro).status_code, 200)
+        self.assertEqual(self.ruta.estudiantes_abordados.count(), 2)
+
+        self.ruta.sentido = 'desde_colegio'
+        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        general = self._qr_de(usuario)
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': general}, format='json')
+        self.assertEqual(consulta.status_code, 400)
+        self.assertEqual(self._confirmar_autorizado(general, self.estudiante).status_code, 400)
+
+        individual = self._qr_de(usuario, otro)
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': individual}, format='json')
+        self.assertEqual([item['id'] for item in consulta.data['estudiantes']], [otro.id])
+        self.assertEqual(self._confirmar_autorizado(individual, otro).status_code, 200)
+        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+
+    def test_persona_autorizada_no_genera_qr_de_un_estudiante_ajeno(self):
+        usuario, _ = self._felipe()
+        self.client.force_authenticate(usuario)
+        respuesta = self.client.post(
+            '/api/rutas/generar-qr-entrega/', {'estudiante_id': self.estudiante.id}, format='json',
+        )
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_lista_estudiantes_de_persona_autorizada_sin_vinculo_al_perfil(self):
+        usuario, _ = self._felipe(self.estudiante)
+        self.assertFalse(PersonaAutorizada.objects.exclude(perfil_delegado=None).exists())
+        self.client.force_authenticate(usuario)
+        respuesta = self.client.get('/api/delegados/estudiantes/')
+        self.assertEqual([item['id'] for item in respuesta.data], [self.estudiante.id])
+
     def test_qr_vencido_es_rechazado(self):
         qr = self.generar_qr()
         CodigoQREntrega.objects.update(expira_en=timezone.now() - timedelta(seconds=1))
@@ -172,6 +286,18 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
 
         self.assertEqual(respuesta.status_code, 403)
         self.assertFalse(RegistroAbordaje.objects.exists())
+
+    def test_validacion_funciona_en_cada_recorrido_de_la_ruta(self):
+        self.assertEqual(self.confirmar(self.generar_qr()).status_code, 200)
+
+        # Al finalizar se vacían los abordados; el registro anterior queda como historial.
+        self.ruta.estudiantes_abordados.clear()
+        respuesta = self.confirmar(self.generar_qr())
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertEqual(RegistroAbordaje.objects.filter(
+            ruta=self.ruta, estudiante=self.estudiante
+        ).count(), 2)
 
     def test_abordaje_duplicado_es_rechazado_sin_consumir_nuevo_qr(self):
         self.assertEqual(self.confirmar(self.generar_qr()).status_code, 200)

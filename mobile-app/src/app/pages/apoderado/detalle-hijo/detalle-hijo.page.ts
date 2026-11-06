@@ -27,6 +27,7 @@ import {
   createOutline,
   bookOutline,
   cameraOutline,
+  cameraReverseOutline,
   closeOutline,
   addOutline,
   trashOutline
@@ -43,6 +44,7 @@ import {
   UbicacionSeleccionada
 } from '../../../components/selector-ubicacion/selector-ubicacion.component';
 import { extraerNumeracion } from '../../../utils/direccion.util';
+import { restriccionOtraCamara } from '../../../utils/camara.util';
 
 addIcons({
   schoolOutline,
@@ -58,6 +60,7 @@ addIcons({
   createOutline,
   bookOutline,
   cameraOutline,
+  cameraReverseOutline,
   closeOutline,
   addOutline,
   trashOutline
@@ -108,7 +111,7 @@ export class DetalleHijoPage implements OnInit {
     private estudianteService: EstudianteService,
     private feedback: FeedbackService
   ) {
-      addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline,closeOutline,cameraOutline});}
+      addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline,closeOutline,cameraOutline, cameraReverseOutline});}
 
 
   ngOnInit() {
@@ -314,18 +317,19 @@ export class DetalleHijoPage implements OnInit {
     });
   }
 
-  async abrirCamara(deviceId?: string): Promise<void> {
+  async abrirCamara(deviceId?: string, restriccion?: MediaTrackConstraints): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) {
       await this.mostrarToast('El navegador no permite acceder a la cámara. Abre la app desde localhost o una conexión segura.', 'danger');
       return;
     }
 
     try {
+      // Android no abre una cámara mientras otra sigue activa.
+      this.flujoCamara?.getTracks().forEach((track) => track.stop());
       const nuevoFlujo = await navigator.mediaDevices.getUserMedia({
-        video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' },
+        video: restriccion ?? (deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }),
         audio: false
       });
-      this.flujoCamara?.getTracks().forEach((track) => track.stop());
       this.flujoCamara = nuevoFlujo;
       this.camaraAbierta = true;
       this.camarasDisponibles = (await navigator.mediaDevices.enumerateDevices())
@@ -342,6 +346,15 @@ export class DetalleHijoPage implements OnInit {
       this.cerrarCamara();
       await this.mostrarToast('No se pudo abrir la cámara. Revisa el permiso del navegador y que iVCam esté activo.', 'danger');
     }
+  }
+
+  async alternarCamara(): Promise<void> {
+    const restriccion = await restriccionOtraCamara(this.flujoCamara?.getVideoTracks()[0]);
+    if (!restriccion) {
+      await this.mostrarToast('Este dispositivo tiene una sola cámara.', 'warning');
+      return;
+    }
+    await this.abrirCamara(undefined, restriccion);
   }
 
   cambiarCamara(event: Event): void {

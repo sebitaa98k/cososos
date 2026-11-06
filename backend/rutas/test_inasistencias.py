@@ -171,6 +171,7 @@ class InasistenciaApoderadoTests(APITestCase):
 
     def test_no_se_puede_avisar_la_ida_si_el_recorrido_de_hoy_ya_termino(self):
         self.iniciar_ida()
+        self.ida.paradas_completadas.set(self.ida.estudiantes.all())
         self.client.post('/api/rutas/finalizar/', {'ruta_id': self.ida.id}, format='json')
         respuesta = self.avisar(self.juan, self.apoderado_juan, tramo='ida')
         self.assertEqual(respuesta.status_code, 400)

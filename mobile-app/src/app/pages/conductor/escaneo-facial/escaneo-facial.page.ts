@@ -11,11 +11,13 @@ import {
   IonIcon,
   IonToast
 } from '@ionic/angular/standalone';
+import { restriccionOtraCamara } from '../../../utils/camara.util';
 import { addIcons } from 'ionicons';
 import {
   menuOutline,
   scanOutline,
   cameraOutline,
+  cameraReverseOutline,
   checkmarkCircleOutline,
   alertCircleOutline,
   personOutline,
@@ -34,6 +36,7 @@ addIcons({
   menuOutline,
   scanOutline,
   cameraOutline,
+  cameraReverseOutline,
   checkmarkCircleOutline,
   alertCircleOutline,
   personOutline,
@@ -65,6 +68,7 @@ export interface ResultadoFacial {
   evento_registrado?: boolean;
   requiere_verificacion_alternativa?: boolean;
   abordaje?: ResultadoAbordaje;
+  entrega?: { estudiante_nombre: string; mensaje: string };
 }
 
 export interface ResultadoAbordaje {
@@ -79,6 +83,7 @@ export interface ResultadoAbordaje {
 
 // Tiempo que se muestra "Juan subió" antes de volver solo a la ruta.
 const ESPERA_VOLVER_MS = 3500;
+const VIDEO_FACIAL: MediaTrackConstraints = { width: { ideal: 640 }, height: { ideal: 480 } };
 
 @Component({
   selector: 'app-escaneo-facial',
@@ -116,10 +121,13 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   colorToast: string = 'success';
 
   private stream: MediaStream | null = null;
+  private restriccionCamara: MediaTrackConstraints = { ...VIDEO_FACIAL, facingMode: 'environment' };
   private volverTimer?: ReturnType<typeof setTimeout>;
   readonly rutaId: number | null;
   readonly estudianteId: number | null;
   readonly estudianteNombre: string;
+  /** La ruta activa ya definió la acción según el estado del estudiante. */
+  readonly accionDefinida: boolean;
 
   constructor(
     private router: Router,
@@ -131,6 +139,9 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.rutaId = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
     this.estudianteId = Number.isInteger(estudianteId) && estudianteId > 0 ? estudianteId : null;
     this.estudianteNombre = this.route.snapshot.queryParamMap.get('estudiante_nombre') || '';
+    const modo = this.route.snapshot.queryParamMap.get('modo');
+    this.accionDefinida = modo === 'abordar' || modo === 'entregar';
+    if (modo === 'entregar') this.tipoAccion = 'entregar';
   }
 
   private get contextoSeleccionado(): { rutaId: number; estudianteId: number } | undefined {
@@ -157,15 +168,21 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.cancelarRegresoAutomatico();
   }
 
+  // Ionic reutiliza la página: el próximo estudiante no debe ver el resultado del anterior.
+  ionViewDidLeave() {
+    this.resetearEscaneo();
+  }
+
   async iniciarCamara() {
+    // ngOnInit e ionViewWillEnter llaman ambos: una segunda cámara dejaría la primera encendida.
+    if (this.cargandoCamara || this.stream) return;
+
     this.cargandoCamara = true;
     this.errorCamara = '';
 
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        this.stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
-        });
+        this.stream = await navigator.mediaDevices.getUserMedia({ video: this.restriccionCamara });
 
         if (this.videoElement && this.videoElement.nativeElement) {
           this.videoElement.nativeElement.srcObject = this.stream;
@@ -181,6 +198,20 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     } finally {
       this.cargandoCamara = false;
     }
+  }
+
+  async alternarCamara() {
+    if (this.cargandoCamara || this.procesandoEscaneo) return;
+
+    const restriccion = await restriccionOtraCamara(this.stream?.getVideoTracks()[0], VIDEO_FACIAL);
+    if (!restriccion) {
+      this.lanzarToast('Este dispositivo tiene una sola cámara.', 'warning');
+      return;
+    }
+    this.restriccionCamara = restriccion;
+    // Android no abre una cámara mientras otra sigue activa.
+    this.detenerCamara();
+    await this.iniciarCamara();
   }
 
   detenerCamara() {
@@ -222,53 +253,12 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.procesandoEscaneo = true;
     this.resultadoBackend = null;
 
-    // En abordaje, un rostro aprobado registra la subida de inmediato (sin pasos extra).
-    if (this.tipoAccion === 'abordar') {
-      this.registrarAbordaje(imagenBase64);
-      return;
-    }
-
-    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, false, this.contextoSeleccionado).subscribe({
-      next: (res: ResultadoFacial) => {
-        this.procesandoEscaneo = false;
-        this.resultadoBackend = res;
-
-        if (res.coincidencia) {
-          this.lanzarToast(`¡Coincidencia biometrica encontrada! (${res.similitud_porcentaje}% similitud)`, 'success');
-        } else {
-          this.lanzarToast(res.mensaje || 'Rostro no identificado.', 'danger');
-        }
-      },
-      error: (err) => {
-        this.procesandoEscaneo = false;
-        console.error('[EscaneoFacial] Error al procesar escaneo biométrico:', err);
-        this.lanzarToast('Error de comunicación con el motor biométrico backend.', 'danger');
-      }
-    });
+    // Un rostro aprobado registra la subida o la entrega de inmediato (sin pasos extra).
+    this.registrarEscaneo(imagenBase64);
   }
 
-  confirmarRegistro() {
-    if (!this.resultadoBackend || !this.resultadoBackend.coincidencia || !this.ultimaCapturaBase64) return;
-
-    this.procesandoEscaneo = true;
-
-    this.notificationService.escaneoFacial(this.ultimaCapturaBase64, this.tipoAccion, true, this.contextoSeleccionado).subscribe({
-      next: (res: ResultadoFacial) => {
-        this.procesandoEscaneo = false;
-        this.confirmado = true;
-        const msg = this.tipoAccion === 'abordar' ? '¡Abordaje verificado y registrado!' : '¡Entrega a persona autorizada verificada y registrada!';
-        this.lanzarToast(msg, 'success');
-      },
-      error: (err) => {
-        this.procesandoEscaneo = false;
-        console.error('[EscaneoFacial] Error al confirmar registro:', err);
-        this.lanzarToast('No se pudo confirmar el registro en el backend.', 'danger');
-      }
-    });
-  }
-
-  private registrarAbordaje(imagenBase64: string) {
-    this.notificationService.escaneoFacial(imagenBase64, 'abordar', true, this.contextoSeleccionado).subscribe({
+  private registrarEscaneo(imagenBase64: string) {
+    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, true, this.contextoSeleccionado).subscribe({
       next: (res: ResultadoFacial) => {
         this.procesandoEscaneo = false;
         this.resultadoBackend = res;
@@ -281,13 +271,17 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
         if (abordaje) {
           const advertencia = abordaje.fuera_de_domicilio || abordaje.tenia_aviso_inasistencia;
           this.lanzarToast(abordaje.mensaje, advertencia ? 'warning' : 'success');
+        } else if (res.entrega) {
+          this.lanzarToast(res.entrega.mensaje, 'success');
+        }
+        if (abordaje || res.entrega) {
           this.volverTimer = setTimeout(() => this.volverARuta(), ESPERA_VOLVER_MS);
         }
       },
       error: (err) => {
         this.procesandoEscaneo = false;
-        console.error('[EscaneoFacial] Error al registrar abordaje:', err);
-        this.lanzarToast(err?.error?.message || 'No se pudo registrar el abordaje.', 'danger');
+        console.error('[EscaneoFacial] Error al registrar el escaneo:', err);
+        this.lanzarToast(err?.error?.message || 'No se pudo registrar el escaneo.', 'danger');
       }
     });
   }
@@ -307,14 +301,18 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   }
 
   usarCodigoQR() {
-    if (!this.rutaId || !this.estudianteId) {
-      this.lanzarToast('Selecciona primero al estudiante desde la ruta activa.', 'warning');
-      return;
-    }
     this.cancelarRegresoAutomatico();
     this.detenerCamara();
+    // En la ida no hay estudiante preseleccionado: el QR indica quién sube.
+    if (!this.rutaId || !this.estudianteId) {
+      this.router.navigate(['/conductor/escanear-qr']);
+      return;
+    }
     this.router.navigate(['/conductor/escanear-qr'], {
-      queryParams: {
+      queryParams: this.tipoAccion === 'entregar' ? {
+        entrega_domicilio: 1,
+        estudiante_id: this.estudianteId,
+      } : {
         validacion_institucional: 1,
         ruta_id: this.rutaId,
         estudiante_id: this.estudianteId,
@@ -325,13 +323,16 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   volverARuta() {
     this.cancelarRegresoAutomatico();
     const abordaje = this.resultadoBackend?.abordaje;
+    const entrega = this.resultadoBackend?.entrega;
     this.router.navigate(['/conductor/ruta-activa'], {
       state: abordaje
         ? {
             avisoAbordaje: abordaje.mensaje,
             fueraDeDomicilio: abordaje.fuera_de_domicilio || !!abordaje.tenia_aviso_inasistencia
           }
-        : {}
+        : entrega
+          ? { avisoAbordaje: entrega.mensaje }
+          : {}
     });
   }
 

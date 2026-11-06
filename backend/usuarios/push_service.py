@@ -45,18 +45,74 @@ def _es_error_token_invalido(exc: Exception) -> bool:
     ))
 
 
+# Eventos del recorrido que también le interesan a quien recibe al estudiante.
+TIPOS_PARA_DELEGADOS = {'ruta_iniciada', 'estudiante_abordo', 'estudiante_llego', 'ruta_finalizada', 'emergencia'}
+
+
+def _delegado_recibe(perfil, tipo, ruta):
+    """
+    El inspector recibe a los estudiantes en el colegio (ida) y la persona autorizada
+    los recibe en casa (vuelta). Las emergencias les llegan a ambos en cualquier tramo.
+    """
+    if tipo not in TIPOS_PARA_DELEGADOS:
+        return False
+    if tipo == 'emergencia':
+        return True
+    if ruta is None:
+        return False
+    sentido_que_recibe = 'hacia_colegio' if perfil.tipo_delegado == 'inspector' else 'desde_colegio'
+    return ruta.sentido == sentido_que_recibe
+
+
+def notificar_delegados(estudiantes, titulo, mensaje, tipo, ruta=None, excluir=None):
+    """
+    Crea una notificación propia para cada delegado (persona autorizada o inspector)
+    que recibe a alguno de los estudiantes, sin duplicar si recibe a varios.
+    `excluir` es el perfil que generó el evento (ej: quien recibió al estudiante).
+    Devuelve la cantidad de delegados notificados.
+    """
+    from .autorizaciones import perfiles_receptores_autorizados
+
+    estudiantes = list(estudiantes)
+    por_perfil = {}
+    for estudiante in estudiantes:
+        try:
+            perfiles = perfiles_receptores_autorizados(estudiante)
+        except Exception as e:
+            logger.error(f"Error buscando delegados del estudiante {estudiante.pk}: {e}")
+            continue
+        for perfil in perfiles:
+            if perfil != excluir and _delegado_recibe(perfil, tipo, ruta):
+                por_perfil.setdefault(perfil.id, (perfil, estudiante))
+
+    for perfil, estudiante in por_perfil.values():
+        try:
+            crear_y_despachar_notificacion_usuario(
+                perfil.usuario, titulo, mensaje, tipo=tipo,
+                estudiante=estudiante if len(estudiantes) == 1 else None,
+            )
+        except Exception as e:
+            logger.error(f"Error notificando al delegado {perfil.pk}: {e}")
+    return len(por_perfil)
+
+
 def crear_y_despachar_notificacion(
     apoderado: Optional[PerfilApoderado],
     titulo: str,
     mensaje: str,
     tipo: str,
-    estudiante: Optional[Estudiante] = None
+    estudiante: Optional[Estudiante] = None,
+    ruta=None,
+    mensaje_delegado: Optional[str] = None,
+    excluir_delegado=None,
 ) -> Optional[Notificacion]:
     """
     1. Registra la notificación en la base de datos de Django para el apoderado (si existe).
     2. Si el estudiante tiene un apoderado no pasado explícitamente, lo recupera de estudiante.apoderado.
-    3. Notifica a los FCMTokens del apoderado y también a la persona delegada autorizada si existe.
-    4. Maneja excepciones para evitar que errores en notificaciones rompan la acción del conductor.
+    3. Notifica a los FCMTokens del apoderado.
+    4. Los delegados que reciben al estudiante obtienen su propia notificación según su rol
+       (ver notificar_delegados); `mensaje_delegado` reemplaza el texto si el del apoderado no aplica.
+    5. Maneja excepciones para evitar que errores en notificaciones rompan la acción del conductor.
     """
     if not apoderado and estudiante and hasattr(estudiante, 'apoderado'):
         apoderado = estudiante.apoderado
@@ -82,19 +138,8 @@ def crear_y_despachar_notificacion(
         except Exception as e:
             logger.error(f"Error despachando FCM Tokens para apoderado: {e}")
 
-    # Notificar también a la persona autorizada (Delegado) si está registrada en el sistema
-    if estudiante and estudiante.rut_persona_autorizada:
-        try:
-            rut_clean = estudiante.rut_persona_autorizada.replace('.', '').replace('-', '').upper()
-            from .models import PerfilDelegado
-            delegados = PerfilDelegado.objects.filter(rut__isnull=False)
-            for del_obj in delegados:
-                if del_obj.rut and del_obj.rut.replace('.', '').replace('-', '').upper() == rut_clean:
-                    del_tokens = FCMToken.objects.filter(usuario=del_obj.usuario, is_active=True)
-                    for t in del_tokens:
-                        despachar_fcm_push(t, titulo, mensaje, tipo, notificacion.id if notificacion else 0)
-        except Exception as e:
-            logger.error(f"Error despachando notificación a delegado: {e}")
+    if estudiante:
+        notificar_delegados([estudiante], titulo, mensaje_delegado or mensaje, tipo, ruta, excluir_delegado)
 
     return notificacion
 
@@ -162,7 +207,8 @@ def notificar_apoderados_de_estudiantes(
     estudiantes: List[Estudiante],
     titulo: str,
     mensaje_template: str,
-    tipo: str
+    tipo: str,
+    ruta=None,
 ):
     """
     Notifica automáticamente a los apoderados de una lista de estudiantes.
@@ -181,7 +227,8 @@ def notificar_apoderados_de_estudiantes(
             titulo=titulo,
             mensaje=mensaje_personalizado,
             tipo=tipo,
-            estudiante=est
+            estudiante=est,
+            ruta=ruta,
         )
         apoderados_procesados.add(apoderado.id)
 
@@ -211,4 +258,9 @@ def notificar_inicio_ruta_agrupado(ruta, estudiantes):
             tipo='ruta_iniciada',
         )
 
+    notificar_delegados(
+        estudiantes, 'Ruta iniciada',
+        f'El furgón de la ruta {ruta.nombre} comenzó su recorrido.',
+        'ruta_iniciada', ruta,
+    )
     return len(grupos)

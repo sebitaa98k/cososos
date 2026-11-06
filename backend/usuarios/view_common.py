@@ -43,10 +43,14 @@ def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
     if rol == 'apoderado':
         return queryset.filter(perfil_apoderado__estudiantes__colegio_id=colegio_id).distinct()
     if rol == 'delegado':
-        # La autorizacion vigente aun se almacena por RUT en Estudiante.
-        ruts = Estudiante.objects.filter(colegio_id=colegio_id).exclude(
+        # Las personas autorizadas no tienen colegio propio: se ubican por el RUT de sus autorizaciones.
+        from .models import PersonaAutorizada
+        ruts = list(Estudiante.objects.filter(colegio_id=colegio_id).exclude(
             rut_persona_autorizada__isnull=True
-        ).exclude(rut_persona_autorizada='').values_list('rut_persona_autorizada', flat=True)
+        ).exclude(rut_persona_autorizada='').values_list('rut_persona_autorizada', flat=True))
+        ruts += PersonaAutorizada.objects.filter(
+            colegio_id=colegio_id, activa=True,
+        ).values_list('rut', flat=True)
         ruts_normalizados = {
             str(rut).replace('.', '').replace('-', '').upper().strip() for rut in ruts
         }

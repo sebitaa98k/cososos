@@ -1,0 +1,167 @@
+<div class="list-page fade-in">
+  <div class="list-header">
+    <div>
+      <h2>Auditoría de recorridos</h2>
+      <p>Historial de cada ruta: alumnos, quién subió, quién recibió, atrasos y emergencias.</p>
+    </div>
+  </div>
+
+  <form class="filtros glass-panel rs-card" (ngSubmit)="cargar()">
+    <label>
+      Desde
+      <input type="date" name="desde" [(ngModel)]="filtros.desde" />
+    </label>
+    <label>
+      Hasta
+      <input type="date" name="hasta" [(ngModel)]="filtros.hasta" />
+    </label>
+    <label class="buscar">
+      Buscar
+      <input type="search" name="buscar" placeholder="Ruta, conductor, alumno o quien recibió" [(ngModel)]="filtros.buscar" />
+    </label>
+    <label class="check">
+      <input type="checkbox" name="soloAtrasos" [(ngModel)]="filtros.soloAtrasos" />
+      Solo con atraso
+    </label>
+    <button type="submit" class="btn-primary rs-btn rs-btn--primary">Filtrar</button>
+    <button type="button" class="btn-limpiar rs-btn rs-btn--secondary" (click)="limpiar()">Limpiar</button>
+  </form>
+
+  @if (!cargando && !error && recorridos.length > 0) {
+    <div class="resumen">
+      <div><strong>{{ recorridos.length }}</strong><span>Recorridos</span></div>
+      <div [class.alerta]="cantidadAtrasados > 0"><strong>{{ cantidadAtrasados }}</strong><span>Con atraso</span></div>
+      <div [class.alerta]="cantidadFaltas > 0"><strong>{{ cantidadFaltas }}</strong><span>Alumnos que no subieron</span></div>
+      <div [class.alerta]="cantidadEmergencias > 0"><strong>{{ cantidadEmergencias }}</strong><span>Emergencias</span></div>
+    </div>
+  }
+
+  <div class="table-card glass-panel rs-card">
+    @if (cargando) {
+      <p class="estado-lista">Cargando...</p>
+    } @else if (error) {
+      <p class="estado-lista error" role="alert">{{ error }}</p>
+    } @else if (recorridos.length === 0) {
+      <p class="estado-lista">No hay recorridos registrados con estos filtros.</p>
+    } @else {
+      <div class="table-responsive rs-table-scroll">
+        <table class="custom-table rs-table rs-table--compact">
+          <thead>
+            <tr>
+              <th class="expand-col"></th>
+              <th>Inicio</th>
+              <th>Término</th>
+              <th>Ruta</th>
+              <th>Sentido</th>
+              @if (variosColegios) {
+                <th>Colegio</th>
+              }
+              <th>Conductor</th>
+              <th>Furgón</th>
+              <th>Alumnos</th>
+              <th>Puntualidad</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (recorrido of recorridos; track recorrido.id) {
+              <tr class="clickable-row" (click)="alternar(recorrido.id)">
+                <td class="expand-col">
+                  <span class="chevron" [class.open]="abiertos.has(recorrido.id)">▶</span>
+                </td>
+                <td>{{ recorrido.iniciado_en ? (recorrido.iniciado_en | date:'dd/MM/yyyy HH:mm') : 'Sin iniciar' }}</td>
+                <td>{{ recorrido.finalizado_en ? (recorrido.finalizado_en | date:'HH:mm') : '—' }}</td>
+                <td class="font-bold">{{ recorrido.nombre_ruta }}</td>
+                <td>{{ textoSentido(recorrido) }}</td>
+                @if (variosColegios) {
+                  <td>{{ recorrido.colegio_nombre }}</td>
+                }
+                <td>{{ recorrido.conductor_nombre || 'Sin conductor' }}</td>
+                <td>{{ recorrido.furgon_patente || '—' }}</td>
+                <td>{{ recorrido.alumnos.length }}</td>
+                <td>
+                  <span class="etiqueta" [class.alerta]="recorrido.atrasado" [class.neutra]="recorrido.minutos_atraso === null">{{ textoAtraso(recorrido) }}</span>
+                </td>
+                <td>{{ textoEstado(recorrido) }}</td>
+              </tr>
+
+              @if (abiertos.has(recorrido.id)) {
+                <tr class="expanded-row">
+                  <td [attr.colspan]="variosColegios ? 11 : 10">
+                    <div class="detalle">
+                      @if (recorrido.hora_programada) {
+                        <p class="programada">Salida programada: {{ recorrido.hora_programada.slice(0, 5) }} (tolerancia de {{ tolerancia }} min).</p>
+                      }
+
+                      <h4>Alumnos del recorrido</h4>
+                      <div class="rs-table-scroll">
+                        <table class="sub-table">
+                          <thead>
+                            <tr>
+                              <th>Alumno</th>
+                              <th>Estado</th>
+                              <th>Subió</th>
+                              <th>Validó la subida</th>
+                              <th>Entregó</th>
+                              <th>Recibió</th>
+                              <th>Observaciones</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (alumno of recorrido.alumnos; track alumno.nombre) {
+                              <tr>
+                                <td><strong>{{ alumno.nombre }}</strong></td>
+                                <td>{{ alumno.estado_nombre }}</td>
+                                <td>{{ alumno.subida ? (alumno.subida.creado_en | date:'HH:mm') : '—' }}</td>
+                                <td>
+                                  @if (alumno.subida) {
+                                    {{ alumno.subida.metodo }}
+                                    @if (alumno.subida.persona_nombre) {
+                                      <br />{{ textoPersona(alumno.subida) }}
+                                    }
+                                  } @else {
+                                    —
+                                  }
+                                </td>
+                                <td>{{ alumno.entrega ? (recorrido.conductor_nombre || '—') : '—' }}</td>
+                                <td>
+                                  @if (alumno.entrega) {
+                                    {{ textoPersona(alumno.entrega) }}
+                                    <br />{{ alumno.entrega.metodo }} a las {{ alumno.entrega.creado_en | date:'HH:mm' }}
+                                  } @else {
+                                    —
+                                  }
+                                </td>
+                                <td>{{ alumno.observaciones.join(' ') || '—' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <h4>Movimientos</h4>
+                      <ol class="movimientos">
+                        @for (evento of recorrido.eventos; track evento.id) {
+                          <li [class.alerta]="evento.tipo === 'emergencia' || evento.tipo === 'ausente'">
+                            <time>{{ evento.creado_en | date:'dd/MM HH:mm:ss' }}</time>
+                            <strong>{{ evento.tipo_nombre }}</strong>
+                            <span>{{ textoEvento(evento) }}</span>
+                          </li>
+                        } @empty {
+                          <li>Sin movimientos registrados.</li>
+                        }
+                      </ol>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (recorridos.length >= limite) {
+        <p class="estado-lista">Se muestran los {{ limite }} recorridos más recientes. Usa las fechas para ver otros.</p>
+      }
+    }
+  </div>
+</div>

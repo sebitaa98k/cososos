@@ -9,7 +9,8 @@
 ================================= */
 
 .login-page {
-  min-height: 100%;
+  height: 100%;
+  box-sizing: border-box;
   position: relative;
 
   display: flex;
@@ -20,7 +21,7 @@
 
   overflow: hidden;
 
-  padding: env(safe-area-inset-top) 0 var(--rs-space-6);
+  padding: env(safe-area-inset-top) 0 0;
 }
 
 
@@ -31,7 +32,7 @@
 .back-button {
   position: absolute;
 
-  top: 24px;
+  top: calc(16px + env(safe-area-inset-top));
   left: 18px;
 
   width: 44px;
@@ -44,10 +45,10 @@
   margin: 0;
   padding: 0;
 
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
 
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
 
   color: #ffffff;
 
@@ -86,7 +87,10 @@
 
   text-align: center;
 
-  padding: 48px 24px 26px;
+  flex: 0 1 auto;
+  min-height: 0;
+
+  padding: 20px 24px 14px;
 
   color: white;
 }
@@ -97,10 +101,11 @@
 .bus-image {
   display: block;
 
-  width: min(92%, 310px);
-  max-width: 310px;
+  width: auto;
+  max-width: min(80%, 240px);
 
   height: auto;
+  max-height: 20vh;
 
   margin: 0 auto 4px;
 
@@ -113,7 +118,7 @@
 .hero-section h1 {
   margin: 0;
 
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1.15;
 
   font-weight: 800;
@@ -147,9 +152,10 @@
 
   width: 100%;
 
-  margin-top: 6px;
+  box-sizing: border-box;
+  min-height: 0;
 
-  padding: var(--rs-space-6) var(--rs-space-8) var(--rs-space-8);
+  padding: 18px var(--rs-space-8) 12px;
 
   background: var(--blanco);
 
@@ -356,20 +362,20 @@ ion-input {
 @media (max-height: 700px) {
 
   .hero-section {
-    padding-top: 34px;
-    padding-bottom: 16px;
+    padding-top: 12px;
+    padding-bottom: 8px;
   }
 
   .bus-image {
-    width: min(78%, 250px);
+    max-height: 14vh;
   }
 
   .hero-section h1 {
-    font-size: 27px;
+    font-size: 22px;
   }
 
   .login-card {
-    padding-top: 20px;
+    padding-top: 12px;
   }
 
   .input-wrapper {

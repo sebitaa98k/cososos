@@ -12,8 +12,7 @@ from .biometric_config import (
     YUNET_SCORE_THRESHOLD,
     YUNET_TOP_K,
 )
-from .models import Estudiante, PerfilApoderado, PerfilDelegado, Ruta
-from .autorizaciones import autorizado_para_estudiante, perfiles_receptores_autorizados
+from .models import Ruta
 
 # Rutas absolutas a los modelos ONNX dentro del backend
 BASE_PATH = getattr(settings, 'BASE_DIR', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -195,8 +194,8 @@ def _obtener_embedding_actualizado(engine, objeto):
 
 def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar', threshold=SFACE_COSINE_THRESHOLD):
     """
-    Busca coincidencias faciales REALES acotadas únicamente a los estudiantes y personas
-    autorizadas de la ruta activa del conductor.
+    Busca coincidencias faciales REALES acotadas únicamente a los estudiantes
+    de la ruta activa del conductor.
     """
     engine = FaceRecognitionEngine()
     embedding_capturado = engine.extraer_embedding_de_bytes(imagen_raw)
@@ -259,69 +258,30 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
 
     candidatos = []
 
-    if modo == 'abordar':
-        # En abordaje, se valida la cara del estudiante
-        for est in estudiantes_ruta:
-            emb = _obtener_embedding_actualizado(engine, est)
+    # Solo los estudiantes usan biometría, tanto al subir como al ser entregados.
+    for est in estudiantes_ruta:
+        emb = _obtener_embedding_actualizado(engine, est)
 
-            if emb:
-                candidatos.append({
-                    'tipo': 'ESTUDIANTE',
-                    'objeto': est,
-                    'embedding': emb,
-                    'nombre': f"{est.nombre} {est.apellido}",
-                    'rut': est.rut,
-                    'estudiante_id': est.id,
-                    'estudiante_nombre': f"{est.nombre} {est.apellido}",
-                    'colegio': str(est.colegio) if est.colegio else '',
-                    'colegio_id': est.colegio_id,
-                    'curso': est.curso
-                })
-
-    else:
-        # En entrega, se valida la persona autorizada (Apoderado o Delegado autorizado)
-        for est in estudiantes_ruta:
-            # Apoderado titular
-            apoderado = est.apoderado
-            if apoderado:
-                emb = _obtener_embedding_actualizado(engine, apoderado)
-
-                if emb:
-                    candidatos.append({
-                        'tipo': 'APODERADO',
-                        'objeto': apoderado,
-                        'embedding': emb,
-                        'nombre': apoderado.usuario.get_full_name() or apoderado.usuario.email,
-                        'rut': apoderado.rut,
-                        'estudiante_id': est.id,
-                        'estudiante_nombre': f"{est.nombre} {est.apellido}",
-                        'colegio': str(est.colegio) if est.colegio else '',
-                        'colegio_id': est.colegio_id,
-                        'curso': est.curso,
-                        'relacion': 'Apoderado Titular'
-                        , 'perfil_id': apoderado.id
-                    })
-
-            for delegado in perfiles_receptores_autorizados(est):
-                autorizacion = autorizado_para_estudiante(est, delegado)
-                emb = _obtener_embedding_actualizado(engine, delegado)
-                if autorizacion and emb:
-                    candidatos.append({
-                        'tipo': 'DELEGADO', 'objeto': delegado, 'embedding': emb,
-                        'nombre': autorizacion['nombre'], 'rut': autorizacion['rut'],
-                        'perfil_id': delegado.id, 'estudiante_id': est.id,
-                        'estudiante_nombre': f"{est.nombre} {est.apellido}",
-                        'colegio': str(est.colegio) if est.colegio else '',
-                        'colegio_id': est.colegio_id, 'curso': est.curso,
-                        'relacion': ('Delegado Institucional' if autorizacion['tipo'] == 'delegado_institucional'
-                                     else 'Persona Autorizada')
-                    })
+        if emb:
+            candidatos.append({
+                'tipo': 'ESTUDIANTE',
+                'objeto': est,
+                'embedding': emb,
+                'nombre': f"{est.nombre} {est.apellido}",
+                'rut': est.rut,
+                'estudiante_id': est.id,
+                'estudiante_nombre': f"{est.nombre} {est.apellido}",
+                'colegio': str(est.colegio) if est.colegio else '',
+                'colegio_id': est.colegio_id,
+                'curso': est.curso
+            })
 
     if not candidatos:
         return {
             'coincidencia': False,
             'motivo': 'sin_biometria_registrada',
-            'mensaje': 'No hay vectores faciales registrados para los estudiantes o personas autorizadas de esta ruta.'
+            'requiere_verificacion_alternativa': True,
+            'mensaje': 'Los estudiantes de esta ruta no tienen su rostro registrado. Valida con QR.',
         }
 
     # 2. Comparar embedding capturado contra candidatos de la ruta activa
@@ -389,5 +349,5 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
             'motivo': 'bajo_umbral',
             'score_maximo': round(mejor_score, 4) if mejor_score > 0 else 0,
             'requiere_verificacion_alternativa': True,
-            'mensaje': 'Rostro no identificado entre las personas autorizadas de esta ruta.'
+            'mensaje': 'Rostro no identificado entre los estudiantes de esta ruta.'
         }

@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
 import { environment } from '../../../../environments/environment';
+import jsQR from 'jsqr';
+import { restriccionOtraCamara } from '../../../utils/camara.util';
 
 import {
   IonContent,
@@ -19,6 +21,7 @@ import {
   menuOutline,
   qrCodeOutline,
   cameraOutline,
+  cameraReverseOutline,
   flashOutline,
   flashOffOutline,
   checkmarkCircleOutline,
@@ -43,6 +46,7 @@ addIcons({
   menuOutline,
   qrCodeOutline,
   cameraOutline,
+  cameraReverseOutline,
   flashOutline,
   flashOffOutline,
   checkmarkCircleOutline,
@@ -62,6 +66,11 @@ addIcons({
   peopleOutline,
   shieldCheckmarkOutline
 });
+
+// Tiempo para leer el resultado antes de volver solo a la ruta (igual que el escaneo facial).
+const ESPERA_VOLVER_MS = 3500;
+
+const VIDEO_QR: MediaTrackConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
 
 export interface QrDataEscaneado {
   tipo: 'APODERADO' | 'ESTUDIANTE' | 'DELEGADO_AUTORIZADO' | 'RUTAS_SEGURAS_ABORDAJE' | 'RUTAS_SEGURAS_ENTREGA';
@@ -140,7 +149,11 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   personaEntrega: PersonaEntregaInfo | null = null;
   estudiantesEntrega: EstudianteEntregaItem[] = [];
   entregaInstitucional: boolean = false;
+  /** Ida: la persona autorizada manda al estudiante al furgón. */
+  abordajeAutorizado: boolean = false;
   modoValidacionInstitucional: boolean = false;
+  /** Vuelta: el estudiante ya va a bordo y se entrega a quien lo recibe en su casa. */
+  modoEntregaDomicilio: boolean = false;
   estudianteIdInstitucional: number | null = null;
   recepcionInstitucionalRequerida: boolean = false;
   finalizarRutaDespuesRecepcion: boolean = false;
@@ -153,9 +166,14 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   colorToast: string = 'success';
 
   private stream: MediaStream | null = null;
+  private restriccionCamara: MediaTrackConstraints = { ...VIDEO_QR, facingMode: { ideal: 'environment' } };
   private detectorQR: any = null;
+  // Respaldo cuando el WebView no trae BarcodeDetector (muchos Android y Chrome de escritorio).
+  private lienzoQR: HTMLCanvasElement | null = null;
   private frameEscaneo: number | null = null;
   private detectandoQR = false;
+  private volverTimer?: ReturnType<typeof setTimeout>;
+  private ultimoAbordaje: { mensaje: string; advertencia: boolean } | null = null;
 
   constructor(
     private router: Router,
@@ -165,6 +183,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     const params = this.route.snapshot.queryParamMap;
     this.recepcionInstitucionalRequerida = params.get('recepcion_institucional') === '1';
     this.modoValidacionInstitucional = params.get('validacion_institucional') === '1';
+    this.modoEntregaDomicilio = params.get('entrega_domicilio') === '1';
     this.finalizarRutaDespuesRecepcion = params.get('finalizar_ruta') === '1';
     const rutaId = Number(params.get('ruta_id'));
     this.rutaIdParaFinalizar = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
@@ -182,11 +201,18 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.cancelarRegresoAutomatico();
     this.detenerCamara();
   }
 
   ionViewWillLeave() {
+    this.cancelarRegresoAutomatico();
     this.detenerCamara();
+  }
+
+  // Ionic reutiliza la página: el próximo estudiante no debe ver el resultado del anterior.
+  ionViewDidLeave() {
+    this.limpiarEscaneo();
   }
 
   async iniciarCamara() {
@@ -201,11 +227,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         this.stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
+          video: this.restriccionCamara,
           audio: false
         });
 
@@ -227,6 +249,21 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     }
   }
 
+  async alternarCamara() {
+    if (this.cargandoCamara) return;
+
+    const restriccion = await restriccionOtraCamara(this.stream?.getVideoTracks()[0], VIDEO_QR);
+    if (!restriccion) {
+      this.lanzarToast('Este dispositivo tiene una sola cámara.', 'warning');
+      return;
+    }
+    this.restriccionCamara = restriccion;
+    this.flashEncendido = false;
+    // Android no abre una cámara mientras otra sigue activa.
+    this.detenerCamara();
+    await this.iniciarCamara();
+  }
+
   private async conectarStreamAlVideo(): Promise<void> {
     if (!this.stream || !this.videoElement?.nativeElement) return;
 
@@ -239,13 +276,29 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
   private iniciarLecturaQR(): void {
     const BarcodeDetector = (window as any).BarcodeDetector;
-    if (!BarcodeDetector) {
-      this.errorCamara = 'La cámara está activa, pero este WebView no soporta lectura QR. Actualiza Android System WebView o Google Chrome.';
-      return;
-    }
-
-    this.detectorQR = new BarcodeDetector({ formats: ['qr_code'] });
+    this.detectorQR = BarcodeDetector
+      ? new BarcodeDetector({ formats: ['qr_code'] })
+      : { detect: (video: HTMLVideoElement) => this.detectarConJsQR(video) };
     this.programarSiguienteLectura();
+  }
+
+  private detectarConJsQR(video: HTMLVideoElement): { rawValue: string }[] {
+    // Se reduce el fotograma: jsQR es más lento que el detector nativo y un QR en pantalla se lee igual.
+    const escala = Math.min(1, 640 / (video.videoWidth || 640));
+    const ancho = Math.round(video.videoWidth * escala);
+    const alto = Math.round(video.videoHeight * escala);
+    if (!ancho || !alto) return [];
+
+    this.lienzoQR ??= document.createElement('canvas');
+    this.lienzoQR.width = ancho;
+    this.lienzoQR.height = alto;
+    const contexto = this.lienzoQR.getContext('2d', { willReadFrequently: true });
+    if (!contexto) return [];
+
+    contexto.drawImage(video, 0, 0, ancho, alto);
+    const imagen = contexto.getImageData(0, 0, ancho, alto);
+    const codigo = jsQR(imagen.data, ancho, alto, { inversionAttempts: 'dontInvert' });
+    return codigo?.data ? [{ rawValue: codigo.data }] : [];
   }
 
   private programarSiguienteLectura(): void {
@@ -311,6 +364,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.personaEntrega = null;
     this.estudiantesEntrega = [];
     this.entregaInstitucional = false;
+    this.abordajeAutorizado = false;
 
     try {
       const data: QrDataEscaneado = JSON.parse(textoQR);
@@ -334,6 +388,13 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
       this.qrEscaneado = data;
 
+      if (this.modoEntregaDomicilio && data.tipo === 'RUTAS_SEGURAS_ABORDAJE') {
+        this.qrEsValido = false;
+        this.errorValidacion = 'Este QR es del estudiante y sirve para subir al furgón. Para entregarlo, escanea el QR del apoderado o de la persona autorizada.';
+        return;
+      }
+
+      // Si falla la biometría en la vuelta, la subida la valida el inspector con su propio QR.
       if (this.modoValidacionInstitucional) {
         if (
           data.tipo !== 'RUTAS_SEGURAS_ENTREGA'
@@ -341,7 +402,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
           || !this.estudianteIdInstitucional
         ) {
           this.qrEsValido = false;
-          this.errorValidacion = 'Debes escanear el QR institucional del delegado para el estudiante seleccionado.';
+          this.errorValidacion = 'Escanea el QR del inspector, no el del estudiante.';
           return;
         }
         this.cargandoConsultaEntrega = true;
@@ -386,9 +447,12 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
               this.tipoAccion = 'ENTREGA';
               this.personaEntrega = res.persona;
               this.entregaInstitucional = !!res.entrega_institucional;
+              this.abordajeAutorizado = !!res.abordaje_autorizado;
+              // Si viene de una parada, se preselecciona solo a ese estudiante.
               this.estudiantesEntrega = (res.estudiantes || []).map((e: any) => ({
                 ...e,
-                seleccionado: true
+                seleccionado: !this.modoEntregaDomicilio || !this.estudianteIdInstitucional
+                  || e.id === this.estudianteIdInstitucional
               }));
               this.lanzarToast('¡QR de Recepción validado correctamente!', 'success');
             } else {
@@ -436,56 +500,16 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.estudiantesEntrega.forEach(e => e.seleccionado = !todosSeleccionados);
   }
 
+  get validandoInstitucional(): boolean {
+    return this.modoValidacionInstitucional;
+  }
+
   get totalSeleccionadosCount(): number {
     return this.estudiantesEntrega.filter(e => e.seleccionado).length;
   }
 
   get todosSeleccionadosState(): boolean {
     return this.estudiantesEntrega.length > 0 && this.estudiantesEntrega.every(e => e.seleccionado);
-  }
-
-  // Métodos de simulación para pruebas del usuario
-  simularEscaneoApoderado() {
-    const demoPayload: QrDataEscaneado = {
-      tipo: 'APODERADO',
-      id_usuario: 12,
-      rut: '15.432.890-K',
-      nombre: 'Carlos Pérez',
-      email: 'carlos.perez@email.com',
-      ts: Date.now(),
-      valido_hasta: Date.now() + (5 * 60 * 1000),
-      codigo_seguridad: `APOD-0012-${Date.now().toString().slice(-4)}`
-    };
-    this.procesarTextoQR(JSON.stringify(demoPayload));
-  }
-
-  simularEscaneoEstudiante() {
-    const demoPayload: QrDataEscaneado = {
-      tipo: 'ESTUDIANTE',
-      id_estudiante: 45,
-      rut_estudiante: '23.891.102-3',
-      nombre_estudiante: 'Lucía Pérez',
-      apoderado_nombre: 'Carlos Pérez',
-      colegio: 'Colegio San José',
-      curso: '3° Básico A',
-      ts: Date.now(),
-      valido_hasta: Date.now() + (5 * 60 * 1000),
-      codigo_seguridad: `EST-0045-${Date.now().toString().slice(-4)}`
-    };
-    this.procesarTextoQR(JSON.stringify(demoPayload));
-  }
-
-  simularEscaneoExpirado() {
-    const demoPayload: QrDataEscaneado = {
-      tipo: 'APODERADO',
-      id_usuario: 12,
-      rut: '15.432.890-K',
-      nombre: 'Carlos Pérez',
-      ts: Date.now() - (20 * 60 * 1000),
-      valido_hasta: Date.now() - (5 * 60 * 1000), // Expirado hace 5 min
-      codigo_seguridad: `APOD-EXPIRADO`
-    };
-    this.procesarTextoQR(JSON.stringify(demoPayload));
   }
 
   procesarManual() {
@@ -496,11 +520,6 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   confirmarRecepcion() {
     if (!this.qrEscaneado || !this.qrEsValido) return;
 
-    if (this.modoValidacionInstitucional) {
-      this.confirmarValidacionInstitucional();
-      return;
-    }
-
     if (this.modoEntregaMultiple) {
       this.confirmarEntregaMultiple();
       return;
@@ -508,16 +527,28 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
     this.notificationService.escanearQR(JSON.stringify(this.qrEscaneado)).subscribe({
       next: (res: any) => {
+        this.fechaConfirmacion = Date.now();
+        this.estudianteConfirmado = res?.estudiante || res?.abordaje?.estudiante_nombre || '';
         this.confirmacionExitosa = true;
         // En la ida el backend indica quién subió y quién es el siguiente.
+        const abordaje = res?.abordaje;
+        const advertencia = !!(abordaje?.fuera_de_domicilio || abordaje?.tenia_aviso_inasistencia);
         this.lanzarToast(
-          res?.abordaje?.mensaje || '¡Abordaje / Entrega registrado exitosamente!',
-          res?.abordaje?.fuera_de_domicilio ? 'warning' : 'success'
+          abordaje?.mensaje || '¡Abordaje / Entrega registrado exitosamente!',
+          advertencia ? 'warning' : 'success'
         );
+        // Igual que la biometría: tras el abordaje se vuelve sola a la ruta con el aviso.
+        if (abordaje?.mensaje) {
+          this.ultimoAbordaje = { mensaje: abordaje.mensaje, advertencia };
+          this.volverTimer = setTimeout(() => this.volverARuta(), ESPERA_VOLVER_MS);
+        }
       },
       error: (err: any) => {
         console.warn('[EscanearQR] Error enviando escaneo a Backend:', err);
-        this.lanzarToast(err?.error?.message || 'No se pudo registrar el escaneo.', 'danger');
+        // Se muestra en la tarjeta (ej: "ya subió al furgón") para que no parezca un registro exitoso.
+        this.qrEsValido = false;
+        this.errorValidacion = err?.error?.message || 'No se pudo registrar el escaneo.';
+        this.lanzarToast(this.errorValidacion, err?.status === 409 ? 'warning' : 'danger');
       }
     });
   }
@@ -541,8 +572,14 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
           this.finalizarRutaTrasRecepcion(seleccionados.length);
           return;
         }
+        this.fechaConfirmacion ??= Date.now();
         this.confirmacionExitosa = true;
-        this.lanzarToast(`¡Entrega de ${seleccionados.length} estudiante(s) confirmada exitosamente!`, 'success');
+        const mensaje = this.abordajeAutorizado
+          ? (res?.message || 'Subida al furgón registrada.')
+          : `¡Entrega de ${seleccionados.length} estudiante(s) confirmada exitosamente!`;
+        this.lanzarToast(mensaje, 'success');
+        this.ultimoAbordaje = { mensaje, advertencia: false };
+        this.volverTimer = setTimeout(() => this.volverARuta(), ESPERA_VOLVER_MS);
       },
       error: (err: any) => {
         console.error('[EscanearQR] Error al confirmar entrega múltiple:', err);
@@ -568,6 +605,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     ).subscribe({
       next: (res: any) => {
         this.finalizandoRuta = false;
+        this.fechaConfirmacion ??= Date.now();
         this.confirmacionExitosa = true;
         this.lanzarToast(res?.abordaje?.mensaje || 'Abordaje institucional registrado.', 'success');
       },
@@ -583,6 +621,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.notificationService.finalizarRuta(this.rutaIdParaFinalizar || undefined).subscribe({
       next: (res: any) => {
         this.finalizandoRuta = false;
+        this.fechaConfirmacion ??= Date.now();
         this.confirmacionExitosa = true;
         this.lanzarToast(
           res?.message || `Recepción de ${cantidad} estudiante(s) registrada y ruta finalizada.`,
@@ -592,6 +631,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
       },
       error: (err: any) => {
         this.finalizandoRuta = false;
+        this.fechaConfirmacion ??= Date.now();
         this.confirmacionExitosa = true;
         this.lanzarToast(
           err?.error?.message || 'La recepción fue registrada, pero no se pudo finalizar la ruta. Reintenta desde la ruta activa.',
@@ -602,6 +642,15 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
   }
 
   resetearEscaneo() {
+    this.limpiarEscaneo();
+    setTimeout(() => this.iniciarCamara());
+  }
+
+  private limpiarEscaneo() {
+    this.cancelarRegresoAutomatico();
+    this.ultimoAbordaje = null;
+    this.fechaConfirmacion = null;
+    this.estudianteConfirmado = '';
     this.qrEscaneado = null;
     this.qrEsValido = false;
     this.errorValidacion = '';
@@ -612,17 +661,30 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.personaEntrega = null;
     this.estudiantesEntrega = [];
     this.entregaInstitucional = false;
+    this.abordajeAutorizado = false;
     this.cargandoConsultaEntrega = false;
-    setTimeout(() => this.iniciarCamara());
   }
 
   volverARuta() {
-    this.router.navigate(['/conductor/ruta-activa']);
+    this.cancelarRegresoAutomatico();
+    const abordaje = this.ultimoAbordaje;
+    this.ultimoAbordaje = null;
+    this.router.navigate(['/conductor/ruta-activa'], {
+      state: abordaje ? { avisoAbordaje: abordaje.mensaje, fueraDeDomicilio: abordaje.advertencia } : {}
+    });
   }
 
-  get fechaActual(): number {
-    return Date.now();
+  private cancelarRegresoAutomatico() {
+    if (this.volverTimer) {
+      clearTimeout(this.volverTimer);
+      this.volverTimer = undefined;
+    }
   }
+
+  /** Hora fija del registro: un getter con Date.now() cambiaría en cada detección de cambios (NG0100). */
+  fechaConfirmacion: number | null = null;
+  /** El QR solo trae un token firmado: el nombre lo informa el backend al confirmar. */
+  estudianteConfirmado = '';
 
   private lanzarToast(mensaje: string, color: string = 'success') {
     this.mensajeToast = mensaje;

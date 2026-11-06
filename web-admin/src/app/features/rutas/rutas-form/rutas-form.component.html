@@ -106,6 +106,12 @@
           </select>
         </div>
 
+        <div class="rs-form-field full-width">
+          <label class="rs-label" for="hora_programada">Hora de salida programada (opcional)</label>
+          <input class="rs-input" id="hora_programada" type="time" formControlName="hora_programada" />
+          <small>Se usa en Auditoría para detectar recorridos que partieron atrasados.</small>
+        </div>
+
         @if (sedeSeleccionada(); as sede) {
           <div class="location-summary full-width">
             <strong>{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Destino automático' : 'Origen automático' }}: {{ sede.nombre }}</strong>

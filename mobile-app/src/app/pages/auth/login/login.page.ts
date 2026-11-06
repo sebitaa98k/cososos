@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   IonContent,
@@ -10,7 +10,8 @@ import {
   IonItem,
   IonButton,
   IonSpinner,
-  IonIcon
+  IonIcon,
+  NavController
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
@@ -24,6 +25,7 @@ import { AuthService } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { NotificationService } from '../../../services/notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { rutaInicioDe } from '../../../guards/auth.guard';
 
 addIcons({
   personOutline,
@@ -61,12 +63,11 @@ export class LoginPage implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private authService: AuthService,
     private pushNotificationService: PushNotificationService,
     private notificationService: NotificationService,
     private feedback: FeedbackService,
-    private location: Location
+    private navController: NavController
   ) {
       addIcons({arrowBackOutline,personOutline,lockClosedOutline});}
 
@@ -113,11 +114,7 @@ export class LoginPage implements OnInit {
         if (this.rol && res.usuario.rol !== this.rol) {
           this.authService.logout();
 
-          let rolEsperado = 'Apoderado';
-          if (this.rol === 'conductor') rolEsperado = 'Conductor';
-          if (this.rol === 'delegado') rolEsperado = 'Delegado Autorizado';
-
-          const mensajeError = `Correo electrónico o contraseña incorrectos. La cuenta ingresada no corresponde a un perfil de ${rolEsperado}.`;
+          const mensajeError = 'Correo electrónico o contraseña incorrectos.';
 
           this.errorMensaje = mensajeError;
           await this.mostrarToast(mensajeError, 'danger');
@@ -134,15 +131,8 @@ export class LoginPage implements OnInit {
           'success'
         );
 
-        if (res.usuario.rol === 'apoderado') {
-          this.router.navigate(['/apoderado/inicio']);
-        } else if (res.usuario.rol === 'conductor') {
-          this.router.navigate(['/conductor/inicio']);
-        } else if (res.usuario.rol === 'delegado') {
-          this.router.navigate(['/delegado/inicio']);
-        } else {
-          this.router.navigate(['/home']);
-        }
+        // Como raíz: el login no queda en el historial de "volver".
+        await this.navController.navigateRoot(rutaInicioDe(res.usuario.rol));
 
       },
 
@@ -195,8 +185,9 @@ export class LoginPage implements OnInit {
 
   }
 
+  // Va directo a elegir usuario: el historial puede estar vacío tras cerrar sesión o reabrir la app.
   volver() {
-    this.location.back();
+    void this.navController.navigateRoot('/home', { animationDirection: 'back' });
   }
 
 }

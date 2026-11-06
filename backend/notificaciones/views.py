@@ -2,19 +2,11 @@ from usuarios.view_common import *  # noqa: F401,F403
 
 
 def notificaciones_del_usuario(user):
-    directas = Notificacion.objects.filter(destinatario=user)
-    if directas.exists() or hasattr(user, 'perfil_conductor'):
-        return directas
     if hasattr(user, 'perfil_apoderado'):
-        return Notificacion.objects.filter(apoderado=user.perfil_apoderado)
-    if hasattr(user, 'perfil_delegado'):
-        rut = (user.perfil_delegado.rut or '').replace('.', '').replace('-', '').upper()
-        est_ids = [
-            est.id for est in Estudiante.objects.all()
-            if est.rut_persona_autorizada
-            and est.rut_persona_autorizada.replace('.', '').replace('-', '').upper() == rut
-        ]
-        return Notificacion.objects.filter(estudiante_id__in=est_ids)
+        return Notificacion.objects.filter(Q(apoderado=user.perfil_apoderado) | Q(destinatario=user))
+    # Conductor y delegados reciben notificaciones propias: no comparten filas con el apoderado.
+    if hasattr(user, 'perfil_conductor') or hasattr(user, 'perfil_delegado'):
+        return Notificacion.objects.filter(destinatario=user)
     return Notificacion.objects.none()
 
 class RegistrarFCMTokenView(APIView):
@@ -68,20 +60,7 @@ class NotificacionListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if hasattr(request.user, 'perfil_conductor'):
-            notificaciones = Notificacion.objects.filter(destinatario=request.user)
-        elif hasattr(request.user, 'perfil_apoderado'):
-            notificaciones = Notificacion.objects.filter(apoderado=request.user.perfil_apoderado)
-        elif hasattr(request.user, 'perfil_delegado'):
-            del_rut = request.user.perfil_delegado.rut or ''
-            rut_clean = del_rut.replace('.', '').replace('-', '').upper()
-            est_ids = [
-                est.id for est in Estudiante.objects.all()
-                if est.rut_persona_autorizada and est.rut_persona_autorizada.replace('.', '').replace('-', '').upper() == rut_clean
-            ]
-            notificaciones = Notificacion.objects.filter(estudiante_id__in=est_ids)
-        else:
-            return Response({'no_leidas_count': 0, 'notificaciones': []}, status=status.HTTP_200_OK)
+        notificaciones = notificaciones_del_usuario(request.user)
 
         no_leidas_count = notificaciones.filter(leido=False).count()
         serializer = NotificacionSerializer(notificaciones, many=True)
@@ -108,21 +87,7 @@ class MarcarTodasNotificacionesLeidasView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        if hasattr(request.user, 'perfil_conductor'):
-            Notificacion.objects.filter(destinatario=request.user, leido=False).update(leido=True)
-        elif hasattr(request.user, 'perfil_apoderado'):
-            Notificacion.objects.filter(
-                apoderado=request.user.perfil_apoderado,
-                leido=False
-            ).update(leido=True)
-        elif hasattr(request.user, 'perfil_delegado'):
-            del_rut = request.user.perfil_delegado.rut or ''
-            rut_clean = del_rut.replace('.', '').replace('-', '').upper()
-            est_ids = [
-                est.id for est in Estudiante.objects.all()
-                if est.rut_persona_autorizada and est.rut_persona_autorizada.replace('.', '').replace('-', '').upper() == rut_clean
-            ]
-            Notificacion.objects.filter(estudiante_id__in=est_ids, leido=False).update(leido=True)
+        notificaciones_del_usuario(request.user).filter(leido=False).update(leido=True)
 
         return Response({'message': 'Todas las notificaciones han sido marcadas como leídas.'}, status=status.HTTP_200_OK)
 
@@ -154,18 +119,7 @@ class EliminarTodasNotificacionesView(APIView):
         return self._eliminar_todas(request)
 
     def _eliminar_todas(self, request):
-        if hasattr(request.user, 'perfil_conductor'):
-            Notificacion.objects.filter(destinatario=request.user).delete()
-        elif hasattr(request.user, 'perfil_apoderado'):
-            Notificacion.objects.filter(apoderado=request.user.perfil_apoderado).delete()
-        elif hasattr(request.user, 'perfil_delegado'):
-            del_rut = request.user.perfil_delegado.rut or ''
-            rut_clean = del_rut.replace('.', '').replace('-', '').upper()
-            est_ids = [
-                est.id for est in Estudiante.objects.all()
-                if est.rut_persona_autorizada and est.rut_persona_autorizada.replace('.', '').replace('-', '').upper() == rut_clean
-            ]
-            Notificacion.objects.filter(estudiante_id__in=est_ids).delete()
+        notificaciones_del_usuario(request.user).delete()
 
         return Response({'message': 'Todas las notificaciones han sido eliminadas.'}, status=status.HTTP_200_OK)
 

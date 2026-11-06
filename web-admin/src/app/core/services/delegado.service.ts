@@ -9,7 +9,8 @@ export interface DelegadoEstudiante {
   nombre: string;
   apellido: string;
   nombre_completo: string;
-  colegio?: string;
+  colegio?: number | string;
+  colegio_nombre?: string;
   curso?: string;
   direccion_principal?: string;
   persona_autorizada?: string;
@@ -72,9 +73,10 @@ export class DelegadoService {
     return this.http.delete<{ message: string }>(`${this.apiUrl}${id}/`);
   }
 
-  desvincularEstudiante(estudianteId: number): Observable<{ message: string }> {
+  desvincularEstudiante(estudianteId: number, delegadoId: number): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.apiUrl}desvincular-estudiante/`, {
-      estudiante_id: estudianteId
+      estudiante_id: estudianteId,
+      delegado_id: delegadoId
     });
   }
 }

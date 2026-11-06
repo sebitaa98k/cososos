@@ -52,6 +52,8 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
 
   usuario: Usuario | null = null;
   estudiantes: any[] = [];
+  /** Estudiante del QR mostrado; null es el QR general de la persona. */
+  estudianteSeleccionadoId: number | null = null;
   cargando: boolean = true;
 
   qrPayload: string = '';
@@ -91,6 +93,14 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
       next: (res) => {
         this.cargando = false;
         this.estudiantes = res || [];
+        if (this.esInspector) {
+          this.estudianteSeleccionadoId = null;
+        } else if (this.estudiantes.length === 1) {
+          // Con un solo estudiante basta un QR, que sirve para subir y para recibir.
+          this.estudianteSeleccionadoId = this.estudiantes[0].id;
+        } else if (!this.estudiantes.some(e => e.id === this.estudianteSeleccionadoId)) {
+          this.estudianteSeleccionadoId = null;
+        }
         this.generarQR();
       },
       error: () => {
@@ -100,6 +110,30 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
     });
   }
 
+  get esInspector(): boolean {
+    return this.usuario?.tipo_delegado === 'inspector';
+  }
+
+  get mostrarSelector(): boolean {
+    return !this.esInspector && this.estudiantes.length > 1;
+  }
+
+  get textoUso(): string {
+    if (this.esInspector) {
+      return 'Presenta este código al conductor para validar la subida o recibir a los estudiantes en el colegio';
+    }
+    if (this.mostrarSelector && this.estudianteSeleccionadoId === null) {
+      return 'Tu QR general: solo sirve en la mañana, para subir a tus estudiantes al furgón';
+    }
+    return 'Sirve para subirlo al furgón en la ida y para recibirlo en la vuelta';
+  }
+
+  seleccionarQR(estudianteId: number | null) {
+    if (this.estudianteSeleccionadoId === estudianteId) return;
+    this.estudianteSeleccionadoId = estudianteId;
+    this.generarQR();
+  }
+
   regenerarQR() {
     this.generarQR();
     this.mostrarToast('Código QR actualizado por 5 minutos', 'success');
@@ -107,7 +141,9 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
 
   async generarQR() {
     try {
-      const respuesta = await firstValueFrom(this.authService.generarQREntrega());
+      const respuesta = await firstValueFrom(
+        this.authService.generarQREntrega(this.estudianteSeleccionadoId ?? undefined)
+      );
       this.timestampHash = Date.now();
       this.expiracionTs = respuesta.valido_hasta;
       this.esValido = true;

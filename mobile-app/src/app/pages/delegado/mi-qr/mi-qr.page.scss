@@ -165,3 +165,25 @@
   line-height: 1.4;
   opacity: 0.95;
 }
+
+.qr-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.qr-option {
+  padding: 8px 12px;
+  border: 1px solid var(--verde-petroleo);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--verde-petroleo);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.qr-option.selected {
+  background: var(--verde-petroleo);
+  color: #ffffff;
+}

@@ -71,9 +71,13 @@ export class DelegadoListaComponent implements OnInit {
     }
   }
 
-  onDesvincular(estudianteId: number, estudianteNombre: string): void {
+  etiquetaTipo(delegado: Delegado): string {
+    return delegado.tipo_delegado === 'inspector' ? 'Inspector/a' : 'Persona autorizada';
+  }
+
+  onDesvincular(delegadoId: number, estudianteId: number, estudianteNombre: string): void {
     if (confirm(`¿Deseas desvincular al estudiante "${estudianteNombre}" de este delegado?`)) {
-      this.delegadoService.desvincularEstudiante(estudianteId).subscribe({
+      this.delegadoService.desvincularEstudiante(estudianteId, delegadoId).subscribe({
         next: (res) => {
           alert(res.message || 'Estudiante desvinculado con éxito.');
           this.cargarDelegados();

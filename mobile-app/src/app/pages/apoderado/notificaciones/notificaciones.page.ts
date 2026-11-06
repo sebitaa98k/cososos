@@ -33,6 +33,7 @@ import {
 import { NotificationService, NotificacionItem } from '../../../services/notification.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { AuthService } from '../../../services/auth.service';
 
 addIcons({
   notificationsOutline,
@@ -77,8 +78,13 @@ export class NotificacionesPage implements OnInit, OnDestroy {
   constructor(
     private notificationService: NotificationService,
     private pushNotificationService: PushNotificationService,
-    private feedback: FeedbackService
+    private feedback: FeedbackService,
+    private authService: AuthService
   ) {}
+
+  get rutaInicio(): string {
+    return this.authService.getUsuario()?.rol === 'delegado' ? '/delegado/inicio' : '/apoderado/inicio';
+  }
 
   ngOnInit() {
     this.cargarNotificaciones();

@@ -5,6 +5,7 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
+from .autorizaciones import estudiantes_autorizados_de, inspectores_de, personas_autorizadas_a_mostrar
 from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
 from .models import Contrato, Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
@@ -209,7 +210,7 @@ class RutaSerializer(serializers.ModelSerializer):
             'origen_direccion', 'destino_direccion',
             'origen_latitud', 'origen_longitud',
             'destino_latitud', 'destino_longitud',
-            'estado', 'iniciada_en', 'finalizada_en',
+            'estado', 'hora_programada', 'iniciada_en', 'finalizada_en',
             'ultima_latitud', 'ultima_longitud', 'precision_gps_metros',
             'ubicacion_actualizada_en', 'created_at'
         ]
@@ -273,6 +274,8 @@ class RutaSerializer(serializers.ModelSerializer):
                 'curso': estudiante.curso,
                 'persona_autorizada': estudiante.persona_autorizada,
                 'rut_persona_autorizada': estudiante.rut_persona_autorizada,
+                'personas_autorizadas': personas_autorizadas_a_mostrar(estudiante),
+                'inspectores': inspectores_de(estudiante),
                 'apoderado_nombre': (
                     estudiante.apoderado.usuario.get_full_name()
                     if estudiante.apoderado and estudiante.apoderado.usuario
@@ -797,27 +800,11 @@ class DelegadoSerializer(serializers.ModelSerializer):
                     estudiantes_qs = Estudiante.objects.filter(colegio_id=colegio_id)
             return DelegadoEstudianteSerializer(estudiantes_qs.distinct(), many=True).data
 
-        if perfil.rut:
-            rut_clean = perfil.rut.replace('.', '').replace('-', '').upper().strip()
-            estudiantes_qs = Estudiante.objects.filter(
-                personas_autorizadas__perfil_delegado=perfil,
-                personas_autorizadas__activa=True,
-            ).distinct()
-            colegio_id = self.context.get('colegio_id')
-            if colegio_id:
-                estudiantes_qs = estudiantes_qs.filter(colegio_id=colegio_id)
-            estudiantes = list(estudiantes_qs)
-            if rut_clean:
-                legacy_qs = Estudiante.objects.exclude(id__in=[est.id for est in estudiantes])
-                if colegio_id:
-                    legacy_qs = legacy_qs.filter(colegio_id=colegio_id)
-                for est in legacy_qs:
-                    if est.rut_persona_autorizada:
-                        est_rut_clean = est.rut_persona_autorizada.replace('.', '').replace('-', '').upper().strip()
-                        if rut_clean == est_rut_clean:
-                            estudiantes.append(est)
-            return DelegadoEstudianteSerializer(estudiantes, many=True).data
-        return []
+        estudiantes = estudiantes_autorizados_de(perfil)
+        colegio_id = self.context.get('colegio_id')
+        if colegio_id:
+            estudiantes = estudiantes.filter(colegio_id=colegio_id)
+        return DelegadoEstudianteSerializer(estudiantes, many=True).data
 
     def get_sedes_responsable(self, obj):
         if not hasattr(obj, 'perfil_delegado'):
@@ -950,6 +937,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
     conductor_nombre = serializers.SerializerMethodField(read_only=True)
     tiene_biometria = serializers.SerializerMethodField(read_only=True)
     datos_entrega_completos = serializers.SerializerMethodField(read_only=True)
+    personas_autorizadas = serializers.SerializerMethodField(read_only=True)
     tiene_conductor_operacional = serializers.SerializerMethodField(read_only=True)
     colegio_nombre = serializers.SerializerMethodField(read_only=True)
     sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
@@ -970,6 +958,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
             'apoderado', 'apoderado_nombre', 'apoderado_telefono',
             'conductor', 'conductor_id', 'conductor_nombre',
             'tiene_biometria', 'datos_entrega_completos', 'tiene_conductor_operacional',
+            'personas_autorizadas',
             'asistencia_hoy',
             'created_at', 'updated_at'
         ]
@@ -1039,6 +1028,9 @@ class EstudianteSerializer(serializers.ModelSerializer):
     def get_tiene_biometria(self, obj):
         from .dashboard_alerts import embedding_facial_valido
         return embedding_facial_valido(obj.embedding_facial)
+
+    def get_personas_autorizadas(self, obj):
+        return personas_autorizadas_a_mostrar(obj) if obj.pk else []
 
     def get_datos_entrega_completos(self, obj):
         from .dashboard_alerts import datos_entrega_completos

@@ -1,3 +1,4 @@
+from usuarios.autorizaciones import estudiantes_autorizados_de, normalizar_rut
 from usuarios.view_common import *  # noqa: F401,F403
 
 class RegistroDelegadoView(APIView):
@@ -41,20 +42,7 @@ class DelegadoEstudiantesListView(APIView):
             serializer = DelegadoEstudianteSerializer(estudiantes, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
 
-        rut_delegado = perfil.rut or ''
-        rut_clean = rut_delegado.replace('.', '').replace('-', '').upper().strip()
-
-        estudiantes = list(Estudiante.objects.filter(
-            personas_autorizadas__perfil_delegado=perfil,
-            personas_autorizadas__activa=True,
-        ).distinct())
-        if rut_clean:
-            ids = {est.id for est in estudiantes}
-            for est in Estudiante.objects.exclude(id__in=ids):
-                if (est.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip() == rut_clean:
-                    estudiantes.append(est)
-
-        serializer = DelegadoEstudianteSerializer(estudiantes, many=True)
+        serializer = DelegadoEstudianteSerializer(estudiantes_autorizados_de(perfil), many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -262,9 +250,28 @@ class DelegadoDesvincularEstudianteView(APIView):
         except Estudiante.DoesNotExist:
             raise Http404
 
-        estudiante.persona_autorizada = ''
-        estudiante.rut_persona_autorizada = ''
-        estudiante.save(update_fields=['persona_autorizada', 'rut_persona_autorizada'])
+        delegado_id = request.data.get('delegado_id')
+        rut_delegado = None
+        if delegado_id:
+            delegado = queryset_usuarios_por_colegio(
+                Usuario.objects.filter(id=delegado_id, rol='delegado'), colegio_id, 'delegado'
+            ).first()
+            if not delegado:
+                raise Http404
+            if delegado.perfil_delegado.tipo_delegado == 'inspector':
+                return Response(
+                    {'message': 'Los estudiantes de un inspector dependen de su sede: se cambian editando al inspector.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            rut_delegado = normalizar_rut(delegado.perfil_delegado.rut)
+            for autorizacion in estudiante.personas_autorizadas.all():
+                if normalizar_rut(autorizacion.rut) == rut_delegado:
+                    autorizacion.delete()
+
+        if rut_delegado is None or normalizar_rut(estudiante.rut_persona_autorizada) == rut_delegado:
+            estudiante.persona_autorizada = ''
+            estudiante.rut_persona_autorizada = ''
+            estudiante.save(update_fields=['persona_autorizada', 'rut_persona_autorizada'])
 
         return Response({
             'message': f'Estudiante {estudiante.nombre} {estudiante.apellido} desvinculado exitosamente.'

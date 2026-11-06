@@ -197,8 +197,8 @@ export class NotificationService {
     }, { headers: this.getAuthHeaders() });
   }
 
-  confirmarParada(rutaId: number, estudianteId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/rutas/confirmar-parada/`, {
+  avisarLlegada(rutaId: number, estudianteId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/avisar-llegada/`, {
       ruta_id: rutaId,
       estudiante_id: estudianteId
     }, { headers: this.getAuthHeaders() });

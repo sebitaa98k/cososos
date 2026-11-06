@@ -8,6 +8,7 @@ from usuarios.models import (
     Estudiante,
     Furgon,
     PerfilApoderado,
+    Notificacion,
     PerfilConductor,
     Ruta,
     Usuario,
@@ -65,12 +66,14 @@ class OrdenRecorridoVueltaTests(APITestCase):
         return [p['estudiante_id'] for p in self.client.get('/api/rutas/mi-ruta/').data['paradas']]
 
     def confirmar(self, estudiante):
-        respuesta = self.client.post(
-            '/api/rutas/confirmar-parada/',
+        self.ruta.paradas_completadas.add(estudiante)
+
+    def avisar_llegada(self, estudiante):
+        return self.client.post(
+            '/api/rutas/avisar-llegada/',
             {'ruta_id': self.ruta.id, 'estudiante_id': estudiante.id},
             format='json',
         )
-        self.assertEqual(respuesta.status_code, 200, respuesta.data)
 
     def test_el_mas_cercano_al_colegio_va_primero_y_el_mas_lejano_al_final(self):
         self.iniciar()
@@ -96,3 +99,27 @@ class OrdenRecorridoVueltaTests(APITestCase):
         orden = self.orden_paradas()
         self.assertEqual(orden[:2], [self.cerca.id, self.lejano.id])
         self.assertEqual(orden[2], self.medio.id)
+
+    def test_avisar_llegada_notifica_una_vez_y_no_completa_la_parada(self):
+        self.iniciar()
+        self.ruta.estudiantes_abordados.add(self.cerca)
+
+        primera = self.avisar_llegada(self.cerca)
+        segunda = self.avisar_llegada(self.cerca)
+
+        self.assertEqual(primera.status_code, 200, primera.data)
+        self.assertFalse(primera.data['ya_avisado'])
+        self.assertTrue(segunda.data['ya_avisado'])
+        avisos = Notificacion.objects.filter(estudiante=self.cerca, tipo='estudiante_llego')
+        self.assertEqual(avisos.count(), 1)
+        self.assertEqual(avisos.get().apoderado, self.cerca.apoderado)
+        self.assertFalse(self.ruta.paradas_completadas.filter(pk=self.cerca.pk).exists())
+        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.cerca.pk).exists())
+
+    def test_no_se_avisa_llegada_de_quien_no_esta_a_bordo(self):
+        self.iniciar()
+
+        respuesta = self.avisar_llegada(self.cerca)
+
+        self.assertEqual(respuesta.status_code, 400, respuesta.data)
+        self.assertFalse(Notificacion.objects.filter(estudiante=self.cerca, tipo='estudiante_llego').exists())

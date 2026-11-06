@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
+from rutas.auditoria_views import AuditoriaRecorridosView
 from apoderados.views import ApoderadoPerfilView, ActivarContratoView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView, ContratoVigenteView
 from colegios.views import (
     ColegioListCreateView,
@@ -59,7 +60,7 @@ from rutas.gestion_views import (
     RutaIniciarView,
     RutaListCreateView,
     RutaConductorActualView,
-    RutaConfirmarParadaView,
+    RutaAvisarLlegadaView,
     RutaMarcarAusenteView,
     RutaActualizarUbicacionView,
 )
@@ -105,6 +106,7 @@ urlpatterns = [
     path('api/delegados/estudiantes/', DelegadoEstudiantesListView.as_view(), name='delegado-estudiantes-list'),
     path('api/delegados/perfil/', DelegadoPerfilView.as_view(), name='delegado-perfil'),
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
+    path('api/auditoria/recorridos/', AuditoriaRecorridosView.as_view(), name='auditoria-recorridos'),
 
     # Furgones & Rutas CRUD
     path('api/furgones/', FurgonListCreateView.as_view(), name='furgones-list-create'),
@@ -125,7 +127,7 @@ urlpatterns = [
     # Acciones de Ruta & Emergencias (Generan Push automáticamente)
     path('api/rutas/mi-ruta/', RutaConductorActualView.as_view(), name='rutas-mi-ruta'),
     path('api/rutas/iniciar/', RutaIniciarView.as_view(), name='rutas-iniciar'),
-    path('api/rutas/confirmar-parada/', RutaConfirmarParadaView.as_view(), name='rutas-confirmar-parada'),
+    path('api/rutas/avisar-llegada/', RutaAvisarLlegadaView.as_view(), name='rutas-avisar-llegada'),
     path('api/rutas/marcar-ausente/', RutaMarcarAusenteView.as_view(), name='rutas-marcar-ausente'),
     path('api/rutas/ubicacion/', RutaActualizarUbicacionView.as_view(), name='rutas-actualizar-ubicacion'),
     path('api/rutas/escanear-qr/', RutaEscanearQRView.as_view(), name='rutas-escanear-qr'),

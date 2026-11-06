@@ -6,7 +6,9 @@ conductor cuando pertenece a una ruta operacional de ese conductor.
 """
 from .models import Estudiante
 
-ESTADOS_RUTA_VIGENTE = ('activa', 'en_ruta')
+# 'finalizada' solo indica que el recorrido de hoy terminó: la ruta (y su conductor) sigue vigente
+# y se vuelve a iniciar al día siguiente. Solo 'inactiva' la saca de servicio.
+ESTADOS_RUTA_VIGENTE = ('activa', 'en_ruta', 'finalizada')
 
 
 def estudiantes_del_conductor(perfil_conductor):

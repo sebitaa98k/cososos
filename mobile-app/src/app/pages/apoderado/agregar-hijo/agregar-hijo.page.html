@@ -131,6 +131,10 @@
           <video #cameraPreview autoplay playsinline muted aria-label="Vista previa de la cámara"></video>
           <div class="camera-actions">
             <ion-button type="button" (click)="capturarFoto()">Capturar foto</ion-button>
+            <ion-button fill="outline" type="button" (click)="alternarCamara()">
+              <ion-icon slot="start" name="camera-reverse-outline"></ion-icon>
+              Cambiar cámara
+            </ion-button>
             <ion-button fill="clear" type="button" (click)="cancelarCaptura()">Cancelar</ion-button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 from usuarios.view_common import *  # noqa: F401,F403
-from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados
+from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada
 from usuarios.inasistencias import (
     InasistenciaError,
@@ -57,6 +57,8 @@ class PersonasAutorizadasEstudianteView(APIView):
             return Response({'message': 'Nombre y RUT son obligatorios.'}, status=400)
         if any(normalizar_rut(p.rut) == normalizar_rut(rut) for p in estudiante.personas_autorizadas.all()):
             return Response({'message': 'La persona ya está autorizada para este estudiante.'}, status=400)
+        if normalizar_rut(rut) in ruts_inspectores():
+            return Response({'message': 'Ese RUT es de un inspector del colegio: no se registra como persona autorizada.'}, status=400)
         perfil = next((p for p in PerfilDelegado.objects.filter(tipo_delegado='autorizado')
                        if normalizar_rut(p.rut) == normalizar_rut(rut)), None)
         persona = PersonaAutorizada.objects.create(

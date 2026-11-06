@@ -163,3 +163,19 @@
   padding: 2rem;
   color: #64748b;
 }
+
+.badge-tipo {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(63, 125, 115, 0.14);
+  color: #2f6159;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-tipo.inspector {
+  background: rgba(214, 158, 46, 0.2);
+  color: #7a5a12;
+}

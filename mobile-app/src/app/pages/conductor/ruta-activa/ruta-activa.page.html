@@ -30,8 +30,8 @@
             <strong>Recorrido de ida</strong>
             <p>Al iniciar irás a buscar a cada estudiante en orden. Marca su rostro cuando suba y la ruta pasará sola al siguiente.</p>
           } @else {
-            <strong>Registra los abordajes antes de comenzar</strong>
-            <p>Usa el escaneo facial o QR. Solo se avisará por los alumnos que estén presentes.</p>
+            <strong>Recorrido de vuelta</strong>
+            <p>Al iniciar, marca la subida de cada estudiante en el colegio. Luego irás a dejarlos a sus casas.</p>
           }
         </div>
         <button type="button" (click)="iniciarRecorrido()" [disabled]="iniciandoRuta">
@@ -52,7 +52,7 @@
 
         <div>
           <strong>{{ !rutaIniciada ? 'Preparando recorrido' : (todasCompletadas ? (esIda ? 'Dirigiéndose al colegio' : 'Recorrido finalizado') : 'Ruta en curso') }}</strong>
-          <span>{{ !rutaIniciada ? 'Registra asistencia e inicia cuando estés listo' : (todasCompletadas ? 'Paradas completadas' : 'Parada ' + (paradaActualIndex + 1) + ' de ' + paradas.length) }}</span>
+          <span>{{ !rutaIniciada ? 'Presiona Iniciar ruta para comenzar' : (todasCompletadas ? 'Paradas completadas' : 'Parada ' + (paradaActualIndex + 1) + ' de ' + paradas.length) }}</span>
         </div>
       </div>
 
@@ -113,12 +113,12 @@
         <div class="section-heading">
 
           <div>
-            <span>{{ esIda ? 'SIGUIENTE EN SUBIR' : 'PRÓXIMA PARADA' }}</span>
+            <span>{{ esIda || !paradaActual.abordo ? 'SIGUIENTE EN SUBIR' : 'PRÓXIMA ENTREGA' }}</span>
             <h2>{{ paradaActual.estudiante }}</h2>
           </div>
 
           <span class="stop-number">
-            0{{ paradaActual.numero }} / 0{{ paradas.length }}
+            {{ numeroDosDigitos(paradaActual.numero) }} / {{ numeroDosDigitos(paradas.length) }}
           </span>
 
         </div>
@@ -145,10 +145,12 @@
               <ion-icon name="person-outline"></ion-icon>
 
               <div>
-                <span>PERSONA AUTORIZADA</span>
+                <span>CONTACTOS</span>
+                @for (contacto of paradaActual.contactos; track $index) {
                 <strong>
-                  {{ paradaActual.personaAutorizada }} &bull; {{ paradaActual.relacion }}
+                  {{ contacto.nombre }} &bull; {{ contacto.rol }}
                 </strong>
+                }
               </div>
 
             </div>
@@ -195,7 +197,7 @@
           [disabled]="!rutaIniciada || todasCompletadas"
           (click)="irAEscaneoFacial()">
           <ion-icon name="scan-outline"></ion-icon>
-          {{ todasCompletadas ? 'Todos a bordo' : 'Marcar biometría' + (paradaActual ? ' de ' + paradaActual.estudiante : '') }}
+          {{ todasCompletadas ? 'Todos a bordo' : 'Marcar biometría' }}
         </button>
 
         @if (rutaIniciada && paradaActual) {
@@ -209,31 +211,50 @@
           </button>
         }
       } @else {
-        <button
-          class="primary-action"
-          type="button"
-          [disabled]="todasCompletadas || confirmandoParada"
-          (click)="confirmarLlegada()">
-
-          <ion-icon name="checkmark-circle-outline"></ion-icon>
-
-          {{ todasCompletadas ? 'Paradas completadas' : (confirmandoParada ? 'Confirmando...' : 'Confirmar llegada') }}
-
-        </button>
+        @if (todasCompletadas) {
+          <button class="primary-action" type="button" disabled>
+            <ion-icon name="checkmark-circle-outline"></ion-icon>
+            Paradas completadas
+          </button>
+        } @else if (accionVuelta(paradaActual) === 'abordar') {
+          <button class="primary-action" type="button" (click)="irAEscaneoFacial(paradaActual)">
+            <ion-icon name="scan-outline"></ion-icon>
+            Marcar subida de {{ paradaActual?.estudiante }}
+          </button>
+          <button class="absent-action" type="button" [disabled]="marcandoAusente" (click)="marcarAusente()">
+            <ion-icon name="person-remove-outline"></ion-icon>
+            {{ marcandoAusente ? 'Marcando...' : 'No subió' }}
+          </button>
+        } @else if (accionVuelta(paradaActual) === 'entregar') {
+          <button class="primary-action" type="button" (click)="irAEscaneoFacial(paradaActual)">
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+            Entregar a {{ paradaActual?.estudiante }}
+          </button>
+          <button class="absent-action notify-action" type="button" [disabled]="avisandoLlegada" (click)="avisarLlegada()">
+            <ion-icon name="notifications-outline"></ion-icon>
+            {{ avisandoLlegada ? 'Avisando...' : 'Avisar llegada al apoderado' }}
+          </button>
+          <p class="action-note">El aviso solo notifica que llegaste. La entrega se registra con rostro o QR de quien recibe.</p>
+        } @else {
+          <p class="action-note">Presiona "Iniciar ruta" para comenzar a marcar las subidas.</p>
+        }
       }
 
 
-      <div class="secondary-actions">
+      <div class="secondary-actions" [class.single-action]="esIda">
 
-        <button class="secondary-action" type="button" (click)="irAEscaneoFacial(paradaActual)">
-          <ion-icon name="scan-outline"></ion-icon>
-          Escaneo Facial
-        </button>
+        <!-- En la ida el QR se ofrece recién cuando falla la biometría. -->
+        @if (!esIda) {
+          <button class="secondary-action" type="button" [disabled]="!accionVuelta(paradaActual)" (click)="irAEscaneoFacial(paradaActual)">
+            <ion-icon name="scan-outline"></ion-icon>
+            {{ accionVuelta(paradaActual) === 'entregar' ? 'Entregar con rostro' : 'Subir con rostro' }}
+          </button>
 
-        <button class="secondary-action" type="button" (click)="irAEscanearQR(paradaActual || undefined)">
-          <ion-icon name="qr-code-outline"></ion-icon>
-          Escanear QR
-        </button>
+          <button class="secondary-action" type="button" [disabled]="!accionVuelta(paradaActual)" (click)="irAEscanearQR(paradaActual || undefined)">
+            <ion-icon name="qr-code-outline"></ion-icon>
+            {{ accionVuelta(paradaActual) === 'entregar' ? 'Entregar con QR' : 'Subir con QR' }}
+          </button>
+        }
 
         <button class="secondary-action danger-action" type="button" (click)="irAEmergencia()">
           <ion-icon name="warning-outline"></ion-icon>
@@ -288,9 +309,13 @@
                   [class.absent]="parada.estado === 'ausente'"
                   [class.not-attending]="parada.estado === 'no_asiste'">
 
-                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? 'No se presentó' : (parada.estado === 'no_asiste' ? 'No asiste hoy' : 'Pendiente')))) }}
+                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? (esIda ? 'No se presentó' : 'No subió') : (parada.estado === 'no_asiste' ? 'No asiste hoy' : 'Pendiente')))) }}
 
                 </span>
+
+                @if (!esIda && parada.abordo && (parada.estado === 'actual' || parada.estado === 'pendiente')) {
+                  <span class="stop-status completed">A bordo ✓</span>
+                }
 
               </div>
 
@@ -300,14 +325,23 @@
                 <span class="not-attending-note">Su apoderado avisó que hoy no usará el furgón. No pases por su casa.</span>
               }
 
+              @for (contacto of parada.contactos; track $index) {
               <span class="receiver-small">
-                Recibe: {{ parada.personaAutorizada }} ({{ parada.relacion }})
+                {{ contacto.rol }}: {{ contacto.nombre }}
               </span>
+              }
 
-              @if (!esIda && (parada.estado === 'actual' || parada.estado === 'pendiente')) {
-                <button class="secondary-action" type="button" (click)="irAEscaneoFacial(parada)">
+              @if (!esIda && accionVuelta(parada) === 'abordar') {
+                <button class="stop-action" type="button" (click)="irAEscaneoFacial(parada)">
                   <ion-icon name="scan-outline"></ion-icon>
                   Validar abordaje
+                </button>
+              }
+
+              @if (!esIda && accionVuelta(parada) === 'entregar') {
+                <button class="stop-action" type="button" (click)="irAEscaneoFacial(parada)">
+                  <ion-icon name="shield-checkmark-outline"></ion-icon>
+                  Entregar con rostro
                 </button>
               }
 
@@ -325,7 +359,12 @@
     <!-- =================================
          FINALIZAR
     ================================== -->
-    <button class="finish-route-button" type="button" [disabled]="!rutaIniciada || finalizandoRuta" (click)="finalizarRuta()">
+    @if (rutaIniciada && !puedeFinalizar && !finalizandoRuta) {
+      <p class="finish-hint">
+        {{ esIda ? 'Para finalizar, pasa por todas las casas: sube a cada estudiante o márcalo como ausente.' : 'Para finalizar, entrega a cada estudiante o márcalo como "No subió".' }}
+      </p>
+    }
+    <button class="finish-route-button" type="button" [disabled]="!puedeFinalizar" (click)="finalizarRuta()">
 
       <ion-icon name="flag-outline"></ion-icon>
 

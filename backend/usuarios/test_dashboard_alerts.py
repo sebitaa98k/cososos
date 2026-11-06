@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from .models import (
     Colegio, Estudiante, Furgon, PerfilApoderado, PerfilConductor,
-    PersonaAutorizada, Ruta, Usuario,
+    PerfilDelegado, PersonaAutorizada, Ruta, Usuario,
 )
 
 
@@ -162,7 +162,7 @@ class DashboardAlertasTests(TestCase):
             'rutas_sin_conductor': 0,
         })
 
-    def test_solo_activa_y_en_ruta_son_asignaciones_operacionales(self):
+    def test_activa_en_ruta_y_finalizada_son_asignaciones_operacionales(self):
         casos = (
             ('activa', self.conductor_a, 'ALOP01'),
             ('en_ruta', self.conductor_a, 'ALOP02'),
@@ -194,9 +194,10 @@ class DashboardAlertasTests(TestCase):
         )
 
         alertas = self.client.get('/api/dashboard/stats/').data['alertas']
-        self.assertEqual(alertas['estudiantes_sin_conductor'], 3)
-        self.assertEqual(alertas['furgones_sin_conductor'], 4)
-        self.assertEqual(alertas['rutas_sin_conductor'], 0)
+        # Solo quedan sin conductor la ruta finalizada sin conductor y la inactiva.
+        self.assertEqual(alertas['estudiantes_sin_conductor'], 2)
+        self.assertEqual(alertas['furgones_sin_conductor'], 3)
+        self.assertEqual(alertas['rutas_sin_conductor'], 1)
 
     def test_alertas_desaparecen_al_crear_asignacion_operacional(self):
         estudiante = self._crear_estudiante(
@@ -274,6 +275,42 @@ class DashboardAlertasTests(TestCase):
         self.assertEqual(alertas['estudiantes_sin_conductor'], 1)
         self.assertEqual(alertas['furgones_sin_conductor'], 1)
         self.assertEqual(alertas['rutas_sin_conductor'], 0)
+
+    def test_persona_autorizada_no_es_obligatoria_en_datos_de_entrega(self):
+        sin_autorizada = self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '36.000.001-1',
+            persona_autorizada='', rut_persona_autorizada='',
+        )
+        ruta = Ruta.objects.create(
+            nombre='Ruta opcional', colegio=self.colegio_a,
+            conductor_perfil=self.conductor_a, estado='activa',
+        )
+        ruta.estudiantes.add(sin_autorizada)
+
+        response = self.client.get('/api/dashboard/stats/')
+        self.assertEqual(response.data['alertas']['estudiantes_datos_incompletos'], 0)
+        listado = {item['id']: item for item in self.client.get('/api/estudiantes/').data}
+        self.assertTrue(listado[sin_autorizada.id]['datos_entrega_completos'])
+
+    def test_detalle_muestra_personas_autorizadas_reales_sin_inspector(self):
+        estudiante = self._crear_estudiante(self.colegio_a, self.apoderado_a, '36.000.002-2')
+        self._crear_persona_autorizada(estudiante, '46.000.001-1')
+        usuario = Usuario.objects.create_user(
+            username='inspector-alertas@example.com', email='inspector-alertas@example.com',
+            password='Password123!', rol='delegado', colegio=self.colegio_a,
+        )
+        PerfilDelegado.objects.create(
+            usuario=usuario, colegio=self.colegio_a, rut='46.000.002-2', tipo_delegado='inspector',
+        )
+        estudiante.persona_autorizada = 'Inspector'
+        estudiante.rut_persona_autorizada = '46.000.002-2'
+        estudiante.save(update_fields=['persona_autorizada', 'rut_persona_autorizada'])
+
+        listado = {item['id']: item for item in self.client.get('/api/estudiantes/').data}
+        self.assertEqual(
+            listado[estudiante.id]['personas_autorizadas'],
+            [{'nombre': 'Persona autorizada vigente', 'rut': '46.000.001-1'}],
+        )
 
     def test_listado_expone_las_mismas_condiciones_de_alerta(self):
         completo = self._crear_estudiante(

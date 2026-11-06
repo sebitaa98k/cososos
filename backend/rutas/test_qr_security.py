@@ -78,6 +78,16 @@ class QRAbordajeSecurityTests(TestCase):
         self.assertEqual(respuesta.status_code, 200, respuesta.data)
         self.assertEqual(respuesta.data['abordaje']['estudiante_id'], self.estudiante.id)
 
+    def test_qr_de_estudiante_que_ya_subio_avisa_y_no_se_consume(self):
+        self.ruta.estudiantes_abordados.add(self.estudiante)
+        qr = self.generar_qr_abordaje()
+
+        respuesta = self.escanear(qr)
+
+        self.assertEqual(respuesta.status_code, 409, respuesta.data)
+        self.assertIn('ya subió', respuesta.data['message'])
+        self.assertFalse(CodigoQREntrega.objects.filter(usado_en__isnull=False).exists())
+
     def test_qr_de_abordaje_alterado_es_rechazado(self):
         payload = json.loads(self.generar_qr_abordaje())
         payload['token'] += 'alterado'
@@ -185,6 +195,7 @@ class QREntregaSecurityTests(TestCase):
         )
         self.ruta.estudiantes.add(self.estudiante)
         self.ruta.estudiantes_abordados.add(self.estudiante)
+        self.ruta.paradas_completadas.add(self.estudiante)
         self.client = APIClient()
 
     def generar_qr(self):
@@ -192,6 +203,37 @@ class QREntregaSecurityTests(TestCase):
         respuesta = self.client.post('/api/rutas/generar-qr-entrega/', {}, format='json')
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
         return respuesta.data['qr_payload']
+
+    def usar_vuelta(self):
+        # El apoderado y sus autorizados reciben al estudiante en la vuelta (colegio → casa).
+        self.ruta.sentido = 'desde_colegio'
+        self.ruta.save(update_fields=['sentido', 'updated_at'])
+
+    def test_en_la_ida_el_qr_del_apoderado_no_entrega_estudiantes(self):
+        qr = self.generar_qr()
+        self.client.force_authenticate(self.conductor_user)
+
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
+        entrega = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': qr, 'estudiante_ids': [self.estudiante.id]}, format='json',
+        )
+
+        self.assertEqual(consulta.status_code, 400, consulta.data)
+        self.assertIn('ida', consulta.data['message'])
+        self.assertEqual(entrega.status_code, 400, entrega.data)
+        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+
+    def test_en_la_vuelta_solo_se_listan_estudiantes_a_bordo(self):
+        self.usar_vuelta()
+        self.ruta.estudiantes_abordados.remove(self.estudiante)
+        qr = self.generar_qr()
+        self.client.force_authenticate(self.conductor_user)
+
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
+
+        self.assertEqual(consulta.status_code, 400, consulta.data)
+        self.assertIn('a bordo', consulta.data['message'])
 
     def crear_inspector(self, colegio=None, sufijo='institucional'):
         colegio = colegio or self.colegio
@@ -210,6 +252,26 @@ class QREntregaSecurityTests(TestCase):
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
         return perfil, respuesta.data['qr_payload']
 
+    def test_recepcion_institucional_funciona_en_cada_recorrido_de_la_ruta(self):
+        inspector, qr = self.crear_inspector()
+        datos = {'qr_payload': qr, 'estudiante_ids': [self.estudiante.id]}
+        self.client.force_authenticate(self.conductor_user)
+        primera = self.client.post('/api/rutas/confirmar-entrega-multiple/', datos, format='json')
+        self.assertEqual(primera.status_code, 200, primera.data)
+
+        # La ruta es diaria: al día siguiente se reinicia y el estudiante vuelve a subir.
+        self.ruta.estudiantes_entregados.clear()
+        self.client.force_authenticate(inspector.usuario)
+        nuevo_qr = self.client.post('/api/rutas/generar-qr-entrega/', {}, format='json').data['qr_payload']
+        self.client.force_authenticate(self.conductor_user)
+        segunda = self.client.post(
+            '/api/rutas/confirmar-entrega-multiple/',
+            {'qr_payload': nuevo_qr, 'estudiante_ids': [self.estudiante.id]}, format='json',
+        )
+
+        self.assertEqual(segunda.status_code, 200, segunda.data)
+        self.assertEqual(RegistroEntrega.objects.filter(ruta=self.ruta, estudiante=self.estudiante).count(), 2)
+
     def test_qr_inspector_recibe_todos_los_abordados_pendientes(self):
         segundo = Estudiante.objects.create(
             apoderado=self.apoderado, conductor=self.conductor, colegio=self.colegio,
@@ -218,6 +280,7 @@ class QREntregaSecurityTests(TestCase):
         )
         self.ruta.estudiantes.add(segundo)
         self.ruta.estudiantes_abordados.add(segundo)
+        self.ruta.paradas_completadas.add(segundo)
         inspector, qr = self.crear_inspector()
         self.client.force_authenticate(self.conductor_user)
 
@@ -281,9 +344,24 @@ class QREntregaSecurityTests(TestCase):
             ruta=self.ruta, estudiante=self.estudiante, metodo_validacion='qr'
         ).exists())
 
+    def test_ruta_vuelta_no_finaliza_con_estudiantes_a_bordo(self):
+        self.usar_vuelta()
+        self.client.force_authenticate(self.conductor_user)
+
+        respuesta = self.client.post(
+            '/api/rutas/finalizar/', {'ruta_id': self.ruta.id}, format='json'
+        )
+
+        self.assertEqual(respuesta.status_code, 409, respuesta.data)
+        self.assertIn('Ana QR', respuesta.data['message'])
+        self.assertNotIn('requiere_recepcion_institucional', respuesta.data)
+        self.ruta.refresh_from_db()
+        self.assertEqual(self.ruta.estado, 'en_ruta')
+
     def test_ruta_vuelta_no_exige_recepcion_institucional(self):
         self.ruta.sentido = 'desde_colegio'
         self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.estudiantes_entregados.add(self.estudiante)
         self.client.force_authenticate(self.conductor_user)
 
         respuesta = self.client.post(
@@ -303,6 +381,7 @@ class QREntregaSecurityTests(TestCase):
         )
         self.ruta.estudiantes.add(segundo)
         self.ruta.estudiantes_abordados.add(segundo)
+        self.ruta.paradas_completadas.add(segundo)
         self.client.force_authenticate(self.conductor_user)
         respuesta = self.client.post(
             '/api/rutas/confirmar-entrega-multiple/',
@@ -329,6 +408,7 @@ class QREntregaSecurityTests(TestCase):
         self.assertEqual(respuesta.status_code, 400)
 
     def test_qr_valido_se_consume_una_sola_vez(self):
+        self.usar_vuelta()
         qr = self.generar_qr()
         self.client.force_authenticate(self.conductor_user)
         consulta = self.client.post(
@@ -352,6 +432,7 @@ class QREntregaSecurityTests(TestCase):
         self.assertTrue(parada['entregado'])
 
     def test_no_permite_entregar_estudiante_que_no_haya_abordado(self):
+        self.usar_vuelta()
         self.ruta.estudiantes_abordados.remove(self.estudiante)
         qr = self.generar_qr()
         self.client.force_authenticate(self.conductor_user)
@@ -370,6 +451,7 @@ class QREntregaSecurityTests(TestCase):
         ).exists())
 
     def test_no_permite_entregar_estudiante_de_otra_ruta_activa(self):
+        self.usar_vuelta()
         otro_usuario = Usuario.objects.create_user(
             username='otro-conductor@example.com', email='otro-conductor@example.com',
             password='Password123!', rol='conductor', colegio=self.colegio,
@@ -403,6 +485,7 @@ class QREntregaSecurityTests(TestCase):
 
     @patch('usuarios.face_recognition_service.procesar_identificacion_facial')
     def test_entrega_facial_persiste_el_mismo_estado(self, procesar):
+        self.usar_vuelta()
         procesar.return_value = {
             'coincidencia': True,
             'estudiante_id': self.estudiante.id,
@@ -425,8 +508,70 @@ class QREntregaSecurityTests(TestCase):
             estudiante=self.estudiante, tipo='estudiante_llego'
         ).exists())
 
+    def crear_hermano_a_bordo(self):
+        hermano = Estudiante.objects.create(
+            apoderado=self.apoderado, conductor=self.conductor, colegio=self.colegio,
+            nombre='Beto', apellido='QR', rut='88.888.888-8', fecha_nacimiento=date(2016, 1, 1),
+            curso='3 basico', direccion_principal='Otra Casa 456',
+        )
+        self.ruta.estudiantes.add(hermano)
+        self.ruta.estudiantes_abordados.add(hermano)
+        self.ruta.paradas_completadas.add(hermano)
+        return hermano
+
+    def entregar_con_rostro(self, estudiante_id):
+        self.client.force_authenticate(self.conductor_user)
+        return self.client.post(
+            '/api/rutas/escaneo-facial/',
+            {'imagen': 'imagen-simulada', 'modo': 'entregar', 'confirmar': True,
+             'ruta_id': self.ruta.id, 'estudiante_id': estudiante_id},
+            format='json',
+        )
+
+    @patch('usuarios.face_recognition_service.procesar_identificacion_facial')
+    def test_entrega_facial_valida_el_rostro_del_estudiante_de_la_parada(self, procesar):
+        self.usar_vuelta()
+        hermano = self.crear_hermano_a_bordo()
+        procesar.return_value = {
+            'coincidencia': True, 'estudiante_id': hermano.id, 'tipo_identificado': 'ESTUDIANTE',
+        }
+
+        respuesta = self.entregar_con_rostro(hermano.id)
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertEqual(respuesta.data['entrega']['tipo_receptor'], 'domicilio')
+        self.assertTrue(self.ruta.estudiantes_entregados.filter(pk=hermano.pk).exists())
+        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+        registro = hermano.registros_entrega.get(ruta=self.ruta)
+        self.assertEqual(registro.metodo_validacion, 'facial')
+        self.assertIsNone(registro.perfil_delegado)
+
+    @patch('usuarios.face_recognition_service.procesar_identificacion_facial')
+    def test_entrega_facial_rechaza_el_rostro_de_otro_estudiante(self, procesar):
+        self.usar_vuelta()
+        hermano = self.crear_hermano_a_bordo()
+        procesar.return_value = {
+            'coincidencia': True, 'estudiante_id': self.estudiante.id, 'tipo_identificado': 'ESTUDIANTE',
+        }
+
+        respuesta = self.entregar_con_rostro(hermano.id)
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertFalse(respuesta.data['coincidencia'])
+        self.assertFalse(self.ruta.estudiantes_entregados.exists())
+
+    @patch('usuarios.face_recognition_service.procesar_identificacion_facial')
+    def test_en_la_ida_no_se_entrega_con_rostro(self, procesar):
+        procesar.return_value = {'coincidencia': True, 'estudiante_id': self.estudiante.id}
+
+        respuesta = self.entregar_con_rostro(self.estudiante.id)
+
+        self.assertEqual(respuesta.status_code, 400, respuesta.data)
+        self.assertFalse(self.ruta.estudiantes_entregados.exists())
+
     @patch('usuarios.face_recognition_service.procesar_identificacion_facial')
     def test_entrega_facial_rechaza_estudiante_que_no_abordo(self, procesar):
+        self.usar_vuelta()
         self.ruta.estudiantes_abordados.remove(self.estudiante)
         procesar.return_value = {
             'coincidencia': True,

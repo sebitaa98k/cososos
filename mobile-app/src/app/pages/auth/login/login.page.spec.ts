@@ -18,7 +18,7 @@ describe('LoginPage', () => {
     const pushService = {
       inicializarPushNotifications: jasmine.createSpy('inicializar').and.resolveTo()
     };
-    const router = { navigate: jasmine.createSpy('navigate') };
+    const navController = { navigateRoot: jasmine.createSpy('navigateRoot').and.resolveTo(true) };
     const notificationService = {
       iniciarPolling: jasmine.createSpy('iniciarPolling')
     };
@@ -27,12 +27,11 @@ describe('LoginPage', () => {
     };
     const page = new LoginPage(
       { queryParams: of({ rol: 'apoderado' }) } as any,
-      router as any,
       authService as any,
       pushService as any,
       notificationService as any,
       feedback as any,
-      { back: jasmine.createSpy('back') } as any
+      navController as any
     );
     page.email = 'apoderado@example.com';
     page.password = 'Password123!';

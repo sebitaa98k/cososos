@@ -47,6 +47,7 @@ export class RutasFormComponent implements OnInit {
       furgon: [null, Validators.required],
       estudiantes: [[]],
       sentido: ['hacia_colegio', Validators.required],
+      hora_programada: [null],
       estado: ['activa', Validators.required]
     });
   }
@@ -181,6 +182,7 @@ export class RutasFormComponent implements OnInit {
     const value = this.rutaForm.getRawValue();
     const ruta: Ruta = {
       ...value,
+      hora_programada: value.hora_programada || null,
       colegio: Number(value.colegio),
       sede: value.sede == null || value.sede === '' ? null : Number(value.sede),
       conductor_id: Number(value.conductor_id),

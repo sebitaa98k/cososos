@@ -14,7 +14,7 @@
         <span>DELEGADO AUTORIZADO</span>
       </div>
       <h1>Código QR de Verificación</h1>
-      <p>Presenta este código al conductor para autorizar la entrega o retiro del estudiante</p>
+      <p>{{ textoUso }}</p>
     </div>
 
     <!-- TARJETA DEL QR -->
@@ -26,6 +26,19 @@
           <p>RUT: {{ usuario?.rut }}</p>
         </div>
       </div>
+
+      @if (mostrarSelector) {
+      <div class="qr-selector">
+        <button type="button" class="qr-option" [class.selected]="estudianteSeleccionadoId === null" (click)="seleccionarQR(null)">
+          Mi QR (ida)
+        </button>
+        @for (estudiante of estudiantes; track estudiante.id) {
+        <button type="button" class="qr-option" [class.selected]="estudianteSeleccionadoId === estudiante.id" (click)="seleccionarQR(estudiante.id)">
+          {{ estudiante.nombre_completo }}
+        </button>
+        }
+      </div>
+      }
 
       <!-- TIMER VIGENCIA -->
       <div class="timer-box" [class.expired]="!esValido">

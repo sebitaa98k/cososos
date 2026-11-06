@@ -2,7 +2,7 @@
   <div class="list-header">
     <div>
       <h2>Gestión de Delegados Autorizados y Niños a Cargo</h2>
-      <p>Haz clic en cualquier delegado para desplegar los estudiantes autorizados a su cargo.</p>
+      <p>Haz clic en cualquier inspector o persona autorizada para ver sus estudiantes.</p>
     </div>
     <a routerLink="/delegados/nuevo" class="btn-primary rs-btn rs-btn--primary">
       <span>+ Nuevo Delegado</span>
@@ -12,7 +12,7 @@
   <div class="table-card glass-panel rs-card">
     @if (delegados.length === 0) {
       <div class="empty-state">
-        <p>No hay delegados autorizados registrados.</p>
+        <p>No hay inspectores ni personas autorizadas registrados.</p>
       </div>
     } @else {
       <div class="table-responsive rs-table-scroll">
@@ -22,6 +22,7 @@
               <th class="expand-col"></th>
               <th>RUT</th>
               <th>Nombre Completo</th>
+              <th>Tipo</th>
               <th>Teléfono</th>
               <th>Usuario / Correo</th>
               <th>Niños a Cargo</th>
@@ -36,6 +37,9 @@
                 </td>
                 <td class="font-bold">{{ delegado.rut }}</td>
                 <td>{{ delegado.nombre_completo }}</td>
+                <td>
+                  <span class="badge-tipo" [class.inspector]="delegado.tipo_delegado === 'inspector'">{{ etiquetaTipo(delegado) }}</span>
+                </td>
                 <td>{{ delegado.telefono || 'Sin teléfono' }}</td>
                 <td><code>{{ delegado.usuario }}</code></td>
                 <td>
@@ -55,9 +59,9 @@
 
               @if (isExpanded(delegado.id)) {
                 <tr class="expanded-row">
-                  <td colspan="7">
+                  <td colspan="8">
                     <div class="estudiantes-container">
-                      <h4>Niños a cargo de {{ delegado.nombre_completo }}:</h4>
+                      <h4>Estudiantes de {{ delegado.nombre_completo }} ({{ etiquetaTipo(delegado) }}):</h4>
                       
                       @if (!delegado.estudiantes || delegado.estudiantes.length === 0) {
                         <p class="no-children">Este delegado no tiene estudiantes vinculados actualmente.</p>
@@ -72,7 +76,9 @@
                               <th>Apoderado Titular</th>
                               <th>Tel. Apoderado</th>
                               <th>Conductor Asignado</th>
-                              <th class="actions-col">Desvincular</th>
+                              @if (delegado.tipo_delegado !== 'inspector') {
+                                <th class="actions-col">Desvincular</th>
+                              }
                             </tr>
                           </thead>
                           <tbody>
@@ -81,15 +87,17 @@
                                 <td><strong>{{ est.rut }}</strong></td>
                                 <td>{{ est.nombre_completo }}</td>
                                 <td>{{ est.curso || 'Sin curso' }}</td>
-                                <td>{{ est.colegio || 'Escuela Bosques del Viento' }}</td>
+                                <td>{{ est.colegio_nombre || 'Sin colegio' }}</td>
                                 <td>{{ est.apoderado_nombre || 'No asignado' }}</td>
                                 <td>{{ est.apoderado_telefono || '-' }}</td>
                                 <td>{{ est.conductor_nombre || 'Sin conductor' }}</td>
-                                <td class="actions-col">
-                                  <button type="button" class="btn-unlink" (click)="onDesvincular(est.id, est.nombre_completo)" title="Desvincular alumno">
-                                    ❌ Desvincular
-                                  </button>
-                                </td>
+                                @if (delegado.tipo_delegado !== 'inspector') {
+                                  <td class="actions-col">
+                                    <button type="button" class="btn-unlink" (click)="onDesvincular(delegado.id, est.id, est.nombre_completo)" title="Desvincular alumno">
+                                      ❌ Desvincular
+                                    </button>
+                                  </td>
+                                }
                               </tr>
                             }
                           </tbody>

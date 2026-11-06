@@ -52,14 +52,17 @@
             <label>Dirección Alternativa:</label>
             <span>{{ estudiante.direccion_alternativa || 'No registrada' }}</span>
           </div>
-          <div class="info-group">
-            <label>Persona Autorizada Retiro:</label>
-            <span>{{ estudiante.persona_autorizada || 'No registrada' }}</span>
-          </div>
-          <div class="info-group">
-            <label>RUT Persona Autorizada:</label>
-            <span>{{ estudiante.rut_persona_autorizada || 'No registrado' }}</span>
-          </div>
+          @for (persona of estudiante.personas_autorizadas; track persona.rut) {
+            <div class="info-group">
+              <label>Persona Autorizada Retiro:</label>
+              <span>{{ persona.nombre }}{{ persona.rut ? ' (' + persona.rut + ')' : '' }}</span>
+            </div>
+          } @empty {
+            <div class="info-group">
+              <label>Persona Autorizada Retiro:</label>
+              <span>No registrada</span>
+            </div>
+          }
         </div>
 
         <!-- Tarjeta Tutor / Apoderado -->

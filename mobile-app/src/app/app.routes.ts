@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
+import { authGuard, invitadoGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   // =========================
@@ -16,6 +16,7 @@ export const routes: Routes = [
   // =========================
   {
     path: 'home',
+    canActivate: [invitadoGuard],
     loadComponent: () =>
       import('./home/home.page')
         .then((m) => m.HomePage),
@@ -26,6 +27,7 @@ export const routes: Routes = [
   // =========================
   {
     path: 'login',
+    canActivate: [invitadoGuard],
     loadComponent: () =>
       import('./pages/auth/login/login.page')
         .then((m) => m.LoginPage),
@@ -216,6 +218,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/delegado/seguimiento/seguimiento.page')
         .then((m) => m.SeguimientoDelegadoPage),
+  },
+  {
+    // Misma bandeja que el apoderado: el backend entrega a cada rol solo sus avisos.
+    path: 'delegado/notificaciones',
+    canActivate: [authGuard],
+    data: { rol: 'delegado' },
+    loadComponent: () =>
+      import('./pages/apoderado/notificaciones/notificaciones.page')
+        .then((m) => m.NotificacionesPage),
   },
   {
     path: 'delegado/perfil',

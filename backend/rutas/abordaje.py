@@ -15,6 +15,8 @@ from usuarios.models import RegistroAbordaje, RegistroEntrega, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion
 
+from .auditoria import ROLES_DELEGADO, ROLES_RECEPTOR, registrar_evento
+
 METODOS = {
     'facial': 'reconocimiento facial',
     'qr': 'código QR',
@@ -56,10 +58,18 @@ def destino_entrega(ruta, estudiante):
 
 
 def registrar_entrega(ruta, estudiante, receptor, metodo):
-    """Autoriza, persiste y notifica una entrega por cualquier método."""
-    autorizado = autorizado_para_estudiante(estudiante, receptor)
-    if not autorizado:
-        raise ValueError('La persona no está autorizada para recibir a este estudiante.')
+    """
+    Autoriza, persiste y notifica una entrega por cualquier método. Sin `receptor`, la
+    entrega se valida con el rostro del estudiante: no se identifica a quien lo recibe.
+    """
+    if receptor is None:
+        autorizado = {
+            'tipo': 'domicilio', 'nombre': 'Domicilio', 'rut': '', 'perfil': None, 'autorizacion': None,
+        }
+    else:
+        autorizado = autorizado_para_estudiante(estudiante, receptor)
+        if not autorizado:
+            raise ValueError('La persona no está autorizada para recibir a este estudiante.')
     with transaction.atomic():
         ruta = Ruta.objects.select_for_update().select_related('colegio', 'sede', 'conductor_perfil').get(pk=ruta.pk)
         if ruta.estado != 'en_ruta':
@@ -88,21 +98,34 @@ def registrar_entrega(ruta, estudiante, receptor, metodo):
             metodo_validacion=metodo,
             destino=destino,
         )
+        registrar_evento(
+            ruta, 'entrega', estudiante,
+            metodo=registro.get_metodo_validacion_display(),
+            persona_nombre=registro.receptor_nombre,
+            persona_rol=ROLES_RECEPTOR.get(registro.tipo_receptor, ''),
+            persona_rut=registro.receptor_rut,
+            detalle=f'Destino: {destino}',
+        )
 
     hora = timezone.localtime(registro.entregado_en).strftime('%H:%M')
     verbo = 'fue recibido por el delegado' if autorizado['tipo'] == 'delegado_institucional' else 'fue entregado a'
     mensaje = f"{nombre_estudiante(estudiante)} {verbo} {registro.receptor_nombre} en {destino} a las {hora}."
+    if receptor is None:
+        mensaje = f"{nombre_estudiante(estudiante)} fue entregado en {destino} a las {hora} (verificado con su rostro)."
     notificacion = crear_y_despachar_notificacion(
         apoderado=estudiante.apoderado,
         titulo='Estudiante entregado',
         mensaje=mensaje,
         tipo='estudiante_llego',
         estudiante=estudiante,
+        ruta=ruta,
+        excluir_delegado=registro.perfil_delegado,
     )
 
     return {
         'estudiante_id': estudiante.id,
         'estudiante_nombre': nombre_estudiante(estudiante),
+        'mensaje': mensaje,
         'estado': 'entregado',
         'entregado': True,
         'registro_entrega_id': registro.id,
@@ -127,7 +150,7 @@ def paradas_pendientes(ruta):
     ]
 
 
-def _aviso_al_apoderado_por_subida_con_aviso(estudiante, via):
+def _aviso_al_apoderado_por_subida_con_aviso(ruta, estudiante, via):
     nombre = nombre_estudiante(estudiante)
     return crear_y_despachar_notificacion(
         apoderado=estudiante.apoderado,
@@ -138,6 +161,8 @@ def _aviso_al_apoderado_por_subida_con_aviso(estudiante, via):
         ),
         tipo='estudiante_abordo',
         estudiante=estudiante,
+        ruta=ruta,
+        mensaje_delegado=f'{nombre} subió al furgón (verificado por {via}).',
     )
 
 
@@ -169,18 +194,25 @@ def texto_siguiente(resumen):
     return f'Dirigiéndose al colegio{f" ({destino})" if destino else ""}.'
 
 
-def _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado=None):
+def _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado=None, detalle=''):
     if not ruta.conductor_perfil_id or not ruta.colegio_id:
         raise ValueError('La ruta debe tener conductor y colegio para registrar el abordaje.')
-    registro, _ = RegistroAbordaje.objects.get_or_create(
+    # Quien llama ya verificó que no esté a bordo en este recorrido.
+    registro = RegistroAbordaje.objects.create(
         ruta=ruta,
         estudiante=estudiante,
-        defaults={
-            'conductor': ruta.conductor_perfil,
-            'colegio': ruta.colegio,
-            'delegado': delegado,
-            'metodo_validacion': metodo,
-        },
+        conductor=ruta.conductor_perfil,
+        colegio=ruta.colegio,
+        delegado=delegado,
+        metodo_validacion=metodo,
+    )
+    registrar_evento(
+        ruta, 'abordaje', estudiante,
+        metodo=METODOS.get(metodo, metodo).capitalize(),
+        persona_nombre=(delegado.usuario.get_full_name() or delegado.usuario.email) if delegado else '',
+        persona_rol=ROLES_DELEGADO.get(delegado.tipo_delegado, '') if delegado else '',
+        persona_rut=(delegado.rut or '') if delegado else '',
+        detalle=detalle,
     )
     return registro
 
@@ -214,9 +246,17 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
                     'notificacion': None,
                 }
             ruta.estudiantes_abordados.add(estudiante)
-            _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado)
+            # Llegó atrasado después de marcarlo "No subió": vuelve a tener entrega pendiente.
+            llego_atrasado = ruta.estudiantes_ausentes.filter(pk=estudiante.pk).exists()
+            if llego_atrasado:
+                ruta.estudiantes_ausentes.remove(estudiante)
+                ruta.paradas_completadas.remove(estudiante)
+            _registrar_auditoria_abordaje(
+                ruta, estudiante, metodo, delegado,
+                detalle='Subió después de haber sido marcado "No subió".' if llego_atrasado else '',
+            )
             tenia_aviso = anular_por_abordaje(ruta, estudiante)
-        notificacion = _aviso_al_apoderado_por_subida_con_aviso(estudiante, via) if tenia_aviso else None
+        notificacion = _aviso_al_apoderado_por_subida_con_aviso(ruta, estudiante, via) if tenia_aviso else None
         aviso = ' Tenía aviso de inasistencia: se anuló y se avisó a su apoderado.' if tenia_aviso else ''
         return {
             'mensaje': f'{nombre} subió al furgón.{aviso}',
@@ -251,17 +291,22 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
         # También es "fuera de domicilio" si se había marcado ausente y luego sube en otro punto.
         fuera_de_domicilio = esperado is None or esperado.id != estudiante.id
 
+        estaba_ausente = ruta.estudiantes_ausentes.filter(pk=estudiante.pk).exists()
         ruta.estudiantes_abordados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
         ruta.estudiantes_ausentes.remove(estudiante)
-        _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado)
+        if estaba_ausente:
+            detalle_subida = 'Subió después de haber sido marcado ausente.'
+        else:
+            detalle_subida = 'Subió fuera de su domicilio o de su turno.' if fuera_de_domicilio else ''
+        _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado, detalle=detalle_subida)
         # Si el apoderado había avisado que no asistiría, el rostro/QR confirma que sí está.
         tenia_aviso = anular_por_abordaje(ruta, estudiante)
         pendientes = [pendiente for pendiente in pendientes if pendiente.id != estudiante.id]
         resumen = resumen_siguiente(ruta, pendientes)
 
     if tenia_aviso:
-        notificacion = _aviso_al_apoderado_por_subida_con_aviso(estudiante, via)
+        notificacion = _aviso_al_apoderado_por_subida_con_aviso(ruta, estudiante, via)
         return {
             'mensaje': (
                 f'{nombre} subió. Tenía aviso de inasistencia: se anuló y se avisó a su apoderado. '
@@ -292,6 +337,7 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
         mensaje=mensaje_apoderado,
         tipo='estudiante_abordo',
         estudiante=estudiante,
+        ruta=ruta,
     )
 
     aviso = ' Se avisó a su apoderado que subió fuera de su domicilio.' if fuera_de_domicilio else ''
@@ -308,26 +354,34 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
 
 
 def registrar_ausencia(ruta, estudiante):
-    """El estudiante no salió a tiempo: se salta su parada y se avisa a su apoderado."""
+    """El estudiante no salió (ida) o no subió en el colegio (vuelta): se salta y se avisa a su apoderado."""
     nombre = nombre_estudiante(estudiante)
     with transaction.atomic():
         ruta = Ruta.objects.select_for_update().select_related('colegio', 'sede').get(pk=ruta.pk)
         ruta.paradas_completadas.add(estudiante)
         ruta.estudiantes_ausentes.add(estudiante)
+        registrar_evento(ruta, 'ausente', estudiante)
         resumen = resumen_siguiente(ruta)
 
+    es_ida = ruta.sentido == 'hacia_colegio'
     notificacion = crear_y_despachar_notificacion(
         apoderado=estudiante.apoderado,
-        titulo='No se presentó al furgón',
+        titulo='No se presentó al furgón' if es_ida else 'No subió al furgón',
         mensaje=(
             f'El conductor pasó por el domicilio de {nombre} y no se presentó. '
             'El furgón continuó su recorrido.'
+            if es_ida
+            else f'{nombre} no subió al furgón en el colegio. El furgón continuó su recorrido.'
         ),
         tipo='estudiante_ausente',
         estudiante=estudiante,
     )
     return {
-        'mensaje': f'{nombre} marcado como ausente. {texto_siguiente(resumen)}',
+        'mensaje': (
+            f'{nombre} marcado como ausente. {texto_siguiente(resumen)}'
+            if es_ida
+            else f'{nombre} marcado como que no subió.'
+        ),
         'estudiante_id': estudiante.id,
         'estudiante_nombre': nombre,
         'notificacion': notificacion,
