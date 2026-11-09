@@ -62,7 +62,10 @@ export class ApoderadoService {
   }
 
   crearApoderado(apoderadoData: {
-    nombre_completo: string;
+    nombre: string;
+    apellido: string;
+    first_name?: string;
+    last_name?: string;
     rut: string;
     usuario: string;
     telefono: string;

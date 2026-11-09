@@ -16,7 +16,18 @@ from usuarios.push_service import (
 from usuarios.serializers import RutaSerializer
 from usuarios.view_common import get_colegio_id_for_request
 
-from .abordaje import nombre_estudiante, paradas_pendientes, registrar_ausencia
+from usuarios.autorizaciones import contactos_para_llamar
+
+from .abordaje import (
+    corregir_abordaje,
+    iniciar_reparto,
+    marcar_apoderado_disponible,
+    marcar_no_recibido,
+    nombre_estudiante,
+    paradas_pendientes,
+    registrar_ausencia,
+    registrar_llamada,
+)
 from .auditoria import registrar_evento, registrar_fin, registrar_inicio
 
 
@@ -344,6 +355,8 @@ class RutaIniciarView(APIView):
         ruta.paradas_completadas.clear()
         ruta.estudiantes_ausentes.clear()
         ruta.estudiantes_entregados.clear()
+        ruta.estudiantes_llamados.clear()
+        ruta.estudiantes_no_recibidos.clear()
         if ruta.sentido == 'hacia_colegio':
             # Quien ya subió antes de iniciar no necesita parada en su domicilio.
             ruta.paradas_completadas.add(
@@ -352,12 +365,16 @@ class RutaIniciarView(APIView):
         ruta.estado = 'en_ruta'
         ruta.iniciada_en = timezone.now()
         ruta.finalizada_en = None
+        ruta.reparto_iniciado_en = None
+        ruta.origen_recalculo_latitud = None
+        ruta.origen_recalculo_longitud = None
         ruta.ultima_latitud = latitud_inicio
         ruta.ultima_longitud = longitud_inicio
         ruta.precision_gps_metros = None
         ruta.ubicacion_actualizada_en = timezone.now() if latitud_inicio is not None else None
         ruta.save(update_fields=[
-            'estado', 'iniciada_en', 'finalizada_en',
+            'estado', 'iniciada_en', 'finalizada_en', 'reparto_iniciado_en',
+            'origen_recalculo_latitud', 'origen_recalculo_longitud',
             'ultima_latitud', 'ultima_longitud',
             'precision_gps_metros', 'ubicacion_actualizada_en', 'updated_at',
         ])
@@ -460,11 +477,123 @@ class RutaMarcarAusenteView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        resultado = registrar_ausencia(ruta, estudiante)
+        try:
+            resultado = registrar_ausencia(ruta, estudiante)
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         notificacion = resultado.pop('notificacion', None)
         resultado['message'] = resultado['mensaje']
         resultado['notificado'] = notificacion is not None
         return Response(resultado)
+
+
+class RutaIniciarRepartoView(APIView):
+    """Vuelta: termina la subida en el colegio y habilita las entregas en las casas."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ruta = obtener_ruta_operativa(request)
+        if not ruta:
+            return Response({'message': 'No existe una ruta autorizada.'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            resultado = iniciar_reparto(ruta)
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': resultado['mensaje']})
+
+
+class RutaCorregirAbordajeView(APIView):
+    """Vuelta: deja como "No subió" a un estudiante que quedó a bordo por error."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ruta = obtener_ruta_operativa(request)
+        if not ruta:
+            return Response({'message': 'No existe una ruta autorizada.'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            estudiante_id = int(request.data.get('estudiante_id'))
+        except (TypeError, ValueError):
+            return Response({'message': 'Debes indicar un estudiante válido.'}, status=status.HTTP_400_BAD_REQUEST)
+        estudiante = ruta.estudiantes.select_related('apoderado__usuario').filter(pk=estudiante_id).first()
+        if not estudiante:
+            return Response({'message': 'El estudiante no pertenece a esta ruta.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            resultado = corregir_abordaje(ruta, estudiante)
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': resultado['mensaje']})
+
+
+def _ruta_y_estudiante(request):
+    """Ruta autorizada y estudiante indicado, o la respuesta de error."""
+    ruta = obtener_ruta_operativa(request)
+    if not ruta:
+        return None, None, Response({'message': 'No existe una ruta autorizada.'}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        estudiante_id = int(request.data.get('estudiante_id'))
+    except (TypeError, ValueError):
+        return None, None, Response({'message': 'Debes indicar un estudiante válido.'}, status=status.HTTP_400_BAD_REQUEST)
+    estudiante = ruta.estudiantes.select_related('apoderado__usuario').filter(pk=estudiante_id).first()
+    if not estudiante:
+        return None, None, Response(
+            {'message': 'El estudiante no pertenece a esta ruta.'}, status=status.HTTP_400_BAD_REQUEST,
+        )
+    return ruta, estudiante, None
+
+
+class RutaContactosEstudianteView(APIView):
+    """Teléfonos para llamar: se piden al tocar "Llamar", no viajan con la ruta."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        _, estudiante, error = _ruta_y_estudiante(request)
+        if error:
+            return error
+        return Response({'contactos': contactos_para_llamar(estudiante)})
+
+
+class RutaRegistrarLlamadaView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ruta, estudiante, error = _ruta_y_estudiante(request)
+        if error:
+            return error
+        try:
+            return Response(registrar_llamada(ruta, estudiante, request.data.get('contacto_id')))
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class RutaNoRecibidoView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ruta, estudiante, error = _ruta_y_estudiante(request)
+        if error:
+            return error
+        try:
+            resultado = marcar_no_recibido(ruta, estudiante)
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': resultado['mensaje']})
+
+
+class RutaApoderadoDisponibleView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ruta, estudiante, error = _ruta_y_estudiante(request)
+        if error:
+            return error
+        try:
+            resultado = marcar_apoderado_disponible(ruta, estudiante)
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'message': resultado['mensaje']})
 
 
 class RutaFinalizarView(APIView):
@@ -508,11 +637,20 @@ class RutaFinalizarView(APIView):
                 }, status=status.HTTP_409_CONFLICT)
         else:
             a_bordo = ruta.estudiantes_abordados.exclude(pk__in=ruta.estudiantes_entregados.values('pk'))
-            if a_bordo.exists():
-                nombres = ', '.join(f'{est.nombre} {est.apellido}'.strip() for est in a_bordo)
+            vuelven = a_bordo.filter(pk__in=ruta.estudiantes_no_recibidos.values('pk'))
+            en_casas = a_bordo.exclude(pk__in=vuelven.values('pk'))
+            if en_casas.exists():
+                nombres = ', '.join(f'{est.nombre} {est.apellido}'.strip() for est in en_casas)
                 return Response({
                     'message': f'No puedes finalizar: aún van a bordo {nombres}. Regístralos como entregados con rostro o QR.',
-                    'estudiantes_pendientes': a_bordo.count(),
+                    'estudiantes_pendientes': en_casas.count(),
+                }, status=status.HTTP_409_CONFLICT)
+            if vuelven.exists():
+                return Response({
+                    'message': 'Antes de finalizar, escanea el QR del inspector para registrar a quienes vuelven al colegio.',
+                    'requiere_recepcion_institucional': True,
+                    'ruta_id': ruta.id,
+                    'estudiantes_pendientes': vuelven.count(),
                 }, status=status.HTTP_409_CONFLICT)
 
         ruta.estado = 'finalizada'

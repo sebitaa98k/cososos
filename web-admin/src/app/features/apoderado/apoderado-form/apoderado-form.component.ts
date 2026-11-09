@@ -6,6 +6,8 @@ import { ApoderadoService, Estudiante } from '../../../core/services/apoderado.s
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
 import { SelectorUbicacionComponent, UbicacionSeleccionada } from '../../../shared/selector-ubicacion/selector-ubicacion.component';
 
+import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
+
 @Component({
   selector: 'app-apoderado-form',
   standalone: true,
@@ -43,7 +45,11 @@ export class ApoderadoFormComponent implements OnInit {
       this.apoderadoService.getApoderadoById(this.apoderadoId).subscribe({
         next: (apoderado) => {
           if (apoderado) {
-            this.apoderadoForm.patchValue(apoderado);
+            this.apoderadoForm.patchValue({
+              ...apoderado,
+              nombre: apoderado.first_name || '',
+              apellido: apoderado.last_name || ''
+            });
             this.estudiantesList = apoderado.estudiantes ? [...apoderado.estudiantes] : [];
           }
         },
@@ -64,10 +70,8 @@ initApoderadoForm(): void {
       Validators.pattern('^[0-9]{7,8}-[0-9kK]{1}$')
     ]],
 
-    nombre_completo: ['', [
-      Validators.required,
-      Validators.minLength(3)
-    ]],
+    nombre: ['', [Validators.required, Validators.minLength(2)]],
+    apellido: ['', [Validators.required, Validators.minLength(2)]],
 
     telefono: ['', [
       Validators.required,
@@ -154,7 +158,10 @@ initApoderadoForm(): void {
   this.isSubmitting = true;
 
   const formData = {
-    nombre_completo: this.apoderadoForm.value.nombre_completo,
+    nombre: this.apoderadoForm.value.nombre.trim(),
+    apellido: this.apoderadoForm.value.apellido.trim(),
+    first_name: this.apoderadoForm.value.nombre.trim(),
+    last_name: this.apoderadoForm.value.apellido.trim(),
     rut: this.apoderadoForm.value.rut,
     usuario: this.apoderadoForm.value.correo,
     telefono: this.apoderadoForm.value.telefono,
@@ -185,9 +192,8 @@ initApoderadoForm(): void {
   } else {
     this.apoderadoService.crearApoderado(formData).subscribe({
       next: (response) => {
-        console.log('✅ APODERADO CREADO:', response);
-
         this.isSubmitting = false;
+        avisarPasswordInicial(response);
         this.router.navigate(['/apoderados']);
       },
       error: (err) => {

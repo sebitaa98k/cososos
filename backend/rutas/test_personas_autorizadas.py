@@ -1,3 +1,4 @@
+from django.utils import timezone
 from datetime import date
 
 from django.test import override_settings
@@ -32,7 +33,7 @@ class PersonasAutorizadasEntregaTests(APITestCase):
             fecha_nacimiento=date(2015, 1, 1), curso='5A', direccion_principal='Casa 123',
         )
         self.ruta = Ruta.objects.create(
-            nombre='Vuelta PB21', sentido='desde_colegio', colegio=self.colegio, sede=self.sede,
+            nombre='Vuelta PB21', sentido='desde_colegio', reparto_iniciado_en=timezone.now(), colegio=self.colegio, sede=self.sede,
             conductor_perfil=self.conductor, estado='en_ruta',
         )
         self.ruta.estudiantes.add(self.estudiante)

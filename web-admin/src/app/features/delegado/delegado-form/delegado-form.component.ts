@@ -6,6 +6,8 @@ import { DelegadoService } from '../../../core/services/delegado.service';
 import { ColegioService, Sede } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 
+import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
+
 @Component({
   selector: 'app-delegado-form',
   standalone: true,
@@ -50,7 +52,8 @@ export class DelegadoFormComponent implements OnInit {
         next: (delegado) => {
           if (delegado) {
             this.delegadoForm.patchValue({
-              nombre_completo: delegado.nombre_completo || `${delegado.first_name || ''} ${delegado.last_name || ''}`.trim(),
+              nombre: delegado.first_name || '',
+              apellido: delegado.last_name || '',
               rut: delegado.rut,
               correo: delegado.usuario || delegado.email,
               telefono: delegado.telefono
@@ -67,7 +70,8 @@ export class DelegadoFormComponent implements OnInit {
 
   initForm(): void {
     this.delegadoForm = this.fb.group({
-      nombre_completo: ['', [Validators.required, Validators.minLength(3)]],
+      nombre: ['', [Validators.required, Validators.minLength(2)]],
+      apellido: ['', [Validators.required, Validators.minLength(2)]],
       rut: ['', [Validators.required]],
       correo: ['', [Validators.required, Validators.email]],
       telefono: ['', [Validators.required]],
@@ -121,14 +125,14 @@ export class DelegadoFormComponent implements OnInit {
     this.isSubmitting = true;
 
     const formData = {
-      nombre_completo: this.delegadoForm.value.nombre_completo,
-      nombre: this.delegadoForm.value.nombre_completo.split(' ')[0],
-      apellido: this.delegadoForm.value.nombre_completo.split(' ').slice(1).join(' '),
+      nombre: this.delegadoForm.value.nombre.trim(),
+      apellido: this.delegadoForm.value.apellido.trim(),
+      first_name: this.delegadoForm.value.nombre.trim(),
+      last_name: this.delegadoForm.value.apellido.trim(),
       rut: this.delegadoForm.value.rut,
       email: this.delegadoForm.value.correo,
       usuario: this.delegadoForm.value.correo,
       telefono: this.delegadoForm.value.telefono,
-      password: this.delegadoForm.value.password || '123456',
       tipo_delegado: this.delegadoForm.value.tipo_delegado
       ,sede_id: this.delegadoForm.value.tipo_delegado === 'sede' && this.sedes.length > 0
         ? this.delegadoForm.value.sede_id : null
@@ -148,10 +152,10 @@ export class DelegadoFormComponent implements OnInit {
         }
       });
     } else {
-      this.delegadoService.crearDelegado(formData).subscribe({
-        next: (res) => {
+      this.delegadoService.crearDelegado(formData as any).subscribe({
+        next: (res: any) => {
           this.isSubmitting = false;
-          alert(res.message || 'Delegado registrado exitosamente.');
+          avisarPasswordInicial(res);
           this.router.navigate(['/delegados']);
         },
         error: (err) => {

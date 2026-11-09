@@ -210,7 +210,8 @@ class RutaSerializer(serializers.ModelSerializer):
             'origen_direccion', 'destino_direccion',
             'origen_latitud', 'origen_longitud',
             'destino_latitud', 'destino_longitud',
-            'estado', 'hora_programada', 'iniciada_en', 'finalizada_en',
+            'estado', 'hora_programada', 'reparto_iniciado_en',
+            'origen_recalculo_latitud', 'origen_recalculo_longitud', 'iniciada_en', 'finalizada_en',
             'ultima_latitud', 'ultima_longitud', 'precision_gps_metros',
             'ubicacion_actualizada_en', 'created_at'
         ]
@@ -244,6 +245,8 @@ class RutaSerializer(serializers.ModelSerializer):
         ausentes = {estudiante.id for estudiante in obj.estudiantes_ausentes.all()} if obj.pk else set()
         abordados = {estudiante.id for estudiante in obj.estudiantes_abordados.all()} if obj.pk else set()
         entregados = {estudiante.id for estudiante in obj.estudiantes_entregados.all()} if obj.pk else set()
+        no_recibidos = {estudiante.id for estudiante in obj.estudiantes_no_recibidos.all()} if obj.pk else set()
+        llamados = {estudiante.id for estudiante in obj.estudiantes_llamados.all()} if obj.pk else set()
         no_asisten = ids_no_asisten(obj)
 
         def estado_parada(estudiante_id):
@@ -270,6 +273,8 @@ class RutaSerializer(serializers.ModelSerializer):
                 'estado': estado_parada(estudiante.id),
                 'abordo': estudiante.id in abordados,
                 'entregado': estudiante.id in entregados,
+                'no_recibido': estudiante.id in no_recibidos and estudiante.id not in entregados,
+                'llamado': estudiante.id in llamados,
                 'no_asiste': estudiante.id in no_asisten and estudiante.id not in completadas,
                 'curso': estudiante.curso,
                 'persona_autorizada': estudiante.persona_autorizada,
@@ -673,7 +678,7 @@ class UsuarioResponseSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'email', 'first_name', 'last_name', 'rol', 'colegio_id',
             'colegio_nombre', 'rut', 'telefono', 'licencia_conducir',
-            'tipo_delegado', 'sedes_responsable'
+            'tipo_delegado', 'sedes_responsable', 'debe_cambiar_password'
         ]
 
     def get_rut(self, obj):
@@ -938,6 +943,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
     tiene_biometria = serializers.SerializerMethodField(read_only=True)
     datos_entrega_completos = serializers.SerializerMethodField(read_only=True)
     personas_autorizadas = serializers.SerializerMethodField(read_only=True)
+    inspectores = serializers.SerializerMethodField(read_only=True)
     tiene_conductor_operacional = serializers.SerializerMethodField(read_only=True)
     colegio_nombre = serializers.SerializerMethodField(read_only=True)
     sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
@@ -958,7 +964,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
             'apoderado', 'apoderado_nombre', 'apoderado_telefono',
             'conductor', 'conductor_id', 'conductor_nombre',
             'tiene_biometria', 'datos_entrega_completos', 'tiene_conductor_operacional',
-            'personas_autorizadas',
+            'personas_autorizadas', 'inspectores',
             'asistencia_hoy',
             'created_at', 'updated_at'
         ]
@@ -1031,6 +1037,9 @@ class EstudianteSerializer(serializers.ModelSerializer):
 
     def get_personas_autorizadas(self, obj):
         return personas_autorizadas_a_mostrar(obj) if obj.pk else []
+
+    def get_inspectores(self, obj):
+        return inspectores_de(obj) if obj.pk else []
 
     def get_datos_entrega_completos(self, obj):
         from .dashboard_alerts import datos_entrega_completos

@@ -106,7 +106,27 @@
     <!-- =================================
          PRÓXIMA PARADA
     ================================== -->
-    @if (paradaActual) {
+    @if (vueltaSinReparto) {
+
+      <section class="next-stop-section finished-banner">
+
+        <div class="finished-card">
+
+          <ion-icon name="school-outline"></ion-icon>
+
+          <h3>Subida en el colegio</h3>
+
+          @if (rutaIniciada) {
+            <p>{{ aBordoCount }} a bordo · {{ noSubieronCount }} no subió · {{ faltanPorSubirCount }} por indicar</p>
+          } @else {
+            <p>Presiona "Iniciar ruta" para comenzar a marcar las subidas.</p>
+          }
+
+        </div>
+
+      </section>
+
+    } @else if (paradaActual) {
 
       <section class="next-stop-section">
 
@@ -172,6 +192,9 @@
           @if (esIda && rutaIniciada) {
             <h3>Dirigiéndose al colegio</h3>
             <p>Todos los estudiantes ya subieron, fueron marcados como ausentes o no asisten hoy. Dirígete a {{ destinoNombre }} y presiona "Finalizar ruta" al llegar.</p>
+          } @else if (volviendoAlColegio) {
+            <h3>Volviendo al colegio</h3>
+            <p>{{ noRecibidosCount }} {{ noRecibidosCount === 1 ? 'niño vuelve' : 'niños vuelven' }} a {{ destinoNombre }} porque nadie los recibió.</p>
           } @else {
             <h3>¡Todas las paradas han sido completadas!</h3>
             <p>Puedes presionar "Finalizar ruta" para dar por concluido el recorrido de hoy.</p>
@@ -211,7 +234,21 @@
           </button>
         }
       } @else {
-        @if (todasCompletadas) {
+        @if (faseSubida) {
+          <button class="primary-action" type="button" (click)="escanearSubida()">
+            <ion-icon name="scan-outline"></ion-icon>
+            Escanear subida
+          </button>
+          @if (aBordoCount > 0 || faltanPorSubirCount > 0) {
+            <button class="primary-action reparto-action" type="button" [disabled]="!puedeIniciarReparto" (click)="iniciarReparto()">
+              <ion-icon name="flag-outline"></ion-icon>
+              {{ iniciandoReparto ? 'Iniciando...' : 'Iniciar reparto' }}
+            </button>
+          }
+          @if (faltanPorSubirCount > 0) {
+            <p class="action-note">Para iniciar el reparto, cada niño debe estar a bordo o marcado "No subió".</p>
+          }
+        } @else if (todasCompletadas) {
           <button class="primary-action" type="button" disabled>
             <ion-icon name="checkmark-circle-outline"></ion-icon>
             Paradas completadas
@@ -235,21 +272,25 @@
             {{ avisandoLlegada ? 'Avisando...' : 'Avisar llegada al apoderado' }}
           </button>
           <p class="action-note">El aviso solo notifica que llegaste. La entrega se registra con rostro o QR de quien recibe.</p>
+          <button class="absent-action" type="button" [disabled]="!paradaActual?.llamado || marcandoAusente" (click)="noSeRecibio()">
+            <ion-icon name="person-remove-outline"></ion-icon>
+            No se recibió
+          </button>
+          @if (!paradaActual?.llamado) {
+            <p class="action-note">Para marcar "No se recibió", primero llama con el botón "Llamar" de {{ paradaActual?.estudiante }}.</p>
+          }
+        } @else if (volviendoAlColegio) {
+          <p class="action-note">Dirígete a {{ destinoNombre }}. Al llegar, presiona "Finalizar ruta" y escanea el QR del inspector.</p>
         } @else {
           <p class="action-note">Presiona "Iniciar ruta" para comenzar a marcar las subidas.</p>
         }
       }
 
 
-      <div class="secondary-actions" [class.single-action]="esIda">
+      <div class="secondary-actions" [class.single-action]="esIda || vueltaSinReparto">
 
         <!-- En la ida el QR se ofrece recién cuando falla la biometría. -->
-        @if (!esIda) {
-          <button class="secondary-action" type="button" [disabled]="!accionVuelta(paradaActual)" (click)="irAEscaneoFacial(paradaActual)">
-            <ion-icon name="scan-outline"></ion-icon>
-            {{ accionVuelta(paradaActual) === 'entregar' ? 'Entregar con rostro' : 'Subir con rostro' }}
-          </button>
-
+        @if (!esIda && !vueltaSinReparto) {
           <button class="secondary-action" type="button" [disabled]="!accionVuelta(paradaActual)" (click)="irAEscanearQR(paradaActual || undefined)">
             <ion-icon name="qr-code-outline"></ion-icon>
             {{ accionVuelta(paradaActual) === 'entregar' ? 'Entregar con QR' : 'Subir con QR' }}
@@ -303,13 +344,14 @@
 
                 <span
                   class="stop-status"
+                  [class.oculto]="faseSubida && parada.abordo"
                   [class.current]="parada.estado === 'actual'"
                   [class.pending]="parada.estado === 'pendiente'"
                   [class.completed]="parada.estado === 'completada'"
                   [class.absent]="parada.estado === 'ausente'"
                   [class.not-attending]="parada.estado === 'no_asiste'">
 
-                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? (esIda ? 'No se presentó' : 'No subió') : (parada.estado === 'no_asiste' ? 'No asiste hoy' : 'Pendiente')))) }}
+                  {{ parada.estado === 'actual' ? 'Actual' : (parada.estado === 'entregado' ? 'Entregado ✓' : (parada.estado === 'completada' ? (esIda ? 'Subió ✓' : 'Completada ✓') : (parada.estado === 'ausente' ? (esIda ? 'No se presentó' : 'No subió') : (parada.estado === 'no_asiste' ? 'No asiste hoy' : (parada.estado === 'no_recibido' ? 'Vuelve al colegio' : 'Pendiente'))))) }}
 
                 </span>
 
@@ -331,18 +373,38 @@
               </span>
               }
 
-              @if (!esIda && accionVuelta(parada) === 'abordar') {
-                <button class="stop-action" type="button" (click)="irAEscaneoFacial(parada)">
-                  <ion-icon name="scan-outline"></ion-icon>
-                  Validar abordaje
-                </button>
+              @if (faseSubida) {
+                @if (!parada.abordo && parada.estado === 'pendiente') {
+                  <button class="stop-action stop-action-warn" type="button" [disabled]="marcandoAusente" (click)="marcarAusente(parada)">
+                    <ion-icon name="person-remove-outline"></ion-icon>
+                    No subió
+                  </button>
+                }
+                @if (parada.estado === 'ausente') {
+                  <button class="stop-action" type="button" (click)="irAEscaneoFacial(parada)">
+                    <ion-icon name="scan-outline"></ion-icon>
+                    Subió después
+                  </button>
+                }
+                @if (parada.abordo && parada.estado === 'pendiente') {
+                  <button class="stop-action stop-action-warn" type="button" [disabled]="marcandoAusente" (click)="corregirAbordaje(parada)">
+                    <ion-icon name="person-remove-outline"></ion-icon>
+                    Corregir: no subió
+                  </button>
+                }
               }
 
-              @if (!esIda && accionVuelta(parada) === 'entregar') {
-                <button class="stop-action" type="button" (click)="irAEscaneoFacial(parada)">
-                  <ion-icon name="shield-checkmark-outline"></ion-icon>
-                  Entregar con rostro
+              @if (rutaIniciada && !esIda && !vueltaSinReparto) {
+                <button class="stop-action" type="button" (click)="llamar(parada)">
+                  <ion-icon name="call-outline"></ion-icon>
+                  Llamar
                 </button>
+                @if (parada.estado === 'no_recibido') {
+                  <button class="stop-action" type="button" [disabled]="marcandoAusente" (click)="apoderadoDisponible(parada)">
+                    <ion-icon name="checkmark-circle-outline"></ion-icon>
+                    Apoderado disponible
+                  </button>
+                }
               }
 
             </div>
@@ -361,7 +423,7 @@
     ================================== -->
     @if (rutaIniciada && !puedeFinalizar && !finalizandoRuta) {
       <p class="finish-hint">
-        {{ esIda ? 'Para finalizar, pasa por todas las casas: sube a cada estudiante o márcalo como ausente.' : 'Para finalizar, entrega a cada estudiante o márcalo como "No subió".' }}
+        {{ esIda ? 'Para finalizar, pasa por todas las casas: sube a cada estudiante o márcalo como ausente.' : (vueltaSinReparto ? 'Para finalizar, primero marca las subidas e inicia el reparto.' : 'Para finalizar, entrega a cada estudiante en orden.') }}
       </p>
     }
     <button class="finish-route-button" type="button" [disabled]="!puedeFinalizar" (click)="finalizarRuta()">

@@ -82,6 +82,9 @@ class Usuario(AbstractUser):
         blank=True,
         related_name='usuarios'
     )
+    # Las cuentas creadas por un administrador parten con una contraseña
+    # que él conoce, así que la persona debe cambiarla al primer ingreso.
+    debe_cambiar_password = models.BooleanField(default=False)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
@@ -554,6 +557,18 @@ class Ruta(models.Model):
         blank=True,
         related_name='rutas_ausente',
     )
+    # Vuelta: llamados cuando eran la parada actual; solo a ellos se les puede marcar "No se recibió".
+    estudiantes_llamados = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_llamado',
+    )
+    # Vuelta: nadie los recibió en su casa; siguen a bordo y vuelven al colegio.
+    estudiantes_no_recibidos = models.ManyToManyField(
+        Estudiante,
+        blank=True,
+        related_name='rutas_no_recibido',
+    )
     origen_direccion = models.CharField(max_length=255, blank=True, default='')
     destino_direccion = models.CharField(max_length=255, blank=True, default='')
     origen_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -564,6 +579,11 @@ class Ruta(models.Model):
     estado = models.CharField(max_length=20, choices=ESTADOS, default='activa')
     # Hora de salida esperada; sin ella no se puede medir si el recorrido partió atrasado.
     hora_programada = models.TimeField(null=True, blank=True)
+    # Vuelta: desde este momento ya no sube nadie y se puede entregar en las casas.
+    reparto_iniciado_en = models.DateTimeField(null=True, blank=True)
+    # Dónde estaba el furgón al reincorporar a un niño; rige el orden hasta la siguiente entrega.
+    origen_recalculo_latitud = models.FloatField(null=True, blank=True)
+    origen_recalculo_longitud = models.FloatField(null=True, blank=True)
     iniciada_en = models.DateTimeField(null=True, blank=True)
     finalizada_en = models.DateTimeField(null=True, blank=True)
     ultima_latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -736,6 +756,10 @@ class EventoRecorrido(models.Model):
         ('abordaje', 'Subió al furgón'),
         ('ausente', 'No subió / ausente'),
         ('no_asiste', 'Avisó inasistencia'),
+        ('inicio_reparto', 'Inicio del reparto'),
+        ('llamada', 'Llamada'),
+        ('no_recibido', 'No se recibió'),
+        ('reincorporado', 'Apoderado disponible'),
         ('aviso_llegada', 'Aviso de llegada'),
         ('entrega', 'Entregado'),
         ('emergencia', 'Emergencia'),

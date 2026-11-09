@@ -194,7 +194,9 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
         self.assertEqual(RegistroAbordaje.objects.get().delegado, perfil)
 
         self.ruta.sentido = 'desde_colegio'
-        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.reparto_iniciado_en = timezone.now()
+        self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
+        self.ruta.paradas_completadas.clear()
         qr = self._qr_de(usuario, self.estudiante)
         respuesta = self._confirmar_autorizado(qr, self.estudiante)
         self.assertEqual(respuesta.status_code, 200, respuesta.data)
@@ -210,7 +212,10 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
         self.assertEqual(self.ruta.estudiantes_abordados.count(), 2)
 
         self.ruta.sentido = 'desde_colegio'
-        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.reparto_iniciado_en = timezone.now()
+        self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
+        self.ruta.paradas_completadas.clear()
+        self.ruta.paradas_completadas.add(self.estudiante)  # Ya se resolvió: otro es la parada actual.
         general = self._qr_de(usuario)
         consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': general}, format='json')
         self.assertEqual(consulta.status_code, 400)
@@ -313,9 +318,11 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
     def test_solo_ruta_desde_colegio_activa_o_en_ruta(self):
         qr = self.generar_qr()
         self.ruta.sentido = 'hacia_colegio'
-        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
+        self.ruta.paradas_completadas.clear()
         self.assertEqual(self.consultar(qr).status_code, 400)
         self.ruta.sentido = 'desde_colegio'
+        self.ruta.reparto_iniciado_en = timezone.now()
         self.ruta.estado = 'finalizada'
         self.ruta.save(update_fields=['sentido', 'estado', 'updated_at'])
         self.assertEqual(self.consultar(qr).status_code, 400)

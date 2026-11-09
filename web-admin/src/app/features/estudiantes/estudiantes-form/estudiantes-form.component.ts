@@ -36,6 +36,8 @@ export class EstudiantesFormComponent implements OnInit {
   colegios = signal<Colegio[]>([]);
   cargandoSedes = signal(false);
   errorSedes = signal('');
+  personasAutorizadas = signal<{ nombre: string; rut: string }[]>([]);
+  inspectores = signal<string[]>([]);
 
   user = this.authService.currentUser;
   esAdminPlataforma = signal(false);
@@ -77,8 +79,6 @@ export class EstudiantesFormComponent implements OnInit {
       longitud: [null],
       ubicacion_confirmada: [false],
       direccion_alternativa: [''],
-      persona_autorizada: [''],
-      rut_persona_autorizada: [''],
       apoderado: [null, Validators.required]
     });
   }
@@ -146,10 +146,10 @@ export class EstudiantesFormComponent implements OnInit {
             longitud: est.longitud ?? null,
             ubicacion_confirmada: !!est.ubicacion_confirmada,
             direccion_alternativa: est.direccion_alternativa || '',
-            persona_autorizada: est.persona_autorizada || '',
-            rut_persona_autorizada: est.rut_persona_autorizada || '',
             apoderado: est.apoderado || null
           });
+          this.personasAutorizadas.set(est.personas_autorizadas || []);
+          this.inspectores.set(est.inspectores || []);
 
           if (est.colegio) {
             this.cargarSedes(est.colegio);
@@ -182,6 +182,11 @@ export class EstudiantesFormComponent implements OnInit {
     if (sede?.latitud != null && sede?.longitud != null) return sede;
     const colegioId = Number(this.estudianteForm.get('colegio')?.value || this.user()?.colegioId);
     return this.colegios().find(c => c.id === colegioId);
+  }
+
+  get apoderadoElegido(): any {
+    const id = this.estudianteForm.get('apoderado')?.value;
+    return this.apoderados().find(apoderado => (apoderado.perfil_id || apoderado.id) === id);
   }
 
   isFieldInvalid(fieldName: string): boolean {

@@ -252,3 +252,21 @@ ion-content { --background: var(--fondo); }
   padding-top: 2px;
   .secondary-btn { width: 100%; min-height: 48px; padding: 12px; border: 1px solid var(--borde); border-radius: 14px; background: var(--blanco); color: var(--verde-rutas); display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 5px 16px rgba(23, 51, 48, 0.05); font-size: 14px; font-weight: 750; cursor: pointer; }
 }
+
+.last-boarding {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin: 12px 0;
+  padding: 12px;
+
+  border-radius: 12px;
+
+  background: #ecfdf5;
+
+  color: #065f46;
+
+  font-size: 14px;
+  font-weight: 600;
+}

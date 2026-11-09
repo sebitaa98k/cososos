@@ -6,6 +6,8 @@ import { ConductorService } from '../../../core/services/conductor.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Colegio, ColegioService } from '../../../core/services/colegio.service';
 
+import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
+
 @Component({
   selector: 'app-conductor-form',
   standalone: true,
@@ -60,12 +62,13 @@ export class ConductorFormComponent implements OnInit {
 
   initForm(): void {
     this.conductorForm = this.fb.group({
-      nombre_completo: ['', [Validators.required, Validators.minLength(3)]],
+      nombre: ['', [Validators.required, Validators.minLength(2)]],
+      apellido: ['', [Validators.required, Validators.minLength(2)]],
       rut: ['', [Validators.required, Validators.pattern('^[0-9]{7,8}-[0-9kK]{1}$')]],
       telefono: ['', [Validators.required]],
       licencia_conducir: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.minLength(6)]],
       colegio_id: [null, this.esAdminPlataforma ? [Validators.required] : []]
     });
   }
@@ -92,9 +95,9 @@ export class ConductorFormComponent implements OnInit {
     this.conductorService.getConductorById(id).subscribe({
       next: (conductor) => {
         if (conductor) {
-          const nombreCompleto = conductor.nombre_completo || `${conductor.first_name || ''} ${conductor.last_name || ''}`.trim();
           this.conductorForm.patchValue({
-            nombre_completo: nombreCompleto,
+            nombre: conductor.first_name || '',
+            apellido: conductor.last_name || '',
             rut: conductor.rut,
             telefono: conductor.telefono,
             licencia_conducir: conductor.licencia_conducir,
@@ -126,15 +129,14 @@ export class ConductorFormComponent implements OnInit {
     this.isSubmitting = true;
 
     const val = this.conductorForm.value;
-    const parts = val.nombre_completo.trim().split(' ', 1);
-    const nombre = parts[0];
-    const apellido = val.nombre_completo.trim().substring(nombre.length).trim();
+    const nombre = val.nombre.trim();
+    const apellido = val.apellido.trim();
 
     if (this.isEditMode && this.conductorId) {
       // Edición
       const updatePayload: any = {
-        nombre: nombre,
-        apellido: apellido,
+        first_name: nombre,
+        last_name: apellido,
         rut: val.rut.trim(),
         telefono: val.telefono.trim(),
         licencia_conducir: val.licencia_conducir,
@@ -165,13 +167,13 @@ export class ConductorFormComponent implements OnInit {
         email: val.email.trim(),
         telefono: val.telefono.trim(),
         licencia_conducir: val.licencia_conducir,
-        password: val.password,
         ...(this.esAdminPlataforma ? { colegio_id: Number(val.colegio_id) } : {})
       };
 
-      this.conductorService.crearConductor(createPayload).subscribe({
-        next: () => {
+      this.conductorService.crearConductor(createPayload as any).subscribe({
+        next: (res: any) => {
           this.isSubmitting = false;
+          avisarPasswordInicial(res);
           this.router.navigate(['/conductores']);
         },
         error: (err) => {

@@ -28,6 +28,8 @@ export interface Estudiante {
   rut_persona_autorizada?: string;
   /** Quienes pueden retirarlo además del apoderado; no incluye inspectores. */
   personas_autorizadas?: { nombre: string; rut: string }[];
+  /** Inspectores responsables del colegio o sede del estudiante. */
+  inspectores?: string[];
   foto?: string;
   tiene_foto?: boolean;
   tiene_biometria?: boolean;

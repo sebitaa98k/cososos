@@ -1,4 +1,5 @@
 from usuarios.autorizaciones import estudiantes_autorizados_de, normalizar_rut
+from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from usuarios.view_common import *  # noqa: F401,F403
 
 class RegistroDelegadoView(APIView):
@@ -102,8 +103,7 @@ class DelegadoAdminListCreateView(APIView):
             data['apellido'] = parts[1] if len(parts) > 1 else ''
         if 'usuario' in data and not data.get('email'):
             data['email'] = data['usuario']
-        if not data.get('password'):
-            data['password'] = '123456'
+        data['password'] = password_provisoria()
 
         sede_id = data.get('sede_id')
         tipo_delegado = data.get('tipo_delegado', 'autorizado')
@@ -119,6 +119,7 @@ class DelegadoAdminListCreateView(APIView):
         )
         if serializer.is_valid():
             usuario = serializer.save()
+            password_inicial = aplicar_password_inicial(usuario, usuario.perfil_delegado.rut)
             if sede_id:
                 sede = Sede.objects.filter(pk=sede_id, colegio_id=target_colegio_id, activa=True).first()
                 if not sede:
@@ -136,7 +137,8 @@ class DelegadoAdminListCreateView(APIView):
             user_data = DelegadoSerializer(usuario, context={'colegio_id': target_colegio_id}).data
             return Response({
                 'message': 'Delegado registrado exitosamente.',
-                'delegado': user_data
+                'delegado': user_data,
+                'password_inicial': password_inicial,
             }, status=status.HTTP_201_CREATED)
         return Response({
             'message': 'Error al registrar el delegado.',
@@ -187,6 +189,7 @@ class DelegadoAdminDetailView(APIView):
         password = request.data.get('password')
         if password:
             delegado.set_password(password)
+            delegado.debe_cambiar_password = True
 
         if 'colegio_id' in request.data and (request.user.rol in ['admin_plataforma'] or request.user.is_superuser):
             delegado.colegio_id = request.data['colegio_id']

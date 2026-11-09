@@ -6,6 +6,7 @@ from autenticacion.views import (
     AdminLoginView,
     SolicitarRecuperacionView,
     ConfirmarRecuperacionView,
+    CambiarPasswordView,
 )
 from delegados.views import RegistroDelegadoView
 
@@ -46,5 +47,7 @@ urlpatterns = [
         ConfirmarRecuperacionView.as_view(),
         name='confirmar-recuperacion'
     ),
+
+    path('cambiar-password/', CambiarPasswordView.as_view(), name='cambiar-password'),
 
 ]

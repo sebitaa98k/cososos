@@ -12,6 +12,8 @@ export interface UserProfile {
   colegioId?: number | null;
   colegioNombre?: string | null;
   permissions: string[];
+  /** La cuenta entró con la contraseña inicial y debe cambiarla. */
+  debeCambiarPassword?: boolean;
 }
 
 export interface BackendAuthResponse {
@@ -27,6 +29,7 @@ export interface BackendAuthResponse {
     colegio_nombre?: string | null;
     rut?: string;
     telefono?: string;
+    debe_cambiar_password?: boolean;
   };
 }
 
@@ -93,6 +96,7 @@ export class AuthService {
           role: mappedRole,
           colegioId: u.colegio_id || null,
           colegioNombre: u.colegio_nombre || null,
+          debeCambiarPassword: !!u.debe_cambiar_password,
           permissions: [
             'MANAGE_ALL',
             'CRUD_APODERADOS',
@@ -112,6 +116,25 @@ export class AuthService {
     } catch (error: any) {
       const mensaje = error?.error?.message || error?.message || 'Credenciales incorrectas o acceso restringido a administradores.';
       throw new Error(mensaje);
+    }
+  }
+
+  public async cambiarPassword(actual: string, nueva: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(`${this.apiUrl}/auth/cambiar-password/`, {
+          password_actual: actual,
+          nueva_password: nueva
+        })
+      );
+    } catch (error: any) {
+      throw new Error(error?.error?.message || 'No se pudo cambiar la contraseña.');
+    }
+    const user = this.currentUserSignal();
+    if (user) {
+      const actualizado = { ...user, debeCambiarPassword: false };
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(actualizado));
+      this.currentUserSignal.set(actualizado);
     }
   }
 

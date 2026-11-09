@@ -41,7 +41,11 @@ def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
     if not colegio_id:
         return queryset
     if rol == 'apoderado':
-        return queryset.filter(perfil_apoderado__estudiantes__colegio_id=colegio_id).distinct()
+        # Un apoderado recién creado aún no tiene hijos, pero ya pertenece al colegio.
+        return queryset.filter(
+            Q(perfil_apoderado__estudiantes__colegio_id=colegio_id)
+            | Q(perfil_apoderado__colegio_id=colegio_id)
+        ).distinct()
     if rol == 'delegado':
         # Las personas autorizadas no tienen colegio propio: se ubican por el RUT de sus autorizaciones.
         from .models import PersonaAutorizada

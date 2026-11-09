@@ -1,3 +1,4 @@
+from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from usuarios.view_common import *  # noqa: F401,F403
 from usuarios.asignaciones import (
     ESTADOS_RUTA_VIGENTE,
@@ -169,13 +170,16 @@ class ConductorListCreateView(APIView):
         if target_colegio_id:
             data['colegio_id'] = target_colegio_id
 
+        data['password'] = password_provisoria()
         serializer = RegistroConductorSerializer(data=data)
         if serializer.is_valid():
             usuario = serializer.save()
+            password_inicial = aplicar_password_inicial(usuario, usuario.perfil_conductor.rut)
             user_data = ConductorSerializer(usuario).data
             return Response({
                 'message': 'Conductor registrado exitosamente.',
-                'conductor': user_data
+                'conductor': user_data,
+                'password_inicial': password_inicial,
             }, status=status.HTTP_201_CREATED)
         return Response({
             'message': 'Error al registrar el conductor.',
@@ -207,8 +211,15 @@ class ConductorDetailView(APIView):
         except Usuario.DoesNotExist:
             raise Http404
 
+        first_name = request.data.get('first_name')
+        last_name = request.data.get('last_name')
+        if first_name is not None:
+            conductor.first_name = first_name.strip()
+        if last_name is not None:
+            conductor.last_name = last_name.strip()
+
         nombre = request.data.get('nombre') or request.data.get('nombre_completo')
-        if nombre:
+        if nombre and first_name is None:
             parts = nombre.strip().split(' ', 1)
             conductor.first_name = parts[0]
             conductor.last_name = parts[1] if len(parts) > 1 else ''
@@ -224,6 +235,7 @@ class ConductorDetailView(APIView):
         password = request.data.get('password')
         if password:
             conductor.set_password(password)
+            conductor.debe_cambiar_password = True
 
         if 'colegio_id' in request.data and (request.user.rol in ['admin_plataforma'] or request.user.is_superuser):
             conductor.colegio_id = request.data['colegio_id']

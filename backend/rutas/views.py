@@ -5,6 +5,8 @@ from usuarios.inasistencias import ids_no_asisten
 from usuarios.push_service import notificar_delegados
 from .auditoria import registrar_evento
 from .abordaje import (
+    faltan_paradas_antes_del_colegio,
+    ordenar_entrega_vuelta,
     paradas_pendientes,
     registrar_abordaje,
     registrar_entrega,
@@ -30,6 +32,14 @@ MENSAJE_QR_GENERAL_SOLO_IDA = (
 
 
 MENSAJE_FALTAN_PARADAS = 'Aún faltan casas por pasar. El inspector recibe a los estudiantes al terminar el recorrido.'
+
+
+def _vuelven_al_colegio(ruta):
+    """En la vuelta, el inspector solo recibe a quienes nadie recibió en su casa."""
+    return (
+        ruta.sentido == 'desde_colegio'
+        and ruta.estudiantes_no_recibidos.exclude(pk__in=ruta.estudiantes_entregados.values('pk')).exists()
+    )
 
 
 def qr_general_no_sirve_en_vuelta(codigo, persona):
@@ -254,6 +264,8 @@ def _contexto_validacion_institucional(request, bloquear=False):
 
     if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
         return None, ('El estudiante ya tiene un abordaje registrado en esta ruta.', 409)
+    if ruta.reparto_iniciado_en:
+        return None, ('El reparto ya comenzó: no pueden subir más estudiantes.', 409)
 
     return {
         'codigo': codigo,
@@ -548,7 +560,10 @@ class RutaEscaneoFacialView(APIView):
                     ruta = ruta_seleccionada or ruta_en_curso_del_estudiante(conductor_perfil, estudiante)
                     if not ruta:
                         return Response({'message': 'El estudiante no pertenece a una ruta activa.'}, status=400)
-                    abordaje = registrar_abordaje(ruta, estudiante, metodo='facial')
+                    try:
+                        abordaje = registrar_abordaje(ruta, estudiante, metodo='facial')
+                    except ValueError as exc:
+                        return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
                     notificacion = abordaje.pop('notificacion', None)
                     resultado['abordaje'] = abordaje
                 else:
@@ -613,11 +628,13 @@ class RutaConsultarQREntregaView(APIView):
         )
         if ruta and ruta.sentido == 'desde_colegio' and qr_general_no_sirve_en_vuelta(codigo, persona):
             return Response({'message': MENSAJE_QR_GENERAL_SOLO_IDA, 'valido': False}, status=400)
+        recibe_en_vuelta = es_institucional and bool(ruta) and _vuelven_al_colegio(ruta)
         if es_institucional and (
-            not ruta or ruta.sentido != 'hacia_colegio' or persona.colegio_id != ruta.colegio_id
+            not ruta or (ruta.sentido != 'hacia_colegio' and not recibe_en_vuelta)
+            or persona.colegio_id != ruta.colegio_id
         ):
             return Response({'message': 'El QR institucional no corresponde a la ruta de ida de este colegio.'}, status=403)
-        if es_institucional and paradas_pendientes(ruta):
+        if es_institucional and faltan_paradas_antes_del_colegio(ruta):
             return Response({'message': MENSAJE_FALTAN_PARADAS, 'valido': False}, status=409)
         if ruta and not es_institucional and not abordaje_autorizado and ruta.sentido == 'hacia_colegio':
             return Response({'message': 'En la ida (casa → colegio) el apoderado no entrega estudiantes. Para registrar la subida, escanea el QR del estudiante.', 'valido': False}, status=400)
@@ -704,10 +721,11 @@ class RutaConfirmarEntregaMultipleView(APIView):
 
         es_institucional = isinstance(persona_perfil, PerfilDelegado) and persona_perfil.tipo_delegado == 'inspector'
         if es_institucional and (
-            ruta.sentido != 'hacia_colegio' or persona_perfil.colegio_id != ruta.colegio_id
+            (ruta.sentido != 'hacia_colegio' and not _vuelven_al_colegio(ruta))
+            or persona_perfil.colegio_id != ruta.colegio_id
         ):
             return Response({'message': 'El inspector no corresponde a la ruta de ida de este colegio.'}, status=403)
-        if es_institucional and paradas_pendientes(ruta):
+        if es_institucional and faltan_paradas_antes_del_colegio(ruta):
             return Response({'message': MENSAJE_FALTAN_PARADAS}, status=409)
         abordaje_autorizado = (
             isinstance(persona_perfil, PerfilDelegado) and not es_institucional
@@ -760,6 +778,10 @@ class RutaConfirmarEntregaMultipleView(APIView):
                 'abordajes': abordajes,
             }, status=status.HTTP_200_OK)
 
+        # Antes de gastar el QR: una vez consumido no se puede volver a usar.
+        if ruta.sentido == 'desde_colegio' and not ruta.reparto_iniciado_en:
+            return Response({'message': 'Primero debes iniciar el reparto.'}, status=status.HTTP_400_BAD_REQUEST)
+
         abordados_ids = set(
             ruta.estudiantes_abordados.filter(id__in=estudiante_ids).values_list('id', flat=True)
         )
@@ -770,6 +792,11 @@ class RutaConfirmarEntregaMultipleView(APIView):
             )
         if ruta.estudiantes_entregados.filter(id__in=estudiante_ids).exists():
             return Response({'message': 'Uno o más estudiantes ya fueron entregados.'}, status=400)
+        if ruta.sentido == 'desde_colegio' and not es_institucional:
+            try:
+                estudiante_ids = ordenar_entrega_vuelta(ruta, estudiante_ids)
+            except ValueError as exc:
+                return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         consumido = CodigoQREntrega.objects.filter(
             pk=codigo.pk, usado_en__isnull=True, expira_en__gt=timezone.now()

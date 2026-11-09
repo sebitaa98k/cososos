@@ -3,7 +3,8 @@ import { LoginComponent } from './features/auth/login/login.component';
 import { DashboardLayoutComponent } from './features/dashboard/dashboard-layout.component';
 import { DashboardHomeComponent } from './features/dashboard/dashboard-home/dashboard-home.component';
 import { ModulePlaceholderComponent } from './features/placeholders/module-placeholder.component';
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, cambioPasswordGuard } from './core/guards/auth.guard';
+import { CambiarPasswordComponent } from './features/auth/cambiar-password/cambiar-password.component';
 
 // Conductores
 import { ConductorListaComponent } from './features/conductor/conductor-lista/conductor-lista.component';
@@ -40,6 +41,11 @@ export const routes: Routes = [
   {
     path: 'login',
     component: LoginComponent
+  },
+  {
+    path: 'cambiar-password',
+    component: CambiarPasswordComponent,
+    canActivate: [cambioPasswordGuard]
   },
   {
     path: '',

@@ -18,6 +18,7 @@ ETIQUETAS_ESTADO = {
     'entregado': 'Entregado',
     'ausente': 'No subió / ausente',
     'no_asiste': 'Avisó inasistencia',
+    'no_recibido': 'No se recibió: volvió al colegio',
 }
 
 
@@ -63,7 +64,11 @@ def _alumnos(recorrido, eventos):
             alumno['estado'] = 'ausente'
         elif evento.tipo == 'no_asiste':
             alumno['estado'] = 'no_asiste'
-        if evento.detalle and evento.tipo != 'no_asiste':
+        elif evento.tipo == 'no_recibido':
+            alumno['estado'] = 'no_recibido'
+        elif evento.tipo == 'reincorporado':
+            alumno['estado'] = 'a_bordo'
+        if evento.detalle and evento.tipo not in ('no_asiste', 'llamada'):
             alumno['observaciones'].append(evento.detalle)
     for alumno in alumnos.values():
         alumno['estado_nombre'] = ETIQUETAS_ESTADO[alumno['estado']]

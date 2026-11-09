@@ -134,6 +134,11 @@
     <!-- =================================
          PANEL DE RESULTADO BIOMÉTRICO REAL
     ================================== -->
+    <p class="last-boarding" *ngIf="subidaGeneral && ultimaSubida && !resultadoBackend">
+      <ion-icon name="checkmark-circle-outline"></ion-icon>
+      {{ ultimaSubida }} Puedes escanear al siguiente.
+    </p>
+
     <section class="result-section" *ngIf="resultadoBackend">
 
       <!-- CASO 1: COINCIDENCIA ENCONTRADA -->
@@ -163,6 +168,17 @@
             </div>
           </div>
 
+        </div>
+
+        <div class="card-actions" *ngIf="subidaGeneral && !resultadoBackend.evento_registrado">
+          <button type="button" class="retry-btn danger-retry" [disabled]="procesandoEscaneo" (click)="noEsEl()">
+            <ion-icon name="close-circle-outline"></ion-icon>
+            No es él
+          </button>
+          <button type="button" class="confirm-btn" [disabled]="procesandoEscaneo" (click)="confirmarSubida()">
+            <ion-icon name="checkmark-circle-outline"></ion-icon>
+            {{ procesandoEscaneo ? 'Registrando...' : 'Confirmar' }}
+          </button>
         </div>
 
         <!-- Abordaje registrado automáticamente: "Juan subió. Siguiente: Pepito." -->
@@ -232,7 +248,7 @@
           <button *ngIf="resultadoBackend.requiere_verificacion_alternativa" type="button" class="confirm-btn"
             (click)="usarCodigoQR()">
             <ion-icon name="scan-outline"></ion-icon>
-            {{ tipoAccion === 'entregar' ? 'Validar entrega con QR' : (rutaId ? 'Validación institucional' : 'Validar subida con QR') }}{{ estudianteNombre ? ' de ' + estudianteNombre : '' }}
+            {{ subidaGeneral ? 'Elegir niño y usar QR del inspector' : (tipoAccion === 'entregar' ? 'Validar entrega con QR' : (rutaId ? 'Validación institucional' : 'Validar subida con QR')) }}{{ estudianteNombre ? ' de ' + estudianteNombre : '' }}
           </button>
         </div>
 
@@ -245,7 +261,7 @@
     <div class="footer-nav">
       <button type="button" class="secondary-btn" (click)="volverARuta()">
         <ion-icon name="arrow-back-outline"></ion-icon>
-        Volver a la Ruta
+        {{ subidaGeneral ? 'Volver a la lista' : 'Volver a la Ruta' }}
       </button>
     </div>
 

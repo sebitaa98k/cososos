@@ -96,6 +96,22 @@ def notificar_delegados(estudiantes, titulo, mensaje, tipo, ruta=None, excluir=N
     return len(por_perfil)
 
 
+def notificar_receptores_del_estudiante(estudiante, titulo, mensaje, tipo):
+    """Avisa a todas las personas autorizadas e inspectores del estudiante, sin importar el tramo."""
+    from .autorizaciones import perfiles_receptores_autorizados
+
+    try:
+        perfiles = perfiles_receptores_autorizados(estudiante)
+    except Exception as e:
+        logger.error(f"Error buscando delegados del estudiante {estudiante.pk}: {e}")
+        return
+    for perfil in perfiles:
+        try:
+            crear_y_despachar_notificacion_usuario(perfil.usuario, titulo, mensaje, tipo=tipo, estudiante=estudiante)
+        except Exception as e:
+            logger.error(f"Error notificando al delegado {perfil.pk}: {e}")
+
+
 def crear_y_despachar_notificacion(
     apoderado: Optional[PerfilApoderado],
     titulo: str,

@@ -1,3 +1,4 @@
+from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from usuarios.view_common import *  # noqa: F401,F403
 from django.db import transaction
 from django.utils import timezone
@@ -191,8 +192,8 @@ class ApoderadoListCreateView(APIView):
             data['apellido'] = parts[1] if len(parts) > 1 else ''
         if 'usuario' in data and not data.get('email'):
             data['email'] = data['usuario']
-        if not data.get('password'):
-            data['password'] = '123456'
+        # El administrador no elige la contraseña: se asigna la de la regla tras crear la cuenta.
+        data['password'] = password_provisoria()
 
         serializer = RegistroApoderadoSerializer(data=data)
         if serializer.is_valid():
@@ -200,6 +201,7 @@ class ApoderadoListCreateView(APIView):
                 with transaction.atomic():
                     usuario = serializer.save()
                     perfil = usuario.perfil_apoderado
+                    password_inicial = aplicar_password_inicial(usuario, perfil.rut)
 
                     for index, estudiante_data in enumerate(estudiantes_data):
                         estudiante_data = dict(estudiante_data)
@@ -245,7 +247,8 @@ class ApoderadoListCreateView(APIView):
 
             return Response({
                 'message': 'Apoderado y estudiantes registrados exitosamente.',
-                'apoderado': user_data
+                'apoderado': user_data,
+                'password_inicial': password_inicial,
             }, status=status.HTTP_201_CREATED)
         return Response({
             'message': 'Error al registrar el apoderado.',
@@ -296,6 +299,7 @@ class ApoderadoDetailView(APIView):
         password = request.data.get('password')
         if password:
             apoderado.set_password(password)
+            apoderado.debe_cambiar_password = True
 
         apoderado.save()
 

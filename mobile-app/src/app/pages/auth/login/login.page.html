@@ -37,7 +37,7 @@
             <ion-icon slot="start" name="person-outline">
             </ion-icon>
 
-            <ion-input label="Correo o Teléfono" labelPlacement="stacked" type="email" name="email" [(ngModel)]="email"
+            <ion-input label="Correo o Teléfono" labelPlacement="stacked" type="email" name="email" autocomplete="off" [(ngModel)]="email"
               placeholder="Correo o Teléfono" required>
             </ion-input>
 
@@ -54,7 +54,7 @@
             <ion-icon slot="start" name="lock-closed-outline">
             </ion-icon>
 
-            <ion-input label="Contraseña" labelPlacement="stacked" type="password" name="password"
+            <ion-input label="Contraseña" labelPlacement="stacked" type="password" name="password" autocomplete="new-password"
               [(ngModel)]="password" placeholder="Contraseña" required>
               <ion-input-password-toggle slot="end"></ion-input-password-toggle>
             </ion-input>

@@ -35,14 +35,17 @@ class CredencialesConductorTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
+        # La contraseña escrita en el formulario se ignora: se usa la regla institucional.
         conductor = Usuario.objects.get(email='carlos-test@example.com')
-        self.assertNotEqual(conductor.password, 'conductor1234')
-        self.assertTrue(conductor.check_password('conductor1234'))
+        self.assertEqual(response.data['password_inicial'], 'CC1234')
+        self.assertNotEqual(conductor.password, 'CC1234')
+        self.assertTrue(conductor.check_password('CC1234'))
+        self.assertTrue(conductor.debe_cambiar_password)
 
         self.client.force_authenticate(user=None)
         response = self.client.post(
             reverse('login'),
-            {'email': conductor.email, 'password': 'conductor1234'},
+            {'email': conductor.email, 'password': 'CC1234'},
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)

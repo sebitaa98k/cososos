@@ -142,7 +142,7 @@
                       <h4>Movimientos</h4>
                       <ol class="movimientos">
                         @for (evento of recorrido.eventos; track evento.id) {
-                          <li [class.alerta]="evento.tipo === 'emergencia' || evento.tipo === 'ausente'">
+                          <li [class.alerta]="evento.tipo === 'emergencia' || evento.tipo === 'ausente' || evento.tipo === 'no_recibido'">
                             <time>{{ evento.creado_en | date:'dd/MM HH:mm:ss' }}</time>
                             <strong>{{ evento.tipo_nombre }}</strong>
                             <span>{{ textoEvento(evento) }}</span>

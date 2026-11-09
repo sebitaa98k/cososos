@@ -302,6 +302,7 @@ class ConfirmarRecuperacionView(APIView):
 
         # Cambiar contraseña usando el sistema de hash de Django
         usuario.set_password(nueva_password)
+        usuario.debe_cambiar_password = False
         usuario.save()
 
         # Marcar codigo como utilizado
@@ -319,4 +320,45 @@ class ConfirmarRecuperacionView(APIView):
         return Response({
             'message':
                 'Contraseña actualizada correctamente.'
+        })
+
+
+class CambiarPasswordView(APIView):
+    """Cambio de contraseña propio, para cualquier rol."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from usuarios.password_inicial import LARGO_MINIMO_NUEVA
+
+        usuario = request.user
+        actual = request.data.get('password_actual', '')
+        nueva = request.data.get('nueva_password', '')
+
+        if not actual or not nueva:
+            return Response(
+                {'message': 'Debes ingresar tu contraseña actual y la nueva.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not usuario.check_password(actual):
+            return Response(
+                {'message': 'La contraseña actual es incorrecta.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if nueva == actual:
+            return Response(
+                {'message': 'La nueva contraseña debe ser distinta a la actual.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(nueva) < LARGO_MINIMO_NUEVA:
+            return Response(
+                {'message': f'La nueva contraseña debe tener al menos {LARGO_MINIMO_NUEVA} caracteres.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        usuario.set_password(nueva)
+        usuario.debe_cambiar_password = False
+        usuario.save(update_fields=['password', 'debe_cambiar_password'])
+        return Response({
+            'message': 'Contraseña actualizada exitosamente.',
+            'usuario': UsuarioResponseSerializer(usuario).data,
         })

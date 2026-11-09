@@ -13,11 +13,19 @@
     <form [formGroup]="apoderadoForm" (ngSubmit)="onSubmit()">
       <h3 class="section-title">Datos del Apoderado</h3>
       <div class="form-grid">
-        <div class="form-group full-width">
-          <label for="nombre_completo">Nombre Completo <span class="required">*</span></label>
-          <input id="nombre_completo" type="text" formControlName="nombre_completo" placeholder="Ej: Juan Pérez Gómez" [class.invalid]="isFieldInvalid(apoderadoForm, 'nombre_completo')" />
-          @if (isFieldInvalid(apoderadoForm, 'nombre_completo')) {
-            <span class="error-message">Mínimo 3 caracteres obligatorios.</span>
+        <div class="form-group">
+          <label for="nombre">Nombres <span class="required">*</span></label>
+          <input id="nombre" type="text" formControlName="nombre" placeholder="Ej: Juan Carlos" [class.invalid]="isFieldInvalid(apoderadoForm, 'nombre')" />
+          @if (isFieldInvalid(apoderadoForm, 'nombre')) {
+            <span class="error-message">Ingresa al menos un nombre.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="apellido">Apellidos <span class="required">*</span></label>
+          <input id="apellido" type="text" formControlName="apellido" placeholder="Ej: Pérez Soto" [class.invalid]="isFieldInvalid(apoderadoForm, 'apellido')" />
+          @if (isFieldInvalid(apoderadoForm, 'apellido')) {
+            <span class="error-message">Ingresa al menos un apellido.</span>
           }
         </div>
 

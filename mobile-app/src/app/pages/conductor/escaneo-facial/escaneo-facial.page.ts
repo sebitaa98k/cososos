@@ -9,7 +9,8 @@ import {
   IonSpinner,
   IonMenuToggle,
   IonIcon,
-  IonToast
+  IonToast,
+  AlertController
 } from '@ionic/angular/standalone';
 import { restriccionOtraCamara } from '../../../utils/camara.util';
 import { addIcons } from 'ionicons';
@@ -115,6 +116,8 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   resultadoBackend: ResultadoFacial | null = null;
   confirmado: boolean = false;
   ultimaCapturaBase64: string = '';
+  /** Vuelta: último niño registrado; la cámara sigue abierta para el siguiente. */
+  ultimaSubida: string = '';
 
   mensajeToast: string = '';
   mostrarToast: boolean = false;
@@ -128,12 +131,16 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   readonly estudianteNombre: string;
   /** La ruta activa ya definió la acción según el estado del estudiante. */
   readonly accionDefinida: boolean;
+  /** Vuelta: sin niño elegido, se confirma a quién reconoció antes de registrarlo. */
+  readonly subidaGeneral: boolean;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
-    private notificationService: NotificationService
+    private notificationService: NotificationService,
+    private alertController: AlertController
   ) {
+    this.subidaGeneral = this.route.snapshot.queryParamMap.get('subida_general') === '1';
     const rutaId = Number(this.route.snapshot.queryParamMap.get('ruta_id'));
     const estudianteId = Number(this.route.snapshot.queryParamMap.get('estudiante_id'));
     this.rutaId = Number.isInteger(rutaId) && rutaId > 0 ? rutaId : null;
@@ -257,11 +264,20 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.registrarEscaneo(imagenBase64);
   }
 
-  private registrarEscaneo(imagenBase64: string) {
-    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, true, this.contextoSeleccionado).subscribe({
+  private registrarEscaneo(imagenBase64: string, confirmar: boolean = !this.subidaGeneral) {
+    this.notificationService.escaneoFacial(imagenBase64, this.tipoAccion, confirmar, this.contextoSeleccionado).subscribe({
       next: (res: ResultadoFacial) => {
         this.procesandoEscaneo = false;
+        if (this.subidaGeneral && res.coincidencia && res.abordaje) {
+          const abordaje = res.abordaje;
+          this.resetearEscaneo();
+          this.ultimaSubida = abordaje.ya_registrado ? `${abordaje.estudiante_nombre} ya estaba a bordo.` : abordaje.mensaje;
+          this.lanzarToast(this.ultimaSubida, abordaje.ya_registrado || abordaje.tenia_aviso_inasistencia ? 'warning' : 'success');
+          return;
+        }
         this.resultadoBackend = res;
+        // Falta que el conductor confirme a quién reconoció.
+        if (this.subidaGeneral && res.coincidencia && !res.evento_registrado) return;
         if (!res.coincidencia) {
           this.lanzarToast(res.mensaje || 'Rostro no identificado.', 'danger');
           return;
@@ -286,6 +302,17 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     });
   }
 
+  confirmarSubida() {
+    if (!this.ultimaCapturaBase64 || this.procesandoEscaneo) return;
+    this.procesandoEscaneo = true;
+    this.registrarEscaneo(this.ultimaCapturaBase64, true);
+  }
+
+  noEsEl() {
+    this.resetearEscaneo();
+    this.lanzarToast('Escaneo descartado. No se registró nada.', 'warning');
+  }
+
   private cancelarRegresoAutomatico() {
     if (this.volverTimer) {
       clearTimeout(this.volverTimer);
@@ -300,7 +327,48 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.ultimaCapturaBase64 = '';
   }
 
+  /** Sin niño elegido, primero se indica quién sube y después se escanea el QR del inspector. */
+  private elegirEstudianteParaQR() {
+    this.notificationService.obtenerMiRuta().subscribe({
+      next: async (ruta: any) => {
+        const pendientes = (ruta?.paradas || []).filter((parada: any) => !parada.abordo);
+        if (!pendientes.length) {
+          this.lanzarToast('No quedan estudiantes por subir.', 'warning');
+          return;
+        }
+        const alerta = await this.alertController.create({
+          header: '¿Quién sube?',
+          inputs: pendientes.map((parada: any) => ({
+            type: 'radio' as const,
+            label: parada.estudiante_nombre,
+            value: parada.estudiante_id
+          })),
+          buttons: [
+            { text: 'Cancelar', role: 'cancel' },
+            {
+              text: 'Escanear QR',
+              handler: (estudianteId: number) => {
+                if (!estudianteId) return false;
+                this.detenerCamara();
+                this.router.navigate(['/conductor/escanear-qr'], {
+                  queryParams: { validacion_institucional: 1, ruta_id: this.rutaId, estudiante_id: estudianteId }
+                });
+                return true;
+              }
+            }
+          ]
+        });
+        await alerta.present();
+      },
+      error: () => this.lanzarToast('No se pudo cargar la lista de estudiantes.', 'danger')
+    });
+  }
+
   usarCodigoQR() {
+    if (this.subidaGeneral) {
+      this.elegirEstudianteParaQR();
+      return;
+    }
     this.cancelarRegresoAutomatico();
     this.detenerCamara();
     // En la ida no hay estudiante preseleccionado: el QR indica quién sube.

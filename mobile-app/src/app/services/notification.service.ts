@@ -190,6 +190,41 @@ export class NotificationService {
     }, { headers: this.getAuthHeaders() });
   }
 
+  private accionEstudiante(accion: string, rutaId: number, estudianteId: number, extra: object = {}): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/${accion}/`, {
+      ruta_id: rutaId,
+      estudiante_id: estudianteId,
+      ...extra
+    }, { headers: this.getAuthHeaders() });
+  }
+
+  contactosEstudiante(rutaId: number, estudianteId: number): Observable<any> {
+    return this.accionEstudiante('contactos-estudiante', rutaId, estudianteId);
+  }
+
+  registrarLlamada(rutaId: number, estudianteId: number, contactoId: string): Observable<any> {
+    return this.accionEstudiante('registrar-llamada', rutaId, estudianteId, { contacto_id: contactoId });
+  }
+
+  marcarNoRecibido(rutaId: number, estudianteId: number): Observable<any> {
+    return this.accionEstudiante('no-recibido', rutaId, estudianteId);
+  }
+
+  marcarApoderadoDisponible(rutaId: number, estudianteId: number): Observable<any> {
+    return this.accionEstudiante('apoderado-disponible', rutaId, estudianteId);
+  }
+
+  iniciarReparto(rutaId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/iniciar-reparto/`, { ruta_id: rutaId }, { headers: this.getAuthHeaders() });
+  }
+
+  corregirAbordaje(rutaId: number, estudianteId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/rutas/corregir-abordaje/`, {
+      ruta_id: rutaId,
+      estudiante_id: estudianteId
+    }, { headers: this.getAuthHeaders() });
+  }
+
   marcarAusente(rutaId: number, estudianteId: number): Observable<any> {
     return this.http.post(`${this.apiUrl}/rutas/marcar-ausente/`, {
       ruta_id: rutaId,

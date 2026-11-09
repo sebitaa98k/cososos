@@ -15,6 +15,7 @@ export const invitadoGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const usuario = authService.getUsuario();
   if (!authService.getToken() || !usuario) return true;
+  if (usuario.debe_cambiar_password) return inject(Router).parseUrl('/cambiar-password');
 
   const inicio = rutaInicioDe(usuario.rol);
   return inicio === '/home' ? true : inject(Router).parseUrl(inicio);
@@ -32,6 +33,10 @@ export const authGuard: CanActivateFn = (route, state) => {
     return false;
   }
 
+  if (usuario.debe_cambiar_password) {
+    return router.parseUrl('/cambiar-password');
+  }
+
   const requiredRole = route.data?.['rol'];
   if (requiredRole && usuario.rol !== requiredRole) {
     if (usuario.rol === 'apoderado') {
@@ -47,4 +52,13 @@ export const authGuard: CanActivateFn = (route, state) => {
   }
 
   return true;
+};
+
+/** Solo quien tiene sesión y aún debe cambiar su contraseña inicial. */
+export const cambioPasswordGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const usuario = authService.getUsuario();
+  if (!authService.getToken() || !usuario) return router.parseUrl('/login');
+  return usuario.debe_cambiar_password ? true : router.parseUrl(rutaInicioDe(usuario.rol));
 };

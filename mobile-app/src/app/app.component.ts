@@ -183,6 +183,7 @@ export class AppComponent implements OnInit, OnDestroy {
       '/login',
       '/registro',
       '/recuperar-password',
+      '/cambiar-password',
       '/delegado/registro',
     ]);
     return !rutasPublicas.has(ruta);

@@ -158,7 +158,7 @@ class ColegioAdministradoresView(APIView):
             return Response({'message': 'Debe ingresar nombre, correo electrónico y contraseña.'}, status=400)
         if Usuario.objects.filter(email=email).exists():
             return Response({'message': 'El correo electrónico ya se encuentra registrado.'}, status=400)
-        usuario = Usuario.objects.create_user(username=email, email=email, password=password, first_name=nombre, last_name=apellido, rol='admin_colegio', colegio=colegio)
+        usuario = Usuario.objects.create_user(username=email, email=email, password=password, first_name=nombre, last_name=apellido, rol='admin_colegio', colegio=colegio, debe_cambiar_password=True)
         return Response({'message': f'Administrador para {colegio.nombre} creado exitosamente.', 'usuario': UsuarioResponseSerializer(usuario).data}, status=201)
 
 

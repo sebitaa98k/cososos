@@ -83,6 +83,17 @@ export class LoginPage implements OnInit {
 
   }
 
+  // Ionic puede reutilizar la página: nunca debe mostrar datos de la sesión anterior.
+  ionViewWillEnter() {
+    this.limpiarCredenciales();
+  }
+
+  private limpiarCredenciales() {
+    this.email = '';
+    this.password = '';
+    this.errorMensaje = '';
+  }
+
   async onSubmit() {
 
     this.errorMensaje = '';
@@ -133,6 +144,7 @@ export class LoginPage implements OnInit {
 
         // Como raíz: el login no queda en el historial de "volver".
         await this.navController.navigateRoot(rutaInicioDe(res.usuario.rol));
+        this.limpiarCredenciales();
 
       },
 

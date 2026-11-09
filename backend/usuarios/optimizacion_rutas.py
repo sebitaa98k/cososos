@@ -145,14 +145,25 @@ def estudiantes_en_orden(ruta):
     resueltos = set(orden_resueltos)
     no_asisten = ids_no_asisten(ruta)
     sin_resolver = [estudiante for estudiante in estudiantes if estudiante.id not in resueltos]
-    pendientes = [estudiante for estudiante in sin_resolver if estudiante.id not in no_asisten]
+    # Los que nadie recibió vuelven al colegio: van después de todas las casas.
+    no_recibidos = set(ruta.estudiantes_no_recibidos.values_list('id', flat=True))
+    vuelven = [estudiante for estudiante in sin_resolver if estudiante.id in no_recibidos]
+    pendientes = [
+        estudiante for estudiante in sin_resolver
+        if estudiante.id not in no_asisten and estudiante.id not in no_recibidos
+    ]
     ausentes_por_aviso = [estudiante for estudiante in sin_resolver if estudiante.id in no_asisten]
 
     establecimiento = _coordenadas(ruta.sede) if ruta.sede_id else _coordenadas(ruta.colegio)
     if ruta.sentido == 'desde_colegio':
         # Parte en el colegio; tras cada entrega, se sigue desde esa casa.
-        ultima_casa = next((_coordenadas(e) for e in reversed(hechos) if _coordenadas(e)), None)
-        origen, destino = ultima_casa or establecimiento, None
+        entregados = set(ruta.estudiantes_entregados.values_list('id', flat=True))
+        ultima_casa = next(
+            (_coordenadas(e) for e in reversed(hechos) if e.id in entregados and _coordenadas(e)), None,
+        )
+        # Al reincorporar a un niño se fijó la posición del furgón: no se sigue su GPS en vivo.
+        origen_fijado = _coordenadas(ruta, 'origen_recalculo_latitud', 'origen_recalculo_longitud')
+        origen, destino = origen_fijado or ultima_casa or establecimiento, None
     else:
         gps = _coordenadas(ruta, 'ultima_latitud', 'ultima_longitud') if ruta.estado == 'en_ruta' else None
         origen, destino = gps, establecimiento
@@ -160,10 +171,10 @@ def estudiantes_en_orden(ruta):
     clave = (tuple(e.id for e in pendientes), origen, destino)
     cache = getattr(ruta, '_orden_paradas_cache', None)
     if cache and cache[0] == clave:
-        return hechos + cache[1] + ausentes_por_aviso
+        return hechos + cache[1] + vuelven + ausentes_por_aviso
 
     con_ubicacion = [(e, _coordenadas(e)) for e in pendientes if _coordenadas(e)]
     sin_ubicacion = [e for e in pendientes if not _coordenadas(e)]
     ordenados = ordenar_paradas(con_ubicacion, origen=origen, destino=destino) + sin_ubicacion
     ruta._orden_paradas_cache = (clave, ordenados)
-    return hechos + ordenados + ausentes_por_aviso
+    return hechos + ordenados + vuelven + ausentes_por_aviso

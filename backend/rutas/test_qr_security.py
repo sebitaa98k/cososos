@@ -207,7 +207,9 @@ class QREntregaSecurityTests(TestCase):
     def usar_vuelta(self):
         # El apoderado y sus autorizados reciben al estudiante en la vuelta (colegio → casa).
         self.ruta.sentido = 'desde_colegio'
-        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.reparto_iniciado_en = timezone.now()
+        self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
+        self.ruta.paradas_completadas.clear()
 
     def test_en_la_ida_el_qr_del_apoderado_no_entrega_estudiantes(self):
         qr = self.generar_qr()
@@ -360,7 +362,9 @@ class QREntregaSecurityTests(TestCase):
 
     def test_ruta_vuelta_no_exige_recepcion_institucional(self):
         self.ruta.sentido = 'desde_colegio'
-        self.ruta.save(update_fields=['sentido', 'updated_at'])
+        self.ruta.reparto_iniciado_en = timezone.now()
+        self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
+        self.ruta.paradas_completadas.clear()
         self.ruta.estudiantes_entregados.add(self.estudiante)
         self.client.force_authenticate(self.conductor_user)
 
@@ -532,6 +536,7 @@ class QREntregaSecurityTests(TestCase):
     def test_entrega_facial_valida_el_rostro_del_estudiante_de_la_parada(self, procesar):
         self.usar_vuelta()
         hermano = self.crear_hermano_a_bordo()
+        self.ruta.paradas_completadas.set([self.estudiante])  # El hermano es la parada actual.
         procesar.return_value = {
             'coincidencia': True, 'estudiante_id': hermano.id, 'tipo_identificado': 'ESTUDIANTE',
         }

@@ -56,6 +56,32 @@ def ruts_inspectores():
     }
 
 
+def contactos_para_llamar(estudiante):
+    """Apoderado y personas autorizadas con su teléfono. Un inspector no es un contacto de la familia."""
+    from .models import PerfilDelegado
+    contactos = []
+    apoderado = estudiante.apoderado
+    if apoderado:
+        contactos.append({
+            'id': 'apoderado', 'rol': 'Apoderado',
+            'nombre': apoderado.usuario.get_full_name() or apoderado.usuario.email,
+            'telefono': apoderado.telefono or '',
+        })
+    inspectores = ruts_inspectores()
+    delegados = {normalizar_rut(perfil.rut): perfil for perfil in PerfilDelegado.objects.all()}
+    for persona in estudiante.personas_autorizadas.filter(activa=True):
+        rut = normalizar_rut(persona.rut)
+        if rut in inspectores:
+            continue
+        # El vínculo al perfil puede faltar: el teléfono también se busca por RUT.
+        perfil = persona.perfil_delegado or delegados.get(rut)
+        contactos.append({
+            'id': f'autorizada-{persona.id}', 'rol': 'Persona autorizada', 'nombre': persona.nombre,
+            'telefono': persona.telefono or (perfil.telefono if perfil else '') or '',
+        })
+    return contactos
+
+
 def personas_autorizadas_a_mostrar(estudiante):
     """Quienes pueden retirar al estudiante además de su apoderado. Un inspector nunca es uno de ellos."""
     inspectores = ruts_inspectores()

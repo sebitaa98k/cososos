@@ -16,6 +16,8 @@ export interface Usuario {
   colegio_nombre?: string | null;
   tipo_delegado?: 'autorizado' | 'inspector' | null;
   sedes_responsable?: { id: number; nombre: string }[];
+  /** La cuenta entró con la contraseña inicial y debe cambiarla. */
+  debe_cambiar_password?: boolean;
 }
 
 export interface AuthResponse {
@@ -160,6 +162,20 @@ export class AuthService {
       password_actual: passwordActual,
       nueva_password: nuevaPassword
     });
+  }
+
+  /** Cambio de contraseña propio, válido para cualquier rol. */
+  cambiarPasswordPropia(passwordActual: string, nuevaPassword: string): Observable<{ message: string; usuario: Usuario }> {
+    return this.http.post<{ message: string; usuario: Usuario }>(`${this.apiUrl}/auth/cambiar-password/`, {
+      password_actual: passwordActual,
+      nueva_password: nuevaPassword
+    }).pipe(
+      tap(res => {
+        if (res?.usuario) {
+          localStorage.setItem('user', JSON.stringify(res.usuario));
+        }
+      })
+    );
   }
 
   guardarSesion(token: string, usuario: Usuario): void {

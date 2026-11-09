@@ -174,27 +174,40 @@
           />
         </div>
 
-        <!-- Persona Autorizada -->
-        <div class="form-group">
-          <label for="persona_autorizada">Persona Autorizada para Retiro</label>
-          <input
-            id="persona_autorizada"
-            type="text"
-            formControlName="persona_autorizada"
-            placeholder="Nombre de la persona autorizada"
-          />
-        </div>
+        <!-- Quién puede recibirlo (solo lectura) -->
+        <section class="quien-recibe full-width">
+          <h3>Quién puede recibirlo</h3>
 
-        <!-- RUT Persona Autorizada -->
-        <div class="form-group">
-          <label for="rut_persona_autorizada">RUT Persona Autorizada</label>
-          <input
-            id="rut_persona_autorizada"
-            type="text"
-            formControlName="rut_persona_autorizada"
-            placeholder="RUT de la persona autorizada"
-          />
-        </div>
+          <dl>
+            <dt>Apoderado</dt>
+            <dd>{{ apoderadoElegido?.nombre_completo || apoderadoElegido?.usuario || 'Selecciona un apoderado' }}</dd>
+
+            @if (isEditMode) {
+              <dt>Personas autorizadas</dt>
+              <dd>
+                @for (persona of personasAutorizadas(); track persona.rut) {
+                  <span>{{ persona.nombre }} ({{ persona.rut }})</span>
+                } @empty {
+                  <span>Sin personas autorizadas</span>
+                }
+              </dd>
+
+              <dt>Inspectores de su sede</dt>
+              <dd>
+                @for (inspector of inspectores(); track inspector) {
+                  <span>{{ inspector }}</span>
+                } @empty {
+                  <span>Sin inspectores registrados</span>
+                }
+              </dd>
+            }
+          </dl>
+
+          @if (!isEditMode) {
+            <p>Las personas autorizadas y los inspectores se muestran después de registrar al estudiante.</p>
+          }
+          <p>Las personas autorizadas las agrega el apoderado desde la app.</p>
+        </section>
       </div>
 
       <div class="form-actions">
