@@ -83,7 +83,11 @@ class ColegioListCreateView(APIView):
             colegios = Colegio.objects.all().order_by('-id')
         elif es_admin_colegio(request.user):
             colegios = Colegio.objects.filter(id=request.user.colegio_id)
-        elif request.user.rol in ['apoderado', 'conductor', 'delegado']:
+        elif request.user.rol == 'apoderado':
+            # Solo el colegio en que se validó su RUT.
+            perfil = getattr(request.user, 'perfil_apoderado', None)
+            colegios = Colegio.objects.filter(activo=True, id=perfil.colegio_id if perfil else None)
+        elif request.user.rol in ['conductor', 'delegado']:
             colegios = Colegio.objects.filter(activo=True).order_by('nombre')
         else:
             return Response({'message': 'No tiene permisos para ver los colegios.'}, status=403)

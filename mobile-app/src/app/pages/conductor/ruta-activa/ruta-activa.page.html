@@ -287,15 +287,8 @@
       }
 
 
-      <div class="secondary-actions" [class.single-action]="esIda || vueltaSinReparto">
-
-        <!-- En la ida el QR se ofrece recién cuando falla la biometría. -->
-        @if (!esIda && !vueltaSinReparto) {
-          <button class="secondary-action" type="button" [disabled]="!accionVuelta(paradaActual)" (click)="irAEscanearQR(paradaActual || undefined)">
-            <ion-icon name="qr-code-outline"></ion-icon>
-            {{ accionVuelta(paradaActual) === 'entregar' ? 'Entregar con QR' : 'Subir con QR' }}
-          </button>
-        }
+      <!-- La identificación es con rostro: el QR se ofrece recién cuando falla la biometría. -->
+      <div class="secondary-actions single-action">
 
         <button class="secondary-action danger-action" type="button" (click)="irAEmergencia()">
           <ion-icon name="warning-outline"></ion-icon>

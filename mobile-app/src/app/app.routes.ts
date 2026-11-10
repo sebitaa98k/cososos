@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, cambioPasswordGuard, invitadoGuard } from './guards/auth.guard';
+import { authGuard, cambioPasswordGuard, invitadoGuard, terminosGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   // =========================
@@ -46,6 +46,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/auth/cambiar-password/cambiar-password.page')
         .then((m) => m.CambiarPasswordPage),
+  },
+
+  {
+    path: 'terminos',
+    canActivate: [terminosGuard],
+    loadComponent: () =>
+      import('./pages/auth/terminos/terminos.page')
+        .then((m) => m.TerminosPage),
   },
 
   {

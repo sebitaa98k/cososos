@@ -20,7 +20,7 @@ export interface EventoAuditoria {
 export interface AlumnoAuditoria {
   id: number | null;
   nombre: string;
-  estado: 'pendiente' | 'a_bordo' | 'entregado' | 'ausente' | 'no_asiste';
+  estado: 'pendiente' | 'a_bordo' | 'entregado' | 'ausente' | 'no_asiste' | 'no_recibido';
   estado_nombre: string;
   subida: EventoAuditoria | null;
   entrega: EventoAuditoria | null;
@@ -52,6 +52,38 @@ export interface RespuestaAuditoria {
   recorridos: RecorridoAuditoria[];
 }
 
+export interface AceptacionTerminos {
+  id: number;
+  nombre: string;
+  rut: string;
+  email: string;
+  colegio_nombre: string;
+  version: string;
+  huella_texto: string;
+  acepta_biometria: boolean;
+  origen: 'registro' | 'ingreso';
+  origen_nombre: string;
+  ip: string | null;
+  dispositivo: string;
+  aceptado_en: string;
+}
+
+export interface TerminosPendiente {
+  id: number;
+  nombre: string;
+  rut: string;
+  email: string;
+  colegio_nombre: string;
+  debe_cambiar_password: boolean;
+}
+
+export interface RespuestaAuditoriaTerminos {
+  version_vigente: string;
+  limite: number;
+  aceptaciones: AceptacionTerminos[];
+  pendientes: TerminosPendiente[];
+}
+
 export interface FiltrosAuditoria {
   desde?: string;
   hasta?: string;
@@ -64,6 +96,7 @@ export interface FiltrosAuditoria {
 })
 export class AuditoriaService {
   private readonly apiUrl = `${environment.apiBaseUrl}/auditoria/recorridos/`;
+  private readonly terminosUrl = `${environment.apiBaseUrl}/auditoria/terminos/`;
 
   constructor(private http: HttpClient) {}
 
@@ -74,5 +107,11 @@ export class AuditoriaService {
     if (filtros.buscar?.trim()) params = params.set('buscar', filtros.buscar.trim());
     if (filtros.soloAtrasos) params = params.set('solo_atrasos', '1');
     return this.http.get<RespuestaAuditoria>(this.apiUrl, { params });
+  }
+
+  getTerminos(buscar: string): Observable<RespuestaAuditoriaTerminos> {
+    let params = new HttpParams();
+    if (buscar.trim()) params = params.set('buscar', buscar.trim());
+    return this.http.get<RespuestaAuditoriaTerminos>(this.terminosUrl, { params });
   }
 }

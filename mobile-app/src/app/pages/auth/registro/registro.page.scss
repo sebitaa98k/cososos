@@ -405,3 +405,28 @@ ion-input {
   }
 
 }
+
+
+.terminos-aceptados {
+  margin: 0 0 14px;
+  color: var(--verde-rutas);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.contacto-colegio {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  color: var(--texto-principal);
+  font-size: 14px;
+
+  a {
+    color: var(--verde-rutas);
+    font-weight: 700;
+  }
+}

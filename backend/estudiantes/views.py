@@ -1,6 +1,7 @@
 from usuarios.view_common import *  # noqa: F401,F403
 from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada
+from usuarios.terminos import biometria_autorizada
 from usuarios.inasistencias import (
     InasistenciaError,
     cancelar_inasistencia,
@@ -9,6 +10,15 @@ from usuarios.inasistencias import (
     interpretar_tramos,
     marcar_inasistencia,
 )
+
+MENSAJE_BIOMETRIA_SIN_ACEPTAR = (
+    'El apoderado aún no acepta los términos. La biometría se podrá registrar cuando los acepte.'
+)
+
+
+def _respuesta_biometria_sin_aceptar():
+    return Response({'message': MENSAJE_BIOMETRIA_SIN_ACEPTAR}, status=status.HTTP_409_CONFLICT)
+
 
 class EstudianteSinAsignarListView(APIView):
     permission_classes = [IsAdministrador]
@@ -142,6 +152,10 @@ class EstudianteListCreateView(APIView):
                     'message': 'Error al registrar el estudiante.',
                     'errors': {'apoderado': ['Debe seleccionar un apoderado responsable.']}
                 }, status=status.HTTP_400_BAD_REQUEST)
+            if data.get('foto') and not Usuario.objects.filter(
+                perfil_apoderado=data.get('apoderado'),
+            ).exclude(terminos_version_aceptada='').exists():
+                return _respuesta_biometria_sin_aceptar()
             serializer = EstudianteSerializer(data=data)
             if serializer.is_valid():
                 serializer.save()
@@ -159,12 +173,15 @@ class EstudianteListCreateView(APIView):
                 'message': 'El usuario autenticado no tiene un perfil de apoderado asignado.'
             }, status=status.HTTP_403_FORBIDDEN)
 
+        # El colegio lo define la cuenta del apoderado, validada al registrarse.
+        colegio_del_apoderado = request.user.perfil_apoderado.colegio_id
+        if not colegio_del_apoderado:
+            return Response({
+                'message': 'Tu cuenta no está vinculada a un colegio. Contacta al establecimiento.',
+                'errors': {'colegio': ['Tu cuenta no está vinculada a un colegio.']},
+            }, status=status.HTTP_400_BAD_REQUEST)
         data = request.data.copy()
-        selected_colegio = data.get('colegio') or data.get('colegio_id')
-        if selected_colegio:
-            data['colegio'] = selected_colegio
-        elif request.user.perfil_apoderado.colegio_id:
-            data['colegio'] = request.user.perfil_apoderado.colegio_id
+        data['colegio'] = colegio_del_apoderado
 
         selected_sede = data.get('sede') or data.get('sede_id')
         if selected_sede:
@@ -240,6 +257,10 @@ class EstudianteDetailView(APIView):
         data = request.data.copy()
         if request.user.rol == 'admin_colegio':
             data['colegio'] = request.user.colegio_id
+        if not is_admin:
+            data.pop('colegio', None)
+        if data.get('foto') and not biometria_autorizada(estudiante):
+            return _respuesta_biometria_sin_aceptar()
 
         serializer_class = EstudianteSerializer if is_admin else EstudianteUpdateSerializer
         serializer = serializer_class(
@@ -345,6 +366,8 @@ class RegistrarRostroView(APIView):
         estudiante = estudiantes.first()
         if not estudiante:
             return Response({'message': 'Estudiante no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+        if not biometria_autorizada(estudiante):
+            return _respuesta_biometria_sin_aceptar()
 
         from usuarios.biometric_config import BIOMETRIC_PIPELINE_VERSION
         from usuarios.face_recognition_service import FaceRecognitionEngine

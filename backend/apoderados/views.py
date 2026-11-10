@@ -153,7 +153,10 @@ class RegistroApoderadoView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        serializer = RegistroApoderadoSerializer(data=request.data)
+        serializer = RegistroApoderadoSerializer(
+            data=request.data,
+            context={'request_registro': request},
+        )
         if serializer.is_valid():
             usuario = serializer.save()
             token, _ = Token.objects.get_or_create(user=usuario)
@@ -165,15 +168,28 @@ class RegistroApoderadoView(APIView):
             }, status=status.HTTP_201_CREATED)
         return Response({
             'message': 'Error en el registro.',
-            'errors': serializer.errors
+            'errors': serializer.errors,
+            'contacto_colegio': serializer.contacto_colegio,
         }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ColegiosRegistroView(APIView):
+    """Público: colegios que el apoderado puede elegir al crear su cuenta."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        colegios = Colegio.objects.filter(activo=True).order_by('nombre').values('id', 'nombre', 'comuna')
+        return Response(list(colegios), status=status.HTTP_200_OK)
+
 
 class ApoderadoListCreateView(APIView):
     permission_classes = [IsAdministrador]
 
     def get(self, request):
         colegio_id = get_colegio_id_for_request(request)
-        apoderados = Usuario.objects.filter(rol='apoderado', is_superuser=False, is_staff=False)
+        apoderados = Usuario.objects.filter(rol='apoderado', is_active=True, is_superuser=False, is_staff=False)
         apoderados = queryset_usuarios_por_colegio(apoderados, colegio_id, 'apoderado')
         apoderados = apoderados.order_by('-id')
         serializer = ApoderadoSerializer(apoderados, many=True, context={'colegio_id': colegio_id})
@@ -195,7 +211,7 @@ class ApoderadoListCreateView(APIView):
         # El administrador no elige la contraseña: se asigna la de la regla tras crear la cuenta.
         data['password'] = password_provisoria()
 
-        serializer = RegistroApoderadoSerializer(data=data)
+        serializer = RegistroApoderadoSerializer(data=data, context={'creado_por': request.user})
         if serializer.is_valid():
             try:
                 with transaction.atomic():
@@ -218,6 +234,8 @@ class ApoderadoListCreateView(APIView):
                         # El formulario de apoderados mostraba el colegio como texto. La
                         # asociación real siempre debe provenir del colegio autorizado.
                         estudiante_data.pop('colegio', None)
+                        # La biometría se registra después de que el apoderado acepte los términos.
+                        estudiante_data.pop('foto', None)
                         if target_colegio_id:
                             estudiante_data['colegio'] = target_colegio_id
                         estudiante_data.pop('estado_matricula', None)

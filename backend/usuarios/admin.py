@@ -58,6 +58,8 @@ class EstudianteAdmin(admin.ModelAdmin):
     search_fields = ('nombre', 'apellido', 'rut', 'curso', 'apoderado__usuario__email')
     list_filter = ('colegio', 'sede', 'curso')
     raw_id_fields = ('apoderado', 'conductor')
+    # El admin mostraría el vector descifrado, y al guardar el formulario lo borraría.
+    exclude = ('embedding_facial',)
 
 
 @admin.register(Furgon)

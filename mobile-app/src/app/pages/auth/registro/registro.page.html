@@ -54,6 +54,26 @@
 
           <ion-item lines="none" class="input-item rs-control">
 
+            <ion-select label="Colegio *" labelPlacement="stacked" placeholder="Selecciona el colegio"
+              [value]="colegioId !== undefined ? colegioId.toString() : null"
+              [selectedText]="nombreColegio || undefined"
+              (ionChange)="onColegioChange($event)">
+              @for (colegio of colegios; track colegio.id) {
+              <ion-select-option [value]="colegio.id.toString()">
+                {{ colegio.nombre }}{{ colegio.comuna ? ' · ' + colegio.comuna : '' }}
+              </ion-select-option>
+              }
+            </ion-select>
+
+          </ion-item>
+
+        </div>
+
+
+        <div class="field rs-field">
+
+          <ion-item lines="none" class="input-item rs-control">
+
             <ion-input label="Nombre *" labelPlacement="stacked" type="text" name="nombre" [(ngModel)]="nombre"
               placeholder="Ingresa tu nombre" required>
             </ion-input>
@@ -81,7 +101,7 @@
           <ion-item lines="none" class="input-item rs-control">
 
             <ion-input label="RUT *" labelPlacement="stacked" type="text" name="rut" [(ngModel)]="rut"
-              placeholder="12.345.678-9" required>
+              placeholder="12345678-9" required>
             </ion-input>
 
           </ion-item>
@@ -151,6 +171,27 @@
         </div>
 
 
+        <!-- TÉRMINOS -->
+
+        <div class="section-title account-title">
+          <span>03</span>
+          <h3>Términos y condiciones</h3>
+        </div>
+
+
+        @if (versionTerminos) {
+
+        <p class="terminos-aceptados">✓ Términos y uso de datos biométricos aceptados</p>
+
+        } @else {
+
+        <ion-button expand="block" fill="outline" class="rs-button rs-button--secondary" (click)="terminosAbiertos = true">
+          Leer y aceptar términos
+        </ion-button>
+
+        }
+
+
         <!-- ERROR -->
 
         @if (errorMensaje) {
@@ -160,6 +201,29 @@
           <span>
             {{ errorMensaje }}
           </span>
+
+        </div>
+
+        }
+
+
+        @if (contactoColegio) {
+
+        <div class="contacto-colegio">
+
+          <strong>{{ contactoColegio.nombre }}</strong>
+
+          @if (contactoColegio.telefono) {
+          <a [href]="'tel:' + contactoColegio.telefono">{{ contactoColegio.telefono }}</a>
+          }
+
+          @if (contactoColegio.email) {
+          <a [href]="'mailto:' + contactoColegio.email">{{ contactoColegio.email }}</a>
+          }
+
+          @if (!contactoColegio.telefono && !contactoColegio.email) {
+          <span>El colegio no tiene datos de contacto registrados.</span>
+          }
 
         </div>
 
@@ -209,5 +273,14 @@
     </p>
 
   </div>
+
+  <ion-modal [isOpen]="terminosAbiertos" [backdropDismiss]="false">
+    <ng-template>
+      <app-terminos-panel
+        (aceptar)="aceptarTerminos($event)"
+        (cancelar)="terminosAbiertos = false">
+      </app-terminos-panel>
+    </ng-template>
+  </ion-modal>
 
 </ion-content>

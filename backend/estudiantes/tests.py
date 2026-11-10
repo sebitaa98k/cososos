@@ -30,7 +30,7 @@ class RegistroBiometricoTests(APITestCase):
         )
         apoderado_user = Usuario.objects.create_user(
             username='apoderado-bio', email='apoderado-bio@example.com', password='test1234',
-            rol='apoderado', colegio=self.colegio,
+            rol='apoderado', colegio=self.colegio, terminos_version_aceptada='1.0',
         )
         self.apoderado = PerfilApoderado.objects.create(
             usuario=apoderado_user, colegio=self.colegio, rut='11.111.111-1',
@@ -88,7 +88,7 @@ class IdentificacionBiometricaRutaTests(APITestCase):
         )
         apoderado_user = Usuario.objects.create_user(
             username='apoderado-ruta', email='apoderado-ruta@example.com', password='test1234',
-            rol='apoderado', colegio=colegio,
+            rol='apoderado', colegio=colegio, terminos_version_aceptada='1.0',
         )
         apoderado = PerfilApoderado.objects.create(
             usuario=apoderado_user, colegio=colegio, rut='44.444.444-4',
@@ -121,6 +121,21 @@ class IdentificacionBiometricaRutaTests(APITestCase):
         self.assertFalse(resultado['coincidencia'])
         self.assertEqual(resultado['motivo'], 'coincidencia_ambigua')
         self.assertTrue(resultado['requiere_verificacion_alternativa'])
+
+    @patch('usuarios.face_recognition_service.FaceRecognitionEngine')
+    def test_sin_aceptar_terminos_no_se_compara_su_rostro(self, engine_class):
+        engine = Mock()
+        engine.extraer_embedding_de_bytes.return_value = [0.5] * 128
+        engine_class.return_value = engine
+        usuario = self.estudiantes[0].apoderado.usuario
+        usuario.terminos_version_aceptada = ''
+        usuario.save(update_fields=['terminos_version_aceptada'])
+
+        resultado = procesar_identificacion_facial(self.conductor, b'imagen', modo='abordar')
+
+        self.assertFalse(resultado['coincidencia'])
+        self.assertEqual(resultado['motivo'], 'sin_biometria_registrada')
+        engine.comparar_embeddings.assert_not_called()
 
     @patch('usuarios.face_recognition_service.FaceRecognitionEngine')
     def test_coincidencia_es_serializable_como_json(self, engine_class):

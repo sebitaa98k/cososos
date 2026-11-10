@@ -1,0 +1,171 @@
+import re
+from uuid import uuid4
+
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.authtoken.models import Token
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from usuarios.models import FCMToken, RutHabilitado
+from usuarios.permissions import IsAdministrador, colegio_administrado
+from usuarios.rut import formatear_rut, rut_tiene_formato
+from usuarios.view_common import get_colegio_id_for_request
+
+LIMITE_POR_CARGA = 2000
+LIMITE_LISTADO = 500
+
+
+def _datos_entrada(entrada):
+    perfil = entrada.apoderado
+    usuario = perfil.usuario if perfil else None
+    return {
+        'id': entrada.id,
+        'rut': entrada.rut,
+        'colegio_id': entrada.colegio_id,
+        'colegio_nombre': entrada.colegio.nombre,
+        'estado': 'usado' if perfil else 'disponible',
+        'cuenta': {
+            'nombre': usuario.get_full_name() or usuario.email,
+            'email': usuario.email,
+            'telefono': perfil.telefono or '',
+            'estudiantes': perfil.estudiantes.count(),
+        } if usuario else None,
+        'usado_en': entrada.usado_en,
+        'creado_en': entrada.creado_en,
+        'liberado_en': entrada.liberado_en,
+        'cuenta_liberada': entrada.cuenta_liberada,
+    }
+
+
+def _entrada_del_colegio(request, entrada_id):
+    entradas = RutHabilitado.objects.select_related('colegio', 'apoderado__usuario')
+    colegio_id = get_colegio_id_for_request(request)
+    if colegio_id:
+        entradas = entradas.filter(colegio_id=colegio_id)
+    return get_object_or_404(entradas, id=entrada_id)
+
+
+class RutsHabilitadosView(APIView):
+    permission_classes = [IsAdministrador]
+
+    def get(self, request):
+        entradas = RutHabilitado.objects.select_related('colegio', 'apoderado__usuario')
+        colegio_id = get_colegio_id_for_request(request)
+        if colegio_id:
+            entradas = entradas.filter(colegio_id=colegio_id)
+
+        buscar = (request.query_params.get('buscar') or '').strip()
+        if buscar:
+            rut_buscado = re.sub(r'[\s.]', '', buscar).upper()
+            entradas = entradas.filter(
+                Q(rut__icontains=rut_buscado)
+                | Q(apoderado__usuario__first_name__icontains=buscar)
+                | Q(apoderado__usuario__last_name__icontains=buscar)
+                | Q(apoderado__usuario__email__icontains=buscar)
+            )
+        if request.query_params.get('estado') == 'disponible':
+            entradas = entradas.filter(apoderado__isnull=True)
+        elif request.query_params.get('estado') == 'usado':
+            entradas = entradas.filter(apoderado__isnull=False)
+
+        return Response({
+            'limite': LIMITE_LISTADO,
+            'ruts': [_datos_entrada(item) for item in entradas[:LIMITE_LISTADO]],
+        })
+
+    def post(self, request):
+        """Acepta uno o varios RUT separados por saltos de línea, comas, punto y coma o espacios."""
+        colegio = colegio_administrado(request)
+        valores = [valor for valor in re.split(r'[\s,;]+', str(request.data.get('ruts') or '')) if valor]
+        if not valores:
+            return Response({'message': 'Ingresa al menos un RUT.'}, status=400)
+        if len(valores) > LIMITE_POR_CARGA:
+            return Response({'message': f'Puedes cargar hasta {LIMITE_POR_CARGA} RUT a la vez.'}, status=400)
+
+        formato_invalido, candidatos = [], []
+        for valor in valores:
+            rut = formatear_rut(valor)
+            if not rut_tiene_formato(rut):
+                formato_invalido.append(valor)
+            elif rut not in candidatos:
+                candidatos.append(rut)
+
+        existentes = set(
+            RutHabilitado.objects.filter(colegio=colegio, rut__in=candidatos).values_list('rut', flat=True)
+        )
+        nuevos = [rut for rut in candidatos if rut not in existentes]
+        RutHabilitado.objects.bulk_create(
+            [RutHabilitado(colegio=colegio, rut=rut, creado_por=request.user) for rut in nuevos]
+        )
+        return Response({
+            'message': f'RUT agregados: {len(nuevos)}.',
+            'agregados': len(nuevos),
+            'repetidos': sorted(existentes),
+            'formato_invalido': formato_invalido,
+        }, status=201)
+
+
+class RutHabilitadoDetalleView(APIView):
+    permission_classes = [IsAdministrador]
+
+    def delete(self, request, entrada_id):
+        entrada = _entrada_del_colegio(request, entrada_id)
+        if entrada.apoderado_id:
+            return Response({'message': 'Este RUT ya tiene una cuenta. Primero debes liberarlo.'}, status=409)
+        entrada.delete()
+        return Response({'message': 'RUT eliminado.'})
+
+
+class LiberarRutView(APIView):
+    """Desactiva la cuenta que usó el RUT para que la persona correcta pueda registrarse."""
+
+    permission_classes = [IsAdministrador]
+
+    @transaction.atomic
+    def post(self, request, entrada_id):
+        entrada = _entrada_del_colegio(request, entrada_id)
+        perfil = entrada.apoderado
+        if perfil is None:
+            return Response({'message': 'Este RUT ya está disponible.'}, status=409)
+
+        cantidad = perfil.estudiantes.count()
+        if cantidad:
+            return Response({
+                'message': (
+                    f'Esta cuenta tiene {cantidad} estudiante(s) asociado(s). '
+                    'Reasígnalos o elimínalos antes de liberar el RUT.'
+                ),
+            }, status=409)
+
+        usuario = perfil.usuario
+        descripcion = f'{usuario.get_full_name()} ({usuario.email})'.strip()
+
+        # El correo y el RUT son únicos: se liberan para poder registrarse de nuevo.
+        correo_libre = f'liberado-{uuid4().hex}@cuenta-liberada.invalid'
+        usuario.email = correo_libre
+        usuario.username = correo_libre
+        usuario.is_active = False
+        usuario.save(update_fields=['email', 'username', 'is_active'])
+        Token.objects.filter(user=usuario).delete()
+        FCMToken.objects.filter(usuario=usuario).update(is_active=False)
+
+        perfil.rut = None
+        perfil.save(update_fields=['rut'])
+
+        RutHabilitado.objects.filter(apoderado=perfil).exclude(id=entrada.id).update(
+            apoderado=None, usado_en=None,
+        )
+        entrada.apoderado = None
+        entrada.usado_en = None
+        entrada.liberado_en = timezone.now()
+        entrada.liberado_por = request.user
+        entrada.cuenta_liberada = descripcion[:320]
+        entrada.save(update_fields=['apoderado', 'usado_en', 'liberado_en', 'liberado_por', 'cuenta_liberada'])
+
+        return Response({
+            'message': 'RUT liberado. La cuenta quedó desactivada.',
+            'rut': _datos_entrada(entrada),
+        })

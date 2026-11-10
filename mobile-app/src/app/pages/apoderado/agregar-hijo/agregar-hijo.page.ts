@@ -142,6 +142,14 @@ export class AgregarHijoPage implements OnInit {
       next: (data) => {
         this.colegiosList = data || [];
         this.cargandoColegios = false;
+        // El colegio es el de la cuenta del apoderado: queda elegido y sin poder cambiarse.
+        if (this.colegiosList.length === 1) {
+          this.onColegioChange(new CustomEvent('ionChange', {
+            detail: { value: this.colegiosList[0].id }
+          }));
+        } else if (this.colegiosList.length === 0) {
+          this.errorMensaje = 'Tu cuenta no está vinculada a un colegio. Contacta al establecimiento.';
+        }
       },
       error: (err) => {
         console.error('Error al cargar colegios:', err);

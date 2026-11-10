@@ -46,7 +46,7 @@ def _datos_de_ruta(ruta):
 
 
 def minutos_de_atraso(hora_programada, inicio):
-    """Minutos entre la hora programada y el inicio real, en hora de Chile. None si no hay horario."""
+    """Minutos entre la hora programada y la real, en hora de Chile. None si no hay horario."""
     if hora_programada is None:
         return None
     local = inicio.astimezone(ZONA_CHILE)
@@ -63,7 +63,6 @@ def recorrido_abierto(ruta):
     return RecorridoRuta.objects.create(
         ruta=ruta,
         iniciado_en=iniciado_en,
-        minutos_atraso=minutos_de_atraso(ruta.hora_programada, iniciado_en) if iniciado_en else None,
         **_datos_de_ruta(ruta),
     )
 
@@ -88,9 +87,26 @@ def registrar_inicio(ruta):
     for campo, valor in _datos_de_ruta(ruta).items():
         setattr(recorrido, campo, valor)
     recorrido.iniciado_en = ruta.iniciada_en
-    recorrido.minutos_atraso = minutos_de_atraso(ruta.hora_programada, ruta.iniciada_en)
     recorrido.save()
     return EventoRecorrido.objects.create(recorrido=recorrido, tipo='inicio')
+
+
+def registrar_salida_vuelta(ruta):
+    """En la vuelta se es puntual según la hora en que el furgón sale del colegio a repartir."""
+    recorrido = recorrido_abierto(ruta)
+    recorrido.minutos_atraso = minutos_de_atraso(recorrido.hora_programada, ruta.reparto_iniciado_en)
+    recorrido.save(update_fields=['minutos_atraso'])
+
+
+def _registrar_llegada_ida(recorrido):
+    """En la ida se es puntual según la hora del último QR en el colegio. Si nadie viajó, no hay llegada."""
+    llegada = (
+        recorrido.eventos.filter(tipo='entrega').order_by('-creado_en', '-id')
+        .values_list('creado_en', flat=True).first()
+    )
+    if llegada:
+        recorrido.minutos_atraso = minutos_de_atraso(recorrido.hora_programada, llegada)
+        recorrido.save(update_fields=['minutos_atraso'])
 
 
 def registrar_fin(ruta, no_asisten):
@@ -102,4 +118,6 @@ def registrar_fin(ruta, no_asisten):
     evento = EventoRecorrido.objects.create(recorrido=recorrido, tipo='fin')
     recorrido.finalizado_en = ruta.finalizada_en or timezone.now()
     recorrido.save(update_fields=['finalizado_en'])
+    if recorrido.sentido == 'hacia_colegio':
+        _registrar_llegada_ida(recorrido)
     return evento

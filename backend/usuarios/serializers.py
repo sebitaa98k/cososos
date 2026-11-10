@@ -2,13 +2,16 @@ from io import BytesIO
 
 from django.contrib.auth import authenticate
 from django.core.files.base import ContentFile
+from django.db import transaction
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
 from .autorizaciones import estudiantes_autorizados_de, inspectores_de, personas_autorizadas_a_mostrar
 from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
-from .models import Contrato, Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, Sede
+from .rut import formatear_rut, reservar_rut_habilitado, rut_tiene_formato, MENSAJE_RUT_NO_HABILITADO
+from .terminos import VERSION_VIGENTE, debe_aceptar_terminos, registrar_aceptacion
+from .models import Contrato, Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, Estudiante, FCMToken, Notificacion, Furgon, Ruta, Colegio, RutHabilitado, Sede
 
 
 class ColegioSerializer(serializers.ModelSerializer):
@@ -466,6 +469,16 @@ class RegistroApoderadoSerializer(serializers.Serializer):
     telefono = serializers.CharField(max_length=20, required=False, allow_blank=True)
     password = serializers.CharField(write_only=True, min_length=6)
     colegio_id = serializers.IntegerField(required=False, allow_null=True)
+    acepta_terminos = serializers.BooleanField(required=False, default=False)
+    acepta_biometria = serializers.BooleanField(required=False, default=False)
+    version_terminos = serializers.CharField(required=False, allow_blank=True, default='')
+
+    # Datos para contactar al colegio cuando rechaza un RUT.
+    contacto_colegio = None
+
+    @property
+    def es_registro_publico(self):
+        return 'request_registro' in self.context
 
     def validate_colegio_id(self, value):
         if value:
@@ -483,11 +496,44 @@ class RegistroApoderadoSerializer(serializers.Serializer):
         return normalized_email
 
     def validate_rut(self, value):
-        cleaned_rut = value.strip()
-        if PerfilApoderado.objects.filter(rut=cleaned_rut).exists():
+        rut = formatear_rut(value)
+        if not rut_tiene_formato(rut):
+            raise serializers.ValidationError('Ingresa el RUT con el formato 12345678-9.')
+        if PerfilApoderado.objects.filter(rut=rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado.')
-        return cleaned_rut
+        return rut
 
+    def validate(self, attrs):
+        if not self.es_registro_publico:
+            return attrs
+
+        colegio_id = attrs.get('colegio_id')
+        if not colegio_id:
+            raise serializers.ValidationError({'colegio_id': 'Selecciona el colegio de tu hijo o hija.'})
+
+        habilitado = RutHabilitado.objects.filter(
+            colegio_id=colegio_id, rut=attrs['rut'], apoderado__isnull=True,
+        ).exists()
+        if not habilitado:
+            colegio = Colegio.objects.get(id=colegio_id)
+            self.contacto_colegio = {
+                'nombre': colegio.nombre,
+                'telefono': colegio.telefono or '',
+                'email': colegio.email_contacto or '',
+            }
+            raise serializers.ValidationError({'rut': MENSAJE_RUT_NO_HABILITADO})
+
+        if not (attrs['acepta_terminos'] and attrs['acepta_biometria']):
+            raise serializers.ValidationError({
+                'terminos': 'Debes aceptar los términos y condiciones para crear tu cuenta.',
+            })
+        if attrs['version_terminos'] != VERSION_VIGENTE:
+            raise serializers.ValidationError({
+                'terminos': 'Los términos cambiaron. Vuelve a leerlos y acéptalos.',
+            })
+        return attrs
+
+    @transaction.atomic
     def create(self, validated_data):
         colegio_id = validated_data.pop('colegio_id', None)
         colegio_obj = Colegio.objects.filter(id=colegio_id).first() if colegio_id else None
@@ -498,12 +544,19 @@ class RegistroApoderadoSerializer(serializers.Serializer):
             last_name=validated_data['apellido'], rol='apoderado',
             colegio=colegio_obj
         )
-        PerfilApoderado.objects.create(
+        perfil = PerfilApoderado.objects.create(
             usuario=usuario,
             rut=validated_data['rut'],
             telefono=validated_data.get('telefono', ''),
             colegio=colegio_obj
         )
+        reservar_rut_habilitado(
+            perfil, colegio_obj,
+            exigir_disponible=self.es_registro_publico,
+            creado_por=self.context.get('creado_por'),
+        )
+        if self.es_registro_publico:
+            registrar_aceptacion(usuario, 'registro', self.context['request_registro'])
         return usuario
 
 
@@ -672,14 +725,19 @@ class UsuarioResponseSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
     tipo_delegado = serializers.SerializerMethodField()
     sedes_responsable = serializers.SerializerMethodField()
+    debe_aceptar_terminos = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
         fields = [
             'id', 'email', 'first_name', 'last_name', 'rol', 'colegio_id',
             'colegio_nombre', 'rut', 'telefono', 'licencia_conducir',
-            'tipo_delegado', 'sedes_responsable', 'debe_cambiar_password'
+            'tipo_delegado', 'sedes_responsable', 'debe_cambiar_password',
+            'debe_aceptar_terminos',
         ]
+
+    def get_debe_aceptar_terminos(self, obj):
+        return debe_aceptar_terminos(obj)
 
     def get_rut(self, obj):
         if hasattr(obj, 'perfil_apoderado'):

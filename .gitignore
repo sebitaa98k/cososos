@@ -58,3 +58,6 @@ AGENTS
 
 # Firebase Android config
 mobile-app/android/app/google-services.json
+
+# Documentos que no deben ser versionados
+documentos/

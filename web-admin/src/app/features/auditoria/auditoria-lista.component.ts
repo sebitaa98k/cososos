@@ -2,10 +2,12 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
+  AceptacionTerminos,
   AuditoriaService,
   EventoAuditoria,
   FiltrosAuditoria,
-  RecorridoAuditoria
+  RecorridoAuditoria,
+  TerminosPendiente
 } from '../../core/services/auditoria.service';
 
 @Component({
@@ -23,6 +25,15 @@ export class AuditoriaListaComponent implements OnInit {
   error = '';
   tolerancia = 10;
   limite = 100;
+
+  vista: 'recorridos' | 'terminos' = 'recorridos';
+  aceptaciones: AceptacionTerminos[] = [];
+  pendientes: TerminosPendiente[] = [];
+  versionTerminos = '';
+  limiteTerminos = 200;
+  buscarTerminos = '';
+  cargandoTerminos = false;
+  errorTerminos = '';
 
   constructor(
     private auditoriaService: AuditoriaService,
@@ -48,6 +59,35 @@ export class AuditoriaListaComponent implements OnInit {
         this.recorridos = [];
         this.error = err?.error?.message || 'No se pudo cargar la auditoría.';
         this.cargando = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  cambiarVista(vista: 'recorridos' | 'terminos'): void {
+    this.vista = vista;
+    if (vista === 'terminos') {
+      this.cargarTerminos();
+    }
+  }
+
+  cargarTerminos(): void {
+    this.cargandoTerminos = true;
+    this.errorTerminos = '';
+    this.auditoriaService.getTerminos(this.buscarTerminos).subscribe({
+      next: (respuesta) => {
+        this.aceptaciones = respuesta.aceptaciones;
+        this.pendientes = respuesta.pendientes;
+        this.versionTerminos = respuesta.version_vigente;
+        this.limiteTerminos = respuesta.limite;
+        this.cargandoTerminos = false;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.aceptaciones = [];
+        this.pendientes = [];
+        this.errorTerminos = err?.error?.message || 'No se pudo cargar la auditoría de términos.';
+        this.cargandoTerminos = false;
         this.cdr.markForCheck();
       }
     });
@@ -99,7 +139,8 @@ export class AuditoriaListaComponent implements OnInit {
   }
 
   textoAtraso(recorrido: RecorridoAuditoria): string {
-    if (recorrido.minutos_atraso === null) return 'Sin horario';
+    if (recorrido.hora_programada === null) return 'Sin horario';
+    if (recorrido.minutos_atraso === null) return recorrido.estado === 'finalizado' ? 'Sin dato' : 'Pendiente';
     return recorrido.atrasado ? `${recorrido.minutos_atraso} min de atraso` : 'A tiempo';
   }
 

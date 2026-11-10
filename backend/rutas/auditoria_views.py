@@ -58,7 +58,9 @@ def _alumnos(recorrido, eventos):
             alumno['estado'] = 'a_bordo'
             alumno['subida'] = _datos_evento(evento)
         elif evento.tipo == 'entrega':
-            alumno['estado'] = 'entregado'
+            # Quien volvió al colegio queda con la recepción del inspector, pero no fue entregado en su casa.
+            if alumno['estado'] != 'no_recibido':
+                alumno['estado'] = 'entregado'
             alumno['entrega'] = _datos_evento(evento)
         elif evento.tipo == 'ausente':
             alumno['estado'] = 'ausente'

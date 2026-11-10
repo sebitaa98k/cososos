@@ -13,6 +13,7 @@ import { ConductorFormComponent } from './features/conductor/conductor-form/cond
 // Apoderados
 import { ApoderadoListaComponent } from './features/apoderado/apoderado-lista/apoderado-lista.component';
 import { ApoderadoFormComponent } from './features/apoderado/apoderado-form/apoderado-form.component';
+import { RutsHabilitadosComponent } from './features/apoderado/ruts-habilitados/ruts-habilitados.component';
 
 // Delegados
 import { DelegadoListaComponent } from './features/delegado/delegado-lista/delegado-lista.component';
@@ -28,6 +29,9 @@ import { RutasFormComponent } from './features/rutas/rutas-form/rutas-form.compo
 
 // Auditoría
 import { AuditoriaListaComponent } from './features/auditoria/auditoria-lista.component';
+
+// Reportes
+import { ReportesComponent } from './features/reportes/reportes.component';
 
 // Colegios
 import { ColegiosListaComponent } from './features/colegios/colegios-lista/colegios-lista.component';
@@ -78,6 +82,7 @@ export const routes: Routes = [
       
       // Apoderados
       { path: 'apoderados', component: ApoderadoListaComponent },
+      { path: 'apoderados/ruts-habilitados', component: RutsHabilitadosComponent },
       { path: 'apoderados/nuevo', component: ApoderadoFormComponent },
       { path: 'apoderados/editar/:id', component: ApoderadoFormComponent },
 
@@ -97,7 +102,10 @@ export const routes: Routes = [
       { path: 'rutas/editar/:id', component: RutasFormComponent },
 
       // Auditoría
-      { path: 'auditoria', component: AuditoriaListaComponent }
+      { path: 'auditoria', component: AuditoriaListaComponent },
+
+      // Reportes
+      { path: 'reportes', component: ReportesComponent }
     ]
   },
   {

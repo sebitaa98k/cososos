@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apoderados.views import RegistroApoderadoView
+from apoderados.views import ColegiosRegistroView, RegistroApoderadoView
 from autenticacion.views import (
     LoginView,
     AdminLoginView,
@@ -8,6 +8,7 @@ from autenticacion.views import (
     ConfirmarRecuperacionView,
     CambiarPasswordView,
 )
+from autenticacion.terminos_views import AceptarTerminosView, TerminosVigentesView
 from delegados.views import RegistroDelegadoView
 
 urlpatterns = [
@@ -49,5 +50,11 @@ urlpatterns = [
     ),
 
     path('cambiar-password/', CambiarPasswordView.as_view(), name='cambiar-password'),
+
+    path('colegios-registro/', ColegiosRegistroView.as_view(), name='colegios-registro'),
+
+    path('terminos/', TerminosVigentesView.as_view(), name='terminos-vigentes'),
+
+    path('terminos/aceptar/', AceptarTerminosView.as_view(), name='terminos-aceptar'),
 
 ]

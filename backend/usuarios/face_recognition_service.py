@@ -12,6 +12,7 @@ from .biometric_config import (
     YUNET_SCORE_THRESHOLD,
     YUNET_TOP_K,
 )
+from .terminos import biometria_autorizada
 from .models import Ruta
 
 # Rutas absolutas a los modelos ONNX dentro del backend
@@ -260,6 +261,10 @@ def procesar_identificacion_facial(conductor_perfil, imagen_raw, modo='abordar',
 
     # Solo los estudiantes usan biometría, tanto al subir como al ser entregados.
     for est in estudiantes_ruta:
+        # Sin la autorización del apoderado no se compara su rostro: se valida con QR.
+        if not biometria_autorizada(est):
+            continue
+
         emb = _obtener_embedding_actualizado(engine, est)
 
         if emb:

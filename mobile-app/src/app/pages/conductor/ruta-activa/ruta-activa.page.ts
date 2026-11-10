@@ -36,6 +36,14 @@ import {
 
 import { NotificationService } from '../../../services/notification.service';
 import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service';
+import { Coordenada, trazadoRestante, ubicarEnTrazado } from '../../../utils/trazado.util';
+
+/** Distancia al trazado desde la que se considera que el furgón tomó otro camino. */
+const DESVIO_MAXIMO_METROS = 50;
+/** Lecturas del GPS menos precisas que esto no cuentan como desvío. */
+const PRECISION_GPS_MAXIMA_METROS = 40;
+/** Evita pedir trazados nuevos seguidos al servicio de rutas. */
+const ESPERA_ENTRE_RECALCULOS_MS = 15000;
 
 addIcons({
   menuOutline,
@@ -159,6 +167,15 @@ export class RutaActivaPage implements OnDestroy {
   private inicioRutaMs: number | null = null;
   private mapa?: L.Map;
   private capaRuta?: L.Polyline;
+  /** Trazado completo por calles; en pantalla solo se muestra lo que falta recorrer. */
+  private trazadoCompleto: Coordenada[] = [];
+  private indiceTrazado = 0;
+  /** Paradas que siguen después del furgón, para recalcular el trazado si se desvía. */
+  private destinosTrazado: PuntoRuta[] = [];
+  private recalculandoTrazado = false;
+  /** El mapa se dibujó antes de conocer la ubicación: la línea debe rehacerse desde el furgón. */
+  private trazadoSinGps = false;
+  private ultimoRecalculoMs = 0;
   private marcadores: L.Layer[] = [];
   private marcadorFurgon?: L.Marker;
   private gpsWatchId?: number;
@@ -485,31 +502,27 @@ export class RutaActivaPage implements OnDestroy {
     );
     const establecimiento = puntosExactos.find(punto => punto.tipo !== 'estudiante');
 
-    let puntosTrazado: Array<{ latitud: number; longitud: number }>;
+    // La línea parte donde está el furgón; el orden de las paradas lo decide el servidor.
+    let origen: { latitud: number; longitud: number } | undefined = this.ultimaPosicionGps;
+    let destinos: Array<{ latitud: number; longitud: number }>;
     if (this.esIda) {
-      // Ida: desde la posición real del furgón, por las casas pendientes, hasta el colegio.
-      puntosTrazado = [
-        ...(this.ultimaPosicionGps ? [this.ultimaPosicionGps] : []),
-        ...alumnosPendientes,
-        ...(establecimiento ? [establecimiento] : [])
-      ];
+      // Ida: por las casas pendientes, hasta el colegio.
+      destinos = [...alumnosPendientes, ...(establecimiento ? [establecimiento] : [])];
     } else {
-      // Vuelta: parte en el colegio; tras cada entrega, desde la última casa entregada.
-      const ultimaEntregada = resueltas.filter(parada => parada.estado === 'entregado').pop();
-      const origenFijado = this.ruta.origen_recalculo_latitud != null && this.ruta.origen_recalculo_longitud != null
-        ? { latitud: this.ruta.origen_recalculo_latitud, longitud: this.ruta.origen_recalculo_longitud }
-        : undefined;
-      const origen = origenFijado || (ultimaEntregada
-        ? { latitud: ultimaEntregada.latitud, longitud: ultimaEntregada.longitud }
-        : establecimiento);
+      // Vuelta: por las casas en el orden de entrega. Quienes nadie recibió vuelven al colegio al final.
       const casas = alumnosPendientes.filter(punto => paradaPorId.get(punto.id)?.estado !== 'no_recibido');
-      puntosTrazado = [
-        ...(origen ? [origen] : []),
-        ...casas,
-        // Quienes nadie recibió vuelven al colegio al final del recorrido.
-        ...(this.noRecibidosCount > 0 && establecimiento ? [establecimiento] : [])
-      ];
+      destinos = [...casas, ...(this.noRecibidosCount > 0 && establecimiento ? [establecimiento] : [])];
+      if (!origen) {
+        // Sin GPS: desde la última casa entregada o, antes de repartir, desde el colegio.
+        const ultimaEntregada = resueltas.filter(parada => parada.estado === 'entregado').pop();
+        origen = ultimaEntregada
+          ? { latitud: ultimaEntregada.latitud, longitud: ultimaEntregada.longitud }
+          : establecimiento;
+      }
     }
+    const puntosTrazado = [...(origen ? [origen] : []), ...destinos];
+    this.trazadoSinGps = !this.ultimaPosicionGps;
+    this.destinosTrazado = destinos.map(p => ({ latitud: p.latitud, longitud: p.longitud }));
     const puntos: PuntoRuta[] = puntosTrazado.map(p => ({
       latitud: p.latitud,
       longitud: p.longitud
@@ -531,6 +544,8 @@ export class RutaActivaPage implements OnDestroy {
         this.distanciaRutaKm = Math.round((respuesta.distanciaMetros / 1000) * 10) / 10;
         this.duracionRutaMin = Math.round(respuesta.duracionSegundos / 60);
 
+        this.trazadoCompleto = respuesta.puntosRuta;
+        this.indiceTrazado = 0;
         this.capaRuta = L.polyline(respuesta.puntosRuta, {
           weight: 5,
           opacity: 0.85
@@ -931,6 +946,7 @@ export class RutaActivaPage implements OnDestroy {
           precision: posicion.coords.accuracy
         };
         this.actualizarMarcadorFurgon(false);
+        this.seguirTrazado();
 
         const ahora = Date.now();
         if (!this.ruta?.id || ahora - this.ultimoEnvioGpsMs < 10000) {
@@ -985,12 +1001,73 @@ export class RutaActivaPage implements OnDestroy {
     }
   }
 
+  /** Borra lo ya recorrido. Si el furgón se salió del camino, pide un trazado nuevo desde donde está. */
+  private seguirTrazado(): void {
+    const gps = this.ultimaPosicionGps;
+    if (!this.mapa || !this.capaRuta || !gps || this.trazadoCompleto.length < 2) return;
+    if (this.trazadoSinGps) {
+      this.recalcularTrazado(true);
+      return;
+    }
+
+    const posicion = ubicarEnTrazado(this.trazadoCompleto, [gps.latitud, gps.longitud], this.indiceTrazado);
+    if (!posicion) return;
+    if (posicion.distancia > DESVIO_MAXIMO_METROS) {
+      // Una lectura imprecisa del GPS no se considera un desvío.
+      if ((gps.precision ?? 0) <= PRECISION_GPS_MAXIMA_METROS) {
+        this.recalcularTrazado();
+      }
+      return;
+    }
+    this.indiceTrazado = posicion.indice;
+    this.capaRuta.setLatLngs(trazadoRestante(this.trazadoCompleto, posicion));
+  }
+
+  /** `inicial`: primera ubicación tras dibujar sin GPS; no espera entre recálculos. */
+  private recalcularTrazado(inicial = false): void {
+    const gps = this.ultimaPosicionGps;
+    const ahora = Date.now();
+    if (
+      !gps || !this.destinosTrazado.length || this.recalculandoTrazado
+      || (!inicial && ahora - this.ultimoRecalculoMs < ESPERA_ENTRE_RECALCULOS_MS)
+    ) {
+      return;
+    }
+    this.recalculandoTrazado = true;
+    this.ultimoRecalculoMs = ahora;
+    const mapa = this.mapa;
+
+    this.geocodingService.trazarRuta([{ latitud: gps.latitud, longitud: gps.longitud }, ...this.destinosTrazado]).subscribe({
+      next: respuesta => {
+        this.recalculandoTrazado = false;
+        // Si el mapa se redibujó mientras tanto, ese dibujo ya trae su propio trazado.
+        if (!this.capaRuta || this.mapa !== mapa) return;
+        this.trazadoSinGps = false;
+        this.trazadoCompleto = respuesta.puntosRuta;
+        this.indiceTrazado = 0;
+        this.capaRuta.setLatLngs(respuesta.puntosRuta);
+        this.distanciaRutaKm = Math.round((respuesta.distanciaMetros / 1000) * 10) / 10;
+        this.duracionRutaMin = Math.round(respuesta.duracionSegundos / 60);
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        this.recalculandoTrazado = false;
+        // Si falla, no se reintenta en cada lectura: queda la regla de desvío, con su espera.
+        this.trazadoSinGps = false;
+        console.error('No se pudo recalcular el trazado:', err);
+      }
+    });
+  }
+
   private destruirMapa(): void {
     if (this.mapa) {
       this.mapa.remove();
       this.mapa = undefined;
     }
     this.capaRuta = undefined;
+    this.trazadoCompleto = [];
+    this.indiceTrazado = 0;
+    this.trazadoSinGps = false;
     this.marcadores = [];
     this.marcadorFurgon = undefined;
   }

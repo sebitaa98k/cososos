@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 
 from dotenv import load_dotenv
 
@@ -21,6 +22,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Carga secretos locales desde backend/.env, archivo excluido de Git.
 load_dotenv(BASE_DIR / '.env')
 RESEND_API_KEY = os.getenv('RESEND_API_KEY')
+
+# Cifra los vectores faciales. Cada instalación define la suya en backend/.env.
+BIOMETRIA_CLAVE_CIFRADO = os.getenv('BIOMETRIA_CLAVE_CIFRADO', '')
+if 'test' in sys.argv and not BIOMETRIA_CLAVE_CIFRADO:
+    BIOMETRIA_CLAVE_CIFRADO = 'MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA='
 
 
 # Quick-start development settings - unsuitable for production

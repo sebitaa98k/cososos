@@ -228,3 +228,37 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.pestanas {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid #e2e8f0;
+
+  button {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #64748b;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.activa {
+      border-bottom-color: #0284c7;
+      color: #0284c7;
+    }
+  }
+}
+
+.titulo-tabla {
+  margin: 0 0 0.75rem;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+small {
+  color: #64748b;
+  font-weight: 400;
+}

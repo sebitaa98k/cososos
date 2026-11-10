@@ -1,0 +1,114 @@
+<div class="list-page fade-in">
+  <div class="list-header">
+    <div>
+      <h2>RUT habilitados</h2>
+      <p>Solo los apoderados con un RUT de esta lista pueden crear su cuenta desde la app.</p>
+    </div>
+    <a routerLink="/apoderados" class="rs-btn rs-btn--secondary">Volver a apoderados</a>
+  </div>
+
+  <form class="carga glass-panel rs-card" (ngSubmit)="agregar()">
+    <label for="ruts-carga">Agregar RUT</label>
+    <textarea
+      id="ruts-carga"
+      name="textoCarga"
+      rows="4"
+      placeholder="Uno por línea, o separados por coma. Ejemplo: 12345678-9"
+      [(ngModel)]="textoCarga"
+    ></textarea>
+    <div class="carga-acciones">
+      <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="guardando || !textoCarga.trim()">
+        {{ guardando ? 'Agregando...' : 'Agregar a la lista' }}
+      </button>
+      @if (resultadoCarga) {
+        <span class="resultado" role="status">{{ resultadoCarga }}</span>
+      }
+    </div>
+  </form>
+
+  <form class="filtros glass-panel rs-card" (ngSubmit)="cargar()">
+    <label class="buscar">
+      Buscar
+      <input type="search" name="buscar" placeholder="RUT, nombre o correo" [(ngModel)]="buscar" />
+    </label>
+    <label>
+      Estado
+      <select name="estado" [(ngModel)]="estado" (change)="cargar()">
+        <option value="">Todos</option>
+        <option value="disponible">Disponibles</option>
+        <option value="usado">Usados</option>
+      </select>
+    </label>
+    <button type="submit" class="btn-primary rs-btn rs-btn--primary">Filtrar</button>
+  </form>
+
+  <div class="table-card glass-panel rs-card">
+    @if (cargando) {
+      <p class="estado-lista">Cargando...</p>
+    } @else if (error) {
+      <p class="estado-lista error" role="alert">{{ error }}</p>
+    } @else if (ruts.length === 0) {
+      <p class="estado-lista">No hay RUT cargados con estos filtros.</p>
+    } @else {
+      <div class="table-responsive rs-table-scroll">
+        <table class="custom-table rs-table rs-table--compact">
+          <thead>
+            <tr>
+              <th>RUT</th>
+              @if (variosColegios) {
+                <th>Colegio</th>
+              }
+              <th>Estado</th>
+              <th>Cuenta</th>
+              <th>Registrado</th>
+              <th>Última liberación</th>
+              <th class="acciones">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entrada of ruts; track entrada.id) {
+              <tr>
+                <td class="font-bold">{{ entrada.rut }}</td>
+                @if (variosColegios) {
+                  <td>{{ entrada.colegio_nombre }}</td>
+                }
+                <td>
+                  <span class="etiqueta" [class.usado]="entrada.estado === 'usado'">
+                    {{ entrada.estado === 'usado' ? 'Usado' : 'Disponible' }}
+                  </span>
+                </td>
+                <td>
+                  @if (entrada.cuenta) {
+                    {{ entrada.cuenta.nombre }}<br />
+                    <small>{{ entrada.cuenta.email }} · {{ entrada.cuenta.estudiantes }} estudiante(s)</small>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>{{ entrada.usado_en ? (entrada.usado_en | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td>
+                  @if (entrada.liberado_en) {
+                    {{ entrada.liberado_en | date:'dd/MM/yyyy HH:mm' }}<br />
+                    <small>{{ entrada.cuenta_liberada }}</small>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="acciones">
+                  @if (entrada.estado === 'usado') {
+                    <button type="button" class="rs-btn rs-btn--secondary" (click)="liberar(entrada)">Liberar RUT</button>
+                  } @else {
+                    <button type="button" class="rs-btn rs-btn--secondary" (click)="eliminar(entrada)">Eliminar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (ruts.length >= limite) {
+        <p class="estado-lista">Se muestran los {{ limite }} más recientes. Usa la búsqueda para encontrar otros.</p>
+      }
+    }
+  </div>
+</div>

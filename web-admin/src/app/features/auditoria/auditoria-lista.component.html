@@ -1,10 +1,109 @@
 <div class="list-page fade-in">
   <div class="list-header">
     <div>
-      <h2>Auditoría de recorridos</h2>
-      <p>Historial de cada ruta: alumnos, quién subió, quién recibió, atrasos y emergencias.</p>
+      <h2>Auditoría</h2>
+      <p>Historial de cada ruta y constancia de aceptación de los términos.</p>
     </div>
   </div>
+
+  <div class="pestanas" role="tablist">
+    <button type="button" role="tab" [class.activa]="vista === 'recorridos'" [attr.aria-selected]="vista === 'recorridos'" (click)="cambiarVista('recorridos')">Recorridos</button>
+    <button type="button" role="tab" [class.activa]="vista === 'terminos'" [attr.aria-selected]="vista === 'terminos'" (click)="cambiarVista('terminos')">Términos</button>
+  </div>
+
+  @if (vista === 'terminos') {
+    <form class="filtros glass-panel rs-card" (ngSubmit)="cargarTerminos()">
+      <label class="buscar">
+        Buscar
+        <input type="search" name="buscarTerminos" placeholder="Nombre, RUT o correo" [(ngModel)]="buscarTerminos" />
+      </label>
+      <button type="submit" class="btn-primary rs-btn rs-btn--primary">Filtrar</button>
+    </form>
+
+    @if (cargandoTerminos) {
+      <div class="table-card glass-panel rs-card"><p class="estado-lista">Cargando...</p></div>
+    } @else if (errorTerminos) {
+      <div class="table-card glass-panel rs-card"><p class="estado-lista error" role="alert">{{ errorTerminos }}</p></div>
+    } @else {
+      <div class="resumen">
+        <div><strong>{{ aceptaciones.length }}</strong><span>Aceptaciones</span></div>
+        <div [class.alerta]="pendientes.length > 0"><strong>{{ pendientes.length }}</strong><span>Pendientes</span></div>
+        <div><strong>{{ versionTerminos }}</strong><span>Versión vigente</span></div>
+      </div>
+
+      <div class="table-card glass-panel rs-card">
+        <h3 class="titulo-tabla">Aceptaciones</h3>
+        @if (aceptaciones.length === 0) {
+          <p class="estado-lista">Todavía no hay aceptaciones registradas.</p>
+        } @else {
+          <div class="table-responsive rs-table-scroll">
+            <table class="custom-table rs-table rs-table--compact">
+              <thead>
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Apoderado</th>
+                  <th>RUT</th>
+                  <th>Colegio</th>
+                  <th>Versión</th>
+                  <th>Biometría</th>
+                  <th>Origen</th>
+                  <th>Conexión</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of aceptaciones; track item.id) {
+                  <tr>
+                    <td>{{ item.aceptado_en | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+                    <td class="font-bold">{{ item.nombre }}<br /><small>{{ item.email }}</small></td>
+                    <td>{{ item.rut || '—' }}</td>
+                    <td>{{ item.colegio_nombre || '—' }}</td>
+                    <td>{{ item.version }}</td>
+                    <td>{{ item.acepta_biometria ? 'Autorizada' : 'No' }}</td>
+                    <td>{{ item.origen_nombre }}</td>
+                    <td [title]="item.dispositivo">{{ item.ip || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <div class="table-card glass-panel rs-card">
+        <h3 class="titulo-tabla">Pendientes de aceptar</h3>
+        @if (pendientes.length === 0) {
+          <p class="estado-lista">No hay apoderados pendientes.</p>
+        } @else {
+          <div class="table-responsive rs-table-scroll">
+            <table class="custom-table rs-table rs-table--compact">
+              <thead>
+                <tr>
+                  <th>Apoderado</th>
+                  <th>RUT</th>
+                  <th>Colegio</th>
+                  <th>Situación</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of pendientes; track item.id) {
+                  <tr>
+                    <td class="font-bold">{{ item.nombre }}<br /><small>{{ item.email }}</small></td>
+                    <td>{{ item.rut || '—' }}</td>
+                    <td>{{ item.colegio_nombre || '—' }}</td>
+                    <td>{{ item.debe_cambiar_password ? 'Aún no cambia su contraseña inicial' : 'Falta aceptar los términos' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      @if (aceptaciones.length >= limiteTerminos || pendientes.length >= limiteTerminos) {
+        <p class="estado-lista">Se muestran los {{ limiteTerminos }} más recientes. Usa la búsqueda para encontrar otros.</p>
+      }
+    }
+  } @else {
 
   <form class="filtros glass-panel rs-card" (ngSubmit)="cargar()">
     <label>
@@ -90,7 +189,7 @@
                   <td [attr.colspan]="variosColegios ? 11 : 10">
                     <div class="detalle">
                       @if (recorrido.hora_programada) {
-                        <p class="programada">Salida programada: {{ recorrido.hora_programada.slice(0, 5) }} (tolerancia de {{ tolerancia }} min).</p>
+                        <p class="programada">{{ recorrido.sentido === 'hacia_colegio' ? 'Llegada' : 'Salida' }} programada: {{ recorrido.hora_programada.slice(0, 5) }} (tolerancia de {{ tolerancia }} min).</p>
                       }
 
                       <h4>Alumnos del recorrido</h4>
@@ -164,4 +263,5 @@
       }
     }
   </div>
+  }
 </div>

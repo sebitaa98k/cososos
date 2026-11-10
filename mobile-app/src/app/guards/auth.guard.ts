@@ -16,6 +16,7 @@ export const invitadoGuard: CanActivateFn = () => {
   const usuario = authService.getUsuario();
   if (!authService.getToken() || !usuario) return true;
   if (usuario.debe_cambiar_password) return inject(Router).parseUrl('/cambiar-password');
+  if (usuario.debe_aceptar_terminos) return inject(Router).parseUrl('/terminos');
 
   const inicio = rutaInicioDe(usuario.rol);
   return inicio === '/home' ? true : inject(Router).parseUrl(inicio);
@@ -35,6 +36,10 @@ export const authGuard: CanActivateFn = (route, state) => {
 
   if (usuario.debe_cambiar_password) {
     return router.parseUrl('/cambiar-password');
+  }
+
+  if (usuario.debe_aceptar_terminos) {
+    return router.parseUrl('/terminos');
   }
 
   const requiredRole = route.data?.['rol'];
@@ -61,4 +66,14 @@ export const cambioPasswordGuard: CanActivateFn = () => {
   const usuario = authService.getUsuario();
   if (!authService.getToken() || !usuario) return router.parseUrl('/login');
   return usuario.debe_cambiar_password ? true : router.parseUrl(rutaInicioDe(usuario.rol));
+};
+
+/** Se llega después de cambiar la contraseña inicial, si la hubo. */
+export const terminosGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const usuario = authService.getUsuario();
+  if (!authService.getToken() || !usuario) return router.parseUrl('/login');
+  if (usuario.debe_cambiar_password) return router.parseUrl('/cambiar-password');
+  return usuario.debe_aceptar_terminos ? true : router.parseUrl(rutaInicioDe(usuario.rol));
 };

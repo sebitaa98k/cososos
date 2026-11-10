@@ -18,6 +18,8 @@ export interface Usuario {
   sedes_responsable?: { id: number; nombre: string }[];
   /** La cuenta entró con la contraseña inicial y debe cambiarla. */
   debe_cambiar_password?: boolean;
+  /** El apoderado todavía no acepta los términos vigentes. */
+  debe_aceptar_terminos?: boolean;
 }
 
 export interface AuthResponse {
@@ -33,6 +35,22 @@ export interface RegistroApoderadoData {
   email: string;
   telefono: string;
   password: string;
+  colegio_id: number;
+  acepta_terminos: boolean;
+  acepta_biometria: boolean;
+  version_terminos: string;
+}
+
+export interface ColegioRegistro {
+  id: number;
+  nombre: string;
+  comuna?: string;
+}
+
+export interface TerminosVigentes {
+  version: string;
+  titulo: string;
+  contenido: string;
 }
 
 export interface RegistroDelegadoData {
@@ -69,6 +87,28 @@ export class AuthService {
       tap(response => {
         if (response && response.token) {
           this.guardarSesion(response.token, response.usuario);
+        }
+      })
+    );
+  }
+
+  obtenerColegiosRegistro(): Observable<ColegioRegistro[]> {
+    return this.http.get<ColegioRegistro[]>(`${this.apiUrl}/auth/colegios-registro/`);
+  }
+
+  obtenerTerminos(): Observable<TerminosVigentes> {
+    return this.http.get<TerminosVigentes>(`${this.apiUrl}/auth/terminos/`);
+  }
+
+  aceptarTerminos(version: string): Observable<{ message: string; usuario: Usuario }> {
+    return this.http.post<{ message: string; usuario: Usuario }>(`${this.apiUrl}/auth/terminos/aceptar/`, {
+      version,
+      acepta_terminos: true,
+      acepta_biometria: true
+    }).pipe(
+      tap(res => {
+        if (res?.usuario) {
+          localStorage.setItem('user', JSON.stringify(res.usuario));
         }
       })
     );

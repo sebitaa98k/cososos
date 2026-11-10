@@ -205,6 +205,7 @@
           label="Colegio *"
           labelPlacement="floating"
           placeholder="Selecciona un colegio"
+          [disabled]="colegiosList.length === 1"
           [value]="colegioId !== undefined ? colegioId.toString() : null"
           [selectedText]="nombreColegioSeleccionado || undefined"
           (ionChange)="onColegioChange($event)">

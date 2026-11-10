@@ -45,7 +45,8 @@ export class DashboardLayoutComponent implements OnInit {
         { label: 'Delegados', route: '/delegados', icon: 'shield' },
         { label: 'Furgones', route: '/furgones', icon: 'bus' },
         { label: 'Rutas', route: '/rutas', icon: 'map-pin' },
-        { label: 'Auditoría', route: '/auditoria', icon: 'clipboard' }
+        { label: 'Auditoría', route: '/auditoria', icon: 'clipboard' },
+        { label: 'Reportes', route: '/reportes', icon: 'chart' }
       );
     } else {
       baseNav.push(
@@ -55,7 +56,8 @@ export class DashboardLayoutComponent implements OnInit {
         { label: 'Furgones', route: '/furgones', icon: 'bus' },
         { label: 'Rutas', route: '/rutas', icon: 'map-pin' },
         { label: 'Delegados', route: '/delegados', icon: 'shield' },
-        { label: 'Auditoría', route: '/auditoria', icon: 'clipboard' }
+        { label: 'Auditoría', route: '/auditoria', icon: 'clipboard' },
+        { label: 'Reportes', route: '/reportes', icon: 'chart' }
       );
     }
 

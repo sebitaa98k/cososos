@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,10 +9,14 @@ import {
   IonInputPasswordToggle,
   IonItem,
   IonButton,
-  IonSpinner
+  IonSpinner,
+  IonSelect,
+  IonSelectOption,
+  IonModal
 } from '@ionic/angular/standalone';
 
-import { AuthService } from '../../../services/auth.service';
+import { AuthService, ColegioRegistro } from '../../../services/auth.service';
+import { TerminosPanelComponent } from '../../../components/terminos-panel/terminos-panel.component';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 @Component({
@@ -29,10 +33,14 @@ import { FeedbackService, FeedbackType } from '../../../services/feedback.servic
     IonInputPasswordToggle,
     IonItem,
     IonButton,
-    IonSpinner
+    IonSpinner,
+    IonSelect,
+    IonSelectOption,
+    IonModal,
+    TerminosPanelComponent
   ]
 })
-export class RegistroPage {
+export class RegistroPage implements OnInit {
 
   nombre: string = '';
   apellido: string = '';
@@ -41,6 +49,13 @@ export class RegistroPage {
   telefono: string = '';
   password: string = '';
   confirmarPassword: string = '';
+
+  colegios: ColegioRegistro[] = [];
+  colegioId?: number;
+  contactoColegio: { nombre: string; telefono: string; email: string } | null = null;
+
+  terminosAbiertos = false;
+  versionTerminos = '';
 
   cargando: boolean = false;
   errorMensaje: string = '';
@@ -51,8 +66,41 @@ export class RegistroPage {
     private feedback: FeedbackService
   ) {}
 
+  ngOnInit(): void {
+    this.authService.obtenerColegiosRegistro().subscribe({
+      next: (colegios) => {
+        this.colegios = colegios || [];
+      },
+      error: () => {
+        this.errorMensaje = 'No se pudo cargar la lista de colegios. Revisa tu conexión.';
+      }
+    });
+  }
+
+  get nombreColegio(): string {
+    return this.colegios.find((colegio) => colegio.id === this.colegioId)?.nombre || '';
+  }
+
+  onColegioChange(event: CustomEvent<{ value: string | null | undefined }>): void {
+    const valor = Number(event.detail.value);
+    this.colegioId = Number.isInteger(valor) && valor > 0 ? valor : undefined;
+    this.contactoColegio = null;
+  }
+
+  aceptarTerminos(version: string): void {
+    this.versionTerminos = version;
+    this.terminosAbiertos = false;
+  }
+
   async onSubmit() {
     this.errorMensaje = '';
+    this.contactoColegio = null;
+
+    if (!this.colegioId) {
+      this.errorMensaje = 'Selecciona el colegio de tu hijo o hija.';
+      await this.mostrarToast(this.errorMensaje, 'warning');
+      return;
+    }
 
     if (!this.nombre.trim() || !this.apellido.trim() || !this.rut.trim() || !this.email.trim() || !this.password) {
       this.errorMensaje = 'Por favor completa todos los campos obligatorios.';
@@ -66,6 +114,12 @@ export class RegistroPage {
       return;
     }
 
+    if (!this.versionTerminos) {
+      this.errorMensaje = 'Debes leer y aceptar los términos y condiciones para crear tu cuenta.';
+      await this.mostrarToast(this.errorMensaje, 'warning');
+      return;
+    }
+
     this.cargando = true;
 
     const datos = {
@@ -74,7 +128,11 @@ export class RegistroPage {
       rut: this.rut,
       email: this.email,
       telefono: this.telefono,
-      password: this.password
+      password: this.password,
+      colegio_id: this.colegioId,
+      acepta_terminos: true,
+      acepta_biometria: true,
+      version_terminos: this.versionTerminos
     };
 
     this.authService.registrarApoderado(datos).subscribe({
@@ -99,6 +157,11 @@ export class RegistroPage {
           }
         }
         this.errorMensaje = mensaje;
+        this.contactoColegio = err.error?.contacto_colegio || null;
+        // Si los términos cambiaron mientras llenaba el formulario, debe leerlos otra vez.
+        if (err.error?.errors?.terminos) {
+          this.versionTerminos = '';
+        }
         await this.mostrarToast(mensaje, 'danger');
       }
     });

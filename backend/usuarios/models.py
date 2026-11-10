@@ -4,6 +4,8 @@ from django.db import models
 from django.db.models import Q
 from uuid import uuid4
 
+from .campos import EmbeddingCifradoField
+
 
 def foto_estudiante_upload_to(instance, filename):
     """Genera un nombre no predecible para el archivo privado."""
@@ -85,6 +87,8 @@ class Usuario(AbstractUser):
     # Las cuentas creadas por un administrador parten con una contraseña
     # que él conoce, así que la persona debe cambiarla al primer ingreso.
     debe_cambiar_password = models.BooleanField(default=False)
+    # Última versión de los términos que aceptó. El detalle queda en AceptacionTerminos.
+    terminos_version_aceptada = models.CharField(max_length=20, blank=True, default='')
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
@@ -143,12 +147,6 @@ class PerfilApoderado(models.Model):
         null=True,
         blank=True
     )
-    embedding_facial = models.JSONField(
-        null=True,
-        blank=True,
-        help_text='Vector de características faciales SFace (128 floats)'
-    )
-    embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -205,12 +203,6 @@ class PerfilDelegado(models.Model):
         null=True,
         blank=True
     )
-    embedding_facial = models.JSONField(
-        null=True,
-        blank=True,
-        help_text='Vector de características faciales SFace (128 floats)'
-    )
-    embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -278,10 +270,10 @@ class Estudiante(models.Model):
         blank=True,
         help_text='Foto privada del estudiante; nunca se publica como archivo estático.'
     )
-    embedding_facial = models.JSONField(
+    embedding_facial = EmbeddingCifradoField(
         null=True,
         blank=True,
-        help_text='Vector de características faciales SFace (128 floats)'
+        help_text='Vector facial SFace (128 floats), cifrado en la base de datos'
     )
     embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -810,3 +802,70 @@ class InasistenciaEstudiante(models.Model):
     def __str__(self):
         tramos = [nombre for nombre, activo in (('ida', self.ida), ('vuelta', self.vuelta)) if activo]
         return f'{self.estudiante} - {self.fecha} ({", ".join(tramos) or "asiste"})'
+
+
+class RutHabilitado(models.Model):
+    """RUT que un colegio autorizó para crear una cuenta de apoderado."""
+
+    colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='ruts_habilitados')
+    rut = models.CharField(max_length=12)
+    # Vacío mientras esté disponible.
+    apoderado = models.ForeignKey(
+        PerfilApoderado, on_delete=models.SET_NULL, null=True, blank=True, related_name='ruts_habilitados',
+    )
+    usado_en = models.DateTimeField(null=True, blank=True)
+    creado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='ruts_habilitados_cargados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    # Última vez que un administrador liberó este RUT.
+    liberado_en = models.DateTimeField(null=True, blank=True)
+    liberado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='ruts_habilitados_liberados',
+    )
+    cuenta_liberada = models.CharField(max_length=320, blank=True, default='')
+
+    class Meta:
+        ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['colegio', 'rut'], name='rut_habilitado_unico_por_colegio'),
+        ]
+
+    def __str__(self):
+        return f'{self.rut} ({self.colegio.nombre})'
+
+
+class AceptacionTerminos(models.Model):
+    """Constancia de aceptación. Copia los datos para que sobreviva a cambios en la cuenta."""
+
+    ORIGENES = (
+        ('registro', 'Al crear su cuenta en la app'),
+        ('ingreso', 'Al ingresar a la app'),
+    )
+
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='aceptaciones_terminos',
+    )
+    colegio = models.ForeignKey(
+        Colegio, on_delete=models.SET_NULL, null=True, blank=True, related_name='aceptaciones_terminos',
+    )
+    colegio_nombre = models.CharField(max_length=200, blank=True, default='')
+    rut = models.CharField(max_length=12, blank=True, default='')
+    nombre = models.CharField(max_length=300, blank=True, default='')
+    email = models.EmailField(blank=True, default='')
+    version = models.CharField(max_length=20)
+    huella_texto = models.CharField(max_length=64)
+    acepta_biometria = models.BooleanField(default=False)
+    origen = models.CharField(max_length=20, choices=ORIGENES)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    dispositivo = models.CharField(max_length=255, blank=True, default='')
+    aceptado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-aceptado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['usuario', 'version'], name='aceptacion_unica_por_version'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} - v{self.version} ({self.aceptado_en:%Y-%m-%d %H:%M})'

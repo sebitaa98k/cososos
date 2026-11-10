@@ -17,7 +17,7 @@ from usuarios.models import RegistroAbordaje, RegistroEntrega, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion, notificar_receptores_del_estudiante
 
-from .auditoria import ROLES_DELEGADO, ROLES_RECEPTOR, registrar_evento
+from .auditoria import ROLES_DELEGADO, ROLES_RECEPTOR, registrar_evento, registrar_salida_vuelta
 
 METODOS = {
     'facial': 'reconocimiento facial',
@@ -334,6 +334,7 @@ def iniciar_reparto(ruta):
         ruta.reparto_iniciado_en = timezone.now()
         ruta.save(update_fields=['reparto_iniciado_en', 'updated_at'])
         registrar_evento(ruta, 'inicio_reparto')
+        registrar_salida_vuelta(ruta)
     return {'mensaje': 'Reparto iniciado.'}
 
 
