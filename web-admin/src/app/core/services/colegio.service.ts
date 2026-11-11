@@ -78,6 +78,8 @@ export class ColegioService {
   }
 
   public setSelectedColegioId(id: number | null): void {
+    // Un valor que no es un id válido se trata como "Todos los colegios".
+    if (id !== null && !Number.isInteger(id)) id = null;
     this.selectedColegioIdSignal.set(id);
     if (id !== null) {
       localStorage.setItem(this.SELECTED_COLEGIO_KEY, String(id));

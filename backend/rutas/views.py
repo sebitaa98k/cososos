@@ -957,6 +957,7 @@ class SeguimientoView(APIView):
                 'nombre': ruta.nombre,
                 'estado': estados.get(ruta.estado, 'no_iniciada'),
                 'puntos_recorrido': puntos_pendientes,
+                'puntos_trazado': ruta_serializada.get('puntos_trazado', []),
             },
             'ubicacion': {
                 'latitud': float(ruta.ultima_latitud) if tiene_gps else None,

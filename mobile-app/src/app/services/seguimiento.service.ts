@@ -32,6 +32,8 @@ export interface Seguimiento {
       latitud: number | string;
       longitud: number | string;
     }>;
+    /** Lo que le falta recorrer al furgón, en orden. Vacío si la ruta no está en curso. */
+    puntos_trazado?: Array<{ latitud: number | string; longitud: number | string }>;
   };
   ubicacion: {
     latitud: number | null;

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import * as L from 'leaflet';
 import { RutasService, Ruta } from '../../core/services/rutas.service';
+import { PosicionFurgon, PuntoTrazado, SeguidorTrazado } from '../../core/utils/seguidor-trazado';
 
 interface PuntoMapa {
   tipo: 'estudiante' | 'sede' | 'colegio';
@@ -34,12 +35,17 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
   private map?: L.Map;
   private furgonMarker?: L.Marker;
   private capaParadas?: L.LayerGroup;
-  private capaTrazado?: L.Polyline;
   private firmaParadas = '';
   private actualizacionTimer?: ReturnType<typeof setInterval>;
   private rutaSubscription?: Subscription;
+  private readonly seguidor: SeguidorTrazado;
 
-  constructor(private rutasService: RutasService) {}
+  constructor(private rutasService: RutasService) {
+    this.seguidor = new SeguidorTrazado(
+      puntos => this.rutasService.trazarRecorrido(puntos),
+      { color: '#2d6861', weight: 5, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }
+    );
+  }
 
   ngOnInit(): void {
     if (!document.getElementById('leaflet-css')) {
@@ -104,11 +110,23 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
     this.ultimaActualizacion.set(ruta.ubicacion_actualizada_en ?? null);
     this.actualizarFurgon(gps);
 
+    const enRuta = ruta.estado === 'en_ruta';
+    // En curso: lo que le falta al furgón. Antes de partir: el recorrido completo como vista previa.
+    const destinos: PuntoTrazado[] = enRuta
+      ? (ruta.puntos_trazado || [])
+        .map(punto => ({ latitud: Number(punto.latitud), longitud: Number(punto.longitud) }))
+        .filter(punto => Number.isFinite(punto.latitud) && Number.isFinite(punto.longitud))
+      : puntos;
+    const precision = Number(ruta.precision_gps_metros);
+    const furgon: PosicionFurgon | null = gps && enRuta
+      ? { latitud: gps[0], longitud: gps[1], precision: Number.isFinite(precision) ? precision : null }
+      : null;
+    this.seguidor.actualizar(this.map!, destinos, furgon, () => this.ajustarVista(puntos, gps));
+
     const firma = puntos.map(punto => `${punto.tipo}:${punto.id}:${punto.latitud}:${punto.longitud}`).join('|');
     if (firma === this.firmaParadas) return;
     this.firmaParadas = firma;
     this.dibujarParadas(puntos);
-    this.dibujarTrazado(puntos, gps);
   }
 
   private posicionGps(ruta: Ruta): [number, number] | null {
@@ -135,33 +153,6 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
         .bindPopup(`<b>${this.escapar(punto.nombre)}</b><br>${this.escapar(punto.direccion)}`)
         .addTo(this.capaParadas);
     }
-  }
-
-  private dibujarTrazado(puntos: PuntoMapa[], gps: [number, number] | null): void {
-    const recorrido = puntos.map(punto => ({ latitud: punto.latitud, longitud: punto.longitud }));
-    if (gps) recorrido.unshift({ latitud: gps[0], longitud: gps[1] });
-    if (recorrido.length < 2) {
-      this.ajustarVista(puntos, gps);
-      return;
-    }
-    this.rutasService.trazarRecorrido(recorrido).subscribe({
-      next: trazado => {
-        if (!this.map) return;
-        this.capaTrazado?.remove();
-        this.capaTrazado = L.polyline(trazado.puntosRuta, {
-          color: '#2d6861',
-          weight: 5,
-          opacity: 0.9,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(this.map);
-        this.ajustarVista(puntos, gps);
-      },
-      error: err => {
-        console.error('No fue posible trazar la ruta por calles:', err);
-        this.ajustarVista(puntos, gps);
-      }
-    });
   }
 
   private actualizarFurgon(gps: [number, number] | null): void {
@@ -209,11 +200,11 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
     if (this.actualizacionTimer) clearInterval(this.actualizacionTimer);
     this.actualizacionTimer = undefined;
     this.rutaSubscription?.unsubscribe();
+    this.seguidor.destruir();
     this.map?.remove();
     this.map = undefined;
     this.furgonMarker = undefined;
     this.capaParadas = undefined;
-    this.capaTrazado = undefined;
     this.firmaParadas = '';
   }
 }

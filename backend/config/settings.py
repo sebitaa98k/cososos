@@ -14,6 +14,7 @@ from pathlib import Path
 import os
 import sys
 
+from corsheaders.defaults import default_headers
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -156,6 +157,8 @@ MAILERS = {
 }
 
 CORS_ALLOW_ALL_ORIGINS = True
+# El panel envía el colegio elegido por el administrador de plataforma en este encabezado.
+CORS_ALLOW_HEADERS = (*default_headers, 'x-colegio-id')
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [

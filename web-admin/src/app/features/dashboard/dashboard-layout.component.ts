@@ -78,11 +78,10 @@ export class DashboardLayoutComponent implements OnInit {
     }
   }
 
-  onColegioChange(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const value = select.value;
-    const id = value ? parseInt(value, 10) : null;
-    this.colegioService.setSelectedColegioId(id);
+  /** Recibe el id elegido, o null para "Todos los colegios". */
+  onColegioChange(valor: number | string | null): void {
+    const id = valor === null || valor === '' ? null : Number(valor);
+    this.colegioService.setSelectedColegioId(id !== null && Number.isInteger(id) && id > 0 ? id : null);
     // Disparar recarga ligera o evento si es necesario
     window.dispatchEvent(new Event('colegio-changed'));
   }

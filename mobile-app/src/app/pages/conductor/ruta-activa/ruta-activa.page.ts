@@ -44,6 +44,8 @@ const DESVIO_MAXIMO_METROS = 50;
 const PRECISION_GPS_MAXIMA_METROS = 40;
 /** Evita pedir trazados nuevos seguidos al servicio de rutas. */
 const ESPERA_ENTRE_RECALCULOS_MS = 15000;
+/** Cuánto se espera la ubicación antes de dibujar el mapa al abrir la pantalla. */
+const ESPERA_UBICACION_MS = 3000;
 
 addIcons({
   menuOutline,
@@ -303,7 +305,8 @@ export class RutaActivaPage implements OnDestroy {
         }
         this.cdr.detectChanges();
         if (this.rutaIniciada) {
-          setTimeout(() => this.mostrarMapaRuta(), 0);
+          // Así la línea parte en el furgón desde el primer dibujo, sin el salto al recargar.
+          void this.esperarUbicacion().then(() => this.mostrarMapaRuta());
         }
       },
       error: err => {
@@ -412,6 +415,28 @@ export class RutaActivaPage implements OnDestroy {
       }
     }
     return avisos;
+  }
+
+  /**
+   * Primera ubicación antes de dibujar el mapa, esperando como máximo ESPERA_UBICACION_MS.
+   * Si no llega a tiempo se dibuja igual y la línea se corrige cuando llegue.
+   */
+  private esperarUbicacion(): Promise<void> {
+    if (this.ultimaPosicionGps || !navigator.geolocation) return Promise.resolve();
+    return new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        posicion => {
+          this.ultimaPosicionGps ??= {
+            latitud: posicion.coords.latitude,
+            longitud: posicion.coords.longitude,
+            precision: posicion.coords.accuracy
+          };
+          resolve();
+        },
+        () => resolve(),
+        { enableHighAccuracy: true, timeout: ESPERA_UBICACION_MS, maximumAge: 30000 }
+      );
+    });
   }
 
   /** Posición actual para que el recorrido se ordene desde el inicio (máx. 5 s de espera). */

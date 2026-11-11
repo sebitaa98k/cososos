@@ -7,7 +7,8 @@ import { addIcons } from 'ionicons';
 import { arrowBackOutline, busOutline, callOutline, refreshOutline, shieldCheckmarkOutline } from 'ionicons/icons';
 
 import { SeguimientoService, Seguimiento } from '../../../services/seguimiento.service';
-import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service';
+import { GeocodingService } from '../../../services/geocoding.service';
+import { PuntoTrazado, SeguidorTrazado } from '../../../utils/seguidor-trazado';
 
 addIcons({ arrowBackOutline, busOutline, callOutline, refreshOutline, shieldCheckmarkOutline });
 
@@ -26,16 +27,21 @@ export class SeguimientoDelegadoPage implements OnDestroy {
   private seguimientoSub?: Subscription;
   private actualizacionTimer?: ReturnType<typeof setInterval>;
   private mapa?: L.Map;
-  private capaRuta?: L.Polyline;
   private marcadorFurgon?: L.Marker;
   private marcadores: L.Marker[] = [];
   private firmaRecorrido = '';
+  private readonly seguidor: SeguidorTrazado;
 
   constructor(
     private location: Location,
     private seguimientoService: SeguimientoService,
     private geocodingService: GeocodingService
-  ) {}
+  ) {
+    this.seguidor = new SeguidorTrazado(
+      puntos => this.geocodingService.trazarRuta(puntos),
+      { color: '#0f766e', weight: 5, opacity: 0.88 }
+    );
+  }
 
   ionViewWillEnter(): void {
     this.detenerActualizacion();
@@ -118,8 +124,19 @@ export class SeguimientoDelegadoPage implements OnDestroy {
       }
     }
 
-    const firmaGps = tieneGps ? `${ubicacion.latitud!.toFixed(5)}:${ubicacion.longitud!.toFixed(5)}` : '';
-    const firma = `${firmaGps}|${puntos.map(p => `${p.tipo}:${p.id}:${p.latitud}:${p.longitud}`).join('|')}`;
+    const enCamino = this.seguimiento.ruta.estado === 'en_camino';
+    // En curso: lo que le falta al furgón. Antes de partir: el recorrido completo como vista previa.
+    const destinos: PuntoTrazado[] = enCamino
+      ? (this.seguimiento.ruta.puntos_trazado || [])
+        .map(p => ({ latitud: Number(p.latitud), longitud: Number(p.longitud) }))
+        .filter(p => Number.isFinite(p.latitud) && Number.isFinite(p.longitud))
+      : puntos;
+    const furgon = tieneGps && enCamino
+      ? { latitud: ubicacion.latitud!, longitud: ubicacion.longitud!, precision: ubicacion.precision_metros }
+      : null;
+    this.seguidor.actualizar(this.mapa, destinos, furgon, () => this.ajustarMapa());
+
+    const firma = puntos.map(p => `${p.tipo}:${p.id}:${p.latitud}:${p.longitud}`).join('|');
     if (!puntos.length || firma === this.firmaRecorrido) return;
     this.firmaRecorrido = firma;
     this.marcadores.forEach(m => m.remove());
@@ -132,35 +149,13 @@ export class SeguimientoDelegadoPage implements OnDestroy {
       });
       return L.marker([punto.latitud, punto.longitud], { icon: icono }).addTo(this.mapa!);
     });
-
-    const trazado: PuntoRuta[] = puntos.map(p => ({ latitud: p.latitud, longitud: p.longitud }));
-    if (tieneGps && this.seguimiento.ruta.estado === 'en_camino') {
-      trazado.unshift({ latitud: ubicacion.latitud!, longitud: ubicacion.longitud! });
-    }
-    if (trazado.length < 2) {
-      this.ajustarMapa();
-      return;
-    }
-    this.geocodingService.trazarRuta(trazado).subscribe({
-      next: respuesta => {
-        this.capaRuta?.remove();
-        this.capaRuta = L.polyline(respuesta.puntosRuta, {
-          color: '#0f766e', weight: 5, opacity: 0.88
-        }).addTo(this.mapa!);
-        this.ajustarMapa();
-      },
-      error: err => {
-        console.error('No fue posible trazar la ruta del delegado:', err);
-        this.ajustarMapa();
-      }
-    });
   }
 
   private ajustarMapa(): void {
     if (!this.mapa) return;
     const capas: L.Layer[] = [
       ...this.marcadores,
-      ...(this.capaRuta ? [this.capaRuta] : []),
+      ...(this.seguidor.capaLinea ? [this.seguidor.capaLinea] : []),
       ...(this.marcadorFurgon ? [this.marcadorFurgon] : [])
     ];
     if (capas.length) this.mapa.fitBounds(L.featureGroup(capas).getBounds().pad(0.15));
@@ -173,9 +168,9 @@ export class SeguimientoDelegadoPage implements OnDestroy {
   }
 
   private destruirMapa(): void {
+    this.seguidor.destruir();
     this.mapa?.remove();
     this.mapa = undefined;
-    this.capaRuta = undefined;
     this.marcadorFurgon = undefined;
     this.marcadores = [];
     this.firmaRecorrido = '';

@@ -9,6 +9,7 @@ import {
   RecorridoAuditoria,
   TerminosPendiente
 } from '../../core/services/auditoria.service';
+import { alCambiarColegio } from '../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-auditoria-lista',
@@ -38,7 +39,9 @@ export class AuditoriaListaComponent implements OnInit {
   constructor(
     private auditoriaService: AuditoriaService,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => (this.vista === 'terminos' ? this.cargarTerminos() : this.cargar()));
+  }
 
   ngOnInit(): void {
     this.cargar();

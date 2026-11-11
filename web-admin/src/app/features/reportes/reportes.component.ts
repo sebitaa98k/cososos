@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReporteRecorridos, ReportesService } from '../../core/services/reportes.service';
 import { descargarReportePdf, textoAtraso, textoFecha, textoPuntualidad } from './reporte-pdf';
+import { alCambiarColegio } from '../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-reportes',
@@ -26,7 +27,9 @@ export class ReportesComponent implements OnInit {
   constructor(
     private reportesService: ReportesService,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.generar());
+  }
 
   ngOnInit(): void {
     this.generar();

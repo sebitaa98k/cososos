@@ -2,6 +2,7 @@ import { Component, OnInit, signal, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { FurgonesService, Furgon } from '../../../core/services/furgones.service';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-furgones-lista',
@@ -19,7 +20,9 @@ export class FurgonesListaComponent implements OnInit {
     private furgonesService: FurgonesService,
     private router: Router,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargarFurgones());
+  }
 
   ngOnInit(): void {
     this.cargarFurgones();

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RutasService, Ruta } from '../../../core/services/rutas.service';
 import { MapaSeguimientoComponent } from '../../mapa/mapa-seguimiento.component';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-rutas-lista',
@@ -24,7 +25,9 @@ export class RutasListaComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargarRutas());
+  }
 
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {

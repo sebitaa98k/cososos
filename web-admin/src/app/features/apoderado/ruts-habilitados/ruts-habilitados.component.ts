@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApoderadoService, RutHabilitado } from '../../../core/services/apoderado.service';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-ruts-habilitados',
@@ -25,7 +26,9 @@ export class RutsHabilitadosComponent implements OnInit {
   constructor(
     private apoderadoService: ApoderadoService,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargar());
+  }
 
   ngOnInit(): void {
     this.cargar();

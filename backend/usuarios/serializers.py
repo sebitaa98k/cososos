@@ -196,6 +196,7 @@ class RutaSerializer(serializers.ModelSerializer):
     estudiantes_count = serializers.SerializerMethodField()
     paradas = serializers.SerializerMethodField()
     puntos_recorrido = serializers.SerializerMethodField()
+    puntos_trazado = serializers.SerializerMethodField()
     estudiantes = serializers.PrimaryKeyRelatedField(
         queryset=Estudiante.objects.select_related('colegio', 'sede').all(),
         many=True,
@@ -209,7 +210,7 @@ class RutaSerializer(serializers.ModelSerializer):
             'colegio', 'colegio_nombre', 'sede', 'sede_nombre',
             'sede_direccion', 'sede_latitud', 'sede_longitud',
             'furgon', 'furgon_patente', 'estudiantes', 'estudiantes_count',
-            'paradas', 'puntos_recorrido', 'sentido',
+            'paradas', 'puntos_recorrido', 'puntos_trazado', 'sentido',
             'origen_direccion', 'destino_direccion',
             'origen_latitud', 'origen_longitud',
             'destino_latitud', 'destino_longitud',
@@ -333,6 +334,29 @@ class RutaSerializer(serializers.ModelSerializer):
         destino = self._punto_establecimiento(obj.colegio, obj.sede)
         if obj.sentido == 'desde_colegio':
             return ([destino] if destino else []) + alumnos
+        return alumnos + ([destino] if destino else [])
+
+    def get_puntos_trazado(self, obj):
+        """
+        Lo que le falta recorrer al furgón, en orden. Los mapas dibujan la línea desde su posición.
+        Ida: casas por buscar y al final el colegio. Vuelta: casas por entregar y, si alguien no fue
+        recibido, el colegio al final.
+        """
+        if not obj.pk or obj.estado != 'en_ruta':
+            return []
+        completadas = set(obj.paradas_completadas.values_list('id', flat=True))
+        vuelven = set(
+            obj.estudiantes_no_recibidos.exclude(pk__in=obj.estudiantes_entregados.values('pk'))
+            .values_list('id', flat=True)
+        )
+        puntos = self.get_puntos_recorrido(obj)
+        alumnos = [
+            punto for punto in puntos
+            if punto['tipo'] == 'estudiante' and punto['id'] not in completadas and punto['id'] not in vuelven
+        ]
+        destino = next((punto for punto in puntos if punto['tipo'] != 'estudiante'), None)
+        if obj.sentido == 'desde_colegio' and not vuelven:
+            destino = None
         return alumnos + ([destino] if destino else [])
 
     def get_colegio_nombre(self, obj):

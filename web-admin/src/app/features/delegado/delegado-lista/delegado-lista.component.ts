@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { DelegadoService, Delegado } from '../../../core/services/delegado.service';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-delegado-lista',
@@ -19,7 +20,9 @@ export class DelegadoListaComponent implements OnInit {
     private delegadoService: DelegadoService,
     private router: Router,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargarDelegados());
+  }
 
   ngOnInit(): void {
     this.cargarDelegados();

@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApoderadoService, Apoderado } from '../../../core/services/apoderado.service';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-apoderado-list',
@@ -20,7 +21,9 @@ export class ApoderadoListaComponent implements OnInit {
     private apoderadoService: ApoderadoService,
     private router: Router,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargarApoderados());
+  }
 
 ngOnInit(): void {
   console.log('🟢 APODERADO COMPONENTE INICIADO');

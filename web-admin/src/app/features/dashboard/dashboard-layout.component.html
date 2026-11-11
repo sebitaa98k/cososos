@@ -208,11 +208,11 @@
               id="colegio-context-select"
               class="colegio-select"
               [ngModel]="colegioService.selectedColegioId()"
-              (change)="onColegioChange($event)"
+              (ngModelChange)="onColegioChange($event)"
             >
-              <option [value]="null">Todos los colegios</option>
+              <option [ngValue]="null">Todos los colegios</option>
               @for (col of colegioService.colegiosList(); track col.id) {
-                <option [value]="col.id">{{ col.nombre }}</option>
+                <option [ngValue]="col.id">{{ col.nombre }}</option>
               }
             </select>
           </div>

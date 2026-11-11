@@ -6,7 +6,8 @@ import { Subscription } from 'rxjs';
 import * as L from 'leaflet';
 
 import { SeguimientoService, Seguimiento } from '../../../services/seguimiento.service';
-import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service';
+import { GeocodingService } from '../../../services/geocoding.service';
+import { PosicionFurgon, PuntoTrazado, SeguidorTrazado } from '../../../utils/seguidor-trazado';
 import { Estudiante, EstudianteService } from '../../../services/estudiante.service';
 
 @Component({
@@ -27,17 +28,22 @@ export class SeguimientoPage implements OnDestroy {
   private seguimientoSubscription?: Subscription;
   private actualizacionTimer?: ReturnType<typeof setInterval>;
   private mapa?: L.Map;
-  private capaRuta?: L.Polyline;
   private marcadorFurgon?: L.Marker;
   private marcadoresRuta: L.Marker[] = [];
   private firmaRecorrido = '';
+  private readonly seguidor: SeguidorTrazado;
 
   constructor(
     private router: Router,
     private seguimientoService: SeguimientoService,
     private geocodingService: GeocodingService,
     private estudianteService: EstudianteService
-  ) {}
+  ) {
+    this.seguidor = new SeguidorTrazado(
+      puntos => this.geocodingService.trazarRuta(puntos),
+      { color: '#167d73', weight: 5, opacity: 0.88 }
+    );
+  }
 
   ionViewWillEnter(): void {
     this.detenerActualizacion();
@@ -115,7 +121,7 @@ export class SeguimientoPage implements OnDestroy {
     if (!this.mapa) return;
     const capas: L.Layer[] = [
       ...this.marcadoresRuta,
-      ...(this.capaRuta ? [this.capaRuta] : []),
+      ...(this.seguidor.capaLinea ? [this.seguidor.capaLinea] : []),
       ...(this.marcadorFurgon ? [this.marcadorFurgon] : [])
     ];
     if (capas.length) this.mapa.fitBounds(L.featureGroup(capas).getBounds().pad(0.15));
@@ -143,12 +149,9 @@ export class SeguimientoPage implements OnDestroy {
     const puntos = (this.seguimiento.ruta.puntos_recorrido || [])
       .map(punto => ({ ...punto, latitud: Number(punto.latitud), longitud: Number(punto.longitud) }))
       .filter(punto => Number.isFinite(punto.latitud) && Number.isFinite(punto.longitud));
-    const firmaGps = this.tieneUbicacion
-      ? `${this.seguimiento.ubicacion.latitud!.toFixed(5)}:${this.seguimiento.ubicacion.longitud!.toFixed(5)}`
-      : 'sin-gps';
-    const firma = `${firmaGps}|${puntos.map(
-      punto => `${punto.tipo}:${punto.id}:${punto.latitud}:${punto.longitud}`
-    ).join('|')}`;
+    this.seguidor.actualizar(this.mapa, this.destinosLinea(puntos), this.posicionFurgon(), () => this.verRutaCompleta());
+
+    const firma = puntos.map(punto => `${punto.tipo}:${punto.id}:${punto.latitud}:${punto.longitud}`).join('|');
     if (!puntos.length || firma === this.firmaRecorrido) return;
 
     this.firmaRecorrido = firma;
@@ -163,35 +166,20 @@ export class SeguimientoPage implements OnDestroy {
       });
       return L.marker([punto.latitud, punto.longitud], { icon: icono }).addTo(this.mapa!);
     });
+  }
 
-    const puntosRuta: PuntoRuta[] = puntos.map(punto => ({
-      latitud: punto.latitud,
-      longitud: punto.longitud
-    }));
-    if (this.tieneUbicacion && this.seguimiento.ruta.estado === 'en_camino') {
-      puntosRuta.unshift({
-        latitud: this.seguimiento.ubicacion.latitud!,
-        longitud: this.seguimiento.ubicacion.longitud!
-      });
-    }
-    if (puntosRuta.length < 2) {
-      this.verRutaCompleta();
-      return;
-    }
+  /** En curso: lo que le falta al furgón. Antes de partir: el recorrido completo como vista previa. */
+  private destinosLinea(puntos: PuntoTrazado[]): PuntoTrazado[] {
+    if (this.seguimiento?.ruta.estado !== 'en_camino') return puntos;
+    return (this.seguimiento.ruta.puntos_trazado || [])
+      .map(punto => ({ latitud: Number(punto.latitud), longitud: Number(punto.longitud) }))
+      .filter(punto => Number.isFinite(punto.latitud) && Number.isFinite(punto.longitud));
+  }
 
-    this.geocodingService.trazarRuta(puntosRuta).subscribe({
-      next: respuesta => {
-        this.capaRuta?.remove();
-        this.capaRuta = L.polyline(respuesta.puntosRuta, {
-          color: '#167d73', weight: 5, opacity: 0.88
-        }).addTo(this.mapa!);
-        this.verRutaCompleta();
-      },
-      error: err => {
-        console.error('No fue posible trazar la ruta por calles:', err);
-        this.verRutaCompleta();
-      }
-    });
+  private posicionFurgon(): PosicionFurgon | null {
+    if (!this.tieneUbicacion || this.seguimiento?.ruta.estado !== 'en_camino') return null;
+    const ubicacion = this.seguimiento.ubicacion;
+    return { latitud: ubicacion.latitud!, longitud: ubicacion.longitud!, precision: ubicacion.precision_metros };
   }
 
   private centroInicial(): L.LatLngExpression {
@@ -264,9 +252,9 @@ export class SeguimientoPage implements OnDestroy {
   }
 
   private destruirMapa(): void {
+    this.seguidor.destruir();
     this.mapa?.remove();
     this.mapa = undefined;
-    this.capaRuta = undefined;
     this.marcadorFurgon = undefined;
     this.marcadoresRuta = [];
     this.firmaRecorrido = '';

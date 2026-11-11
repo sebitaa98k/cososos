@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ConductorService, Conductor, EstudianteItem } from '../../../core/services/conductor.service';
+import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 
 @Component({
   selector: 'app-conductor-list',
@@ -28,7 +29,9 @@ export class ConductorListaComponent implements OnInit {
     private conductorService: ConductorService,
     private router: Router,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) {
+    alCambiarColegio(() => this.cargarConductores());
+  }
 
   ngOnInit(): void {
     this.cargarConductores();
