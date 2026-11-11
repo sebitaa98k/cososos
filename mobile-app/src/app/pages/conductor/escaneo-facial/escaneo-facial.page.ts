@@ -5,7 +5,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
 import {
   IonContent,
-  IonButton,
   IonSpinner,
   IonMenuToggle,
   IonIcon,

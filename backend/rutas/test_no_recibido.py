@@ -8,7 +8,7 @@ from usuarios.models import (
     PersonaAutorizada, Ruta, Usuario,
 )
 
-from .abordaje import cola_de_entrega, registrar_abordaje, registrar_entrega
+from .abordaje import cola_de_entrega, registrar_entrega
 
 
 def _usuario(email, rol, colegio, nombre=''):

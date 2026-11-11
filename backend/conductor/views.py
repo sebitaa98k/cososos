@@ -1,5 +1,19 @@
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
-from usuarios.view_common import *  # noqa: F401,F403
+from django.http import Http404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import Estudiante, PerfilConductor, Ruta, Usuario
+from usuarios.permissions import IsAdministrador, es_admin_colegio, es_admin_plataforma
+from usuarios.push_service import crear_y_despachar_notificacion
+from usuarios.serializers import (
+    ConductorSerializer,
+    EstudianteSerializer,
+    RegistroConductorSerializer,
+    RutaSerializer,
+)
+from usuarios.view_common import get_colegio_id_for_request
 from usuarios.asignaciones import (
     ESTADOS_RUTA_VIGENTE,
     estudiantes_del_conductor,

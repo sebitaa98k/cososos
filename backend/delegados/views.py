@@ -1,6 +1,20 @@
 from usuarios.autorizaciones import estudiantes_autorizados_de, normalizar_rut
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
-from usuarios.view_common import *  # noqa: F401,F403
+from django.http import Http404
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import DelegadoSede, Estudiante, Sede, Usuario
+from usuarios.permissions import IsAdministrador
+from usuarios.serializers import (
+    DelegadoEstudianteSerializer,
+    DelegadoSerializer,
+    RegistroDelegadoSerializer,
+    UsuarioResponseSerializer,
+)
+from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
 
 class RegistroDelegadoView(APIView):
     authentication_classes = []

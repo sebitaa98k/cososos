@@ -26,8 +26,6 @@ export class ApoderadoListaComponent implements OnInit {
   }
 
 ngOnInit(): void {
-  console.log('🟢 APODERADO COMPONENTE INICIADO');
-
   this.cargarApoderados();
 }
 
@@ -36,7 +34,6 @@ cargarApoderados(): void {
 
   this.apoderadoService.getApoderados().subscribe({
     next: (data) => {
-      console.log('🔵 DATOS RECIBIDOS:', data);
       
 
       this.apoderados = data;

@@ -567,7 +567,6 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     const estIds = seleccionados.map(e => e.id);
     this.notificationService.confirmarEntregaMultiple(estIds, JSON.stringify(this.qrEscaneado)).subscribe({
       next: (res: any) => {
-        console.log('[EscanearQR] Entrega múltiple confirmada:', res);
         if (this.entregaInstitucional && this.finalizarRutaDespuesRecepcion) {
           this.finalizarRutaTrasRecepcion(seleccionados.length);
           return;

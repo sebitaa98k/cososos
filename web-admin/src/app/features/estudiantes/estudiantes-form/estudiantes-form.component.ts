@@ -2,7 +2,7 @@ import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { EstudianteService, Estudiante } from '../../../core/services/estudiante.service';
+import { EstudianteService } from '../../../core/services/estudiante.service';
 import { ApoderadoService } from '../../../core/services/apoderado.service';
 import { ColegioService, Colegio, Sede } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';

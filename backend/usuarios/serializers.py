@@ -6,7 +6,7 @@ from django.db import transaction
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers
 
-from .autorizaciones import estudiantes_autorizados_de, inspectores_de, personas_autorizadas_a_mostrar
+from .autorizaciones import estudiantes_autorizados_de, inspectores_de, normalizar_rut, personas_autorizadas_a_mostrar
 from .inasistencias import hoy_chile, ids_no_asisten
 from .optimizacion_rutas import estudiantes_en_orden
 from .rut import formatear_rut, reservar_rut_habilitado, rut_tiene_formato, MENSAJE_RUT_NO_HABILITADO
@@ -671,15 +671,15 @@ class RegistroDelegadoSerializer(serializers.Serializer):
         if self.context.get('autorizar_por_colegio'):
             return cleaned_rut
 
-        rut_clean_compare = cleaned_rut.replace('.', '').replace('-', '').upper()
+        rut_clean_compare = normalizar_rut(cleaned_rut)
 
         encontrado = any(
-            item.rut.replace('.', '').replace('-', '').upper().strip() == rut_clean_compare
+            normalizar_rut(item.rut) == rut_clean_compare
             for item in PersonaAutorizada.objects.filter(activa=True)
         )
         if not encontrado:
             encontrado = any(
-                (est.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip() == rut_clean_compare
+                normalizar_rut(est.rut_persona_autorizada) == rut_clean_compare
                 for est in Estudiante.objects.exclude(rut_persona_autorizada__isnull=True)
             )
 

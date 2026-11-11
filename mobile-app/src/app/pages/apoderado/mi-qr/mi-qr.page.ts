@@ -9,17 +9,10 @@ import { firstValueFrom } from 'rxjs';
 import {
   IonContent,
   IonButton,
-  IonCard,
-  IonCardContent,
   IonSpinner,
   IonMenuToggle,
   IonIcon,
-  IonToast,
-  IonSegment,
-  IonSegmentButton,
-  IonLabel,
-  IonSelect,
-  IonSelectOption
+  IonToast
 } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';

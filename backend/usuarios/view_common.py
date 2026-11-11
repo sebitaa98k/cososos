@@ -1,39 +1,10 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.authtoken.models import Token
-from django.http import FileResponse, Http404
-from django.conf import settings
+"""Filtros por colegio que comparten las vistas del panel y de la app."""
 from django.db.models import Q
-from .models import Estudiante, Usuario, CodigoRecuperacion, CodigoQREntrega, DelegadoSede, PerfilConductor, PerfilApoderado, PerfilDelegado, FCMToken, Notificacion, Furgon, Ruta, Emergencia, Colegio, Sede
-from .serializers import (
-    RegistroApoderadoSerializer,
-    RegistroConductorSerializer,
-    RegistroDelegadoSerializer,
-    ConductorSerializer,
-    ApoderadoSerializer,
-    DelegadoSerializer,
-    DelegadoEstudianteSerializer,
-    LoginSerializer,
-    UsuarioResponseSerializer,
-    EstudianteSerializer,
-    EstudianteUpdateSerializer,
-    FCMTokenSerializer,
-    NotificacionSerializer,
-    FurgonSerializer,
-    RutaSerializer,
-    ColegioSerializer,
-    SedeSerializer
-)
-from .push_service import crear_y_despachar_notificacion, notificar_apoderados_de_estudiantes
-
-import secrets
-from datetime import timedelta
-from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .permissions import IsAdministrador, es_admin_colegio, es_admin_plataforma
+from .autorizaciones import normalizar_rut
+from .models import Colegio, Estudiante
+from .permissions import es_admin_colegio, es_admin_plataforma
 
 
 def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
@@ -56,13 +27,13 @@ def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
             colegio_id=colegio_id, activa=True,
         ).values_list('rut', flat=True)
         ruts_normalizados = {
-            str(rut).replace('.', '').replace('-', '').upper().strip() for rut in ruts
+            normalizar_rut(str(rut)) for rut in ruts
         }
         ids = [
             usuario.id for usuario in queryset.select_related('perfil_delegado')
             if hasattr(usuario, 'perfil_delegado')
             and usuario.perfil_delegado.rut
-            and usuario.perfil_delegado.rut.replace('.', '').replace('-', '').upper().strip() in ruts_normalizados
+            and normalizar_rut(usuario.perfil_delegado.rut) in ruts_normalizados
         ]
         ids_sede = queryset.filter(
             perfil_delegado__sedes_responsable__sede__colegio_id=colegio_id,

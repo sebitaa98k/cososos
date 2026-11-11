@@ -21,7 +21,6 @@ import {
   locateOutline,
   personOutline,
   checkmarkCircleOutline,
-  qrCodeOutline,
   scanOutline,
   warningOutline,
   flagOutline,
@@ -54,7 +53,6 @@ addIcons({
   locateOutline,
   personOutline,
   checkmarkCircleOutline,
-  qrCodeOutline,
   scanOutline,
   warningOutline,
   flagOutline,
@@ -884,26 +882,6 @@ export class RutaActivaPage implements OnDestroy {
     if (!this.rutaIniciada || !parada || (parada.estado !== 'actual' && parada.estado !== 'pendiente')) return null;
     if (!parada.abordo) return 'abordar';
     return this.vueltaSinReparto ? null : 'entregar';
-  }
-
-  irAEscanearQR(parada?: ParadaRuta): void {
-    if (!this.esIda && this.ruta?.id && parada && this.accionVuelta(parada) === 'entregar') {
-      this.router.navigate(['/conductor/escanear-qr'], {
-        queryParams: { entrega_domicilio: 1, estudiante_id: parada.id }
-      });
-      return;
-    }
-    if (!this.esIda && this.ruta?.id && parada) {
-      this.router.navigate(['/conductor/escanear-qr'], {
-        queryParams: {
-          validacion_institucional: 1,
-          ruta_id: this.ruta.id,
-          estudiante_id: parada.id,
-        }
-      });
-      return;
-    }
-    this.router.navigate(['/conductor/escanear-qr']);
   }
 
   /** Vuelta: la cámara reconoce a quien tenga enfrente, sin elegir al estudiante antes. */

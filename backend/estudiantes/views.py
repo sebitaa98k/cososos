@@ -1,4 +1,12 @@
-from usuarios.view_common import *  # noqa: F401,F403
+from django.http import FileResponse, Http404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import Estudiante, PerfilDelegado, Usuario
+from usuarios.permissions import IsAdministrador
+from usuarios.serializers import EstudianteSerializer, EstudianteUpdateSerializer
+from usuarios.view_common import get_colegio_id_for_request
 from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada
 from usuarios.terminos import biometria_autorizada

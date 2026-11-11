@@ -1,4 +1,12 @@
-from usuarios.view_common import *  # noqa: F401,F403
+import secrets
+from django.conf import settings
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import CodigoRecuperacion, Usuario
+from usuarios.serializers import LoginSerializer, UsuarioResponseSerializer
 
 class LoginView(APIView):
     authentication_classes = []

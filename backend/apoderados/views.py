@@ -1,5 +1,21 @@
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
-from usuarios.view_common import *  # noqa: F401,F403
+from django.db.models import Q
+from django.http import Http404
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import Estudiante, Usuario
+from usuarios.permissions import IsAdministrador
+from usuarios.serializers import (
+    ApoderadoSerializer,
+    EstudianteSerializer,
+    RegistroApoderadoSerializer,
+    UsuarioResponseSerializer,
+)
+from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
 from django.db import transaction
 from django.utils import timezone
 

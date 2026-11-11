@@ -1,13 +1,29 @@
-from usuarios.view_common import *  # noqa: F401,F403
+from datetime import timedelta
+from django.http import Http404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from usuarios.models import (
+    CodigoQREntrega,
+    DelegadoSede,
+    Emergencia,
+    Estudiante,
+    PerfilDelegado,
+    Ruta,
+)
+from usuarios.push_service import crear_y_despachar_notificacion
+from usuarios.serializers import NotificacionSerializer, RutaSerializer
+from usuarios.view_common import get_colegio_id_for_request
 from usuarios.asignaciones import estudiantes_del_conductor
-from usuarios.autorizaciones import autorizado_para_estudiante, estudiantes_autorizados_de
+from usuarios.autorizaciones import autorizado_para_estudiante, estudiantes_autorizados_de, normalizar_rut
 from usuarios.inasistencias import ids_no_asisten
 from usuarios.push_service import notificar_delegados
 from .auditoria import registrar_evento
 from .abordaje import (
     faltan_paradas_antes_del_colegio,
     ordenar_entrega_vuelta,
-    paradas_pendientes,
     registrar_abordaje,
     registrar_entrega,
     ruta_en_curso_del_estudiante,
@@ -867,9 +883,9 @@ class SeguimientoView(APIView):
                     personas_autorizadas__perfil_delegado=perfil,
                     personas_autorizadas__activa=True,
                 ).values_list('id', flat=True))
-                delegado_rut = (perfil.rut or '').replace('.', '').replace('-', '').upper().strip()
+                delegado_rut = normalizar_rut(perfil.rut)
                 estudiante_ids += [e.id for e in estudiantes.exclude(id__in=estudiante_ids)
-                                   if delegado_rut and delegado_rut == (e.rut_persona_autorizada or '').replace('.', '').replace('-', '').upper().strip()]
+                                   if delegado_rut and delegado_rut == normalizar_rut(e.rut_persona_autorizada)]
             estudiantes = Estudiante.objects.filter(id__in=estudiante_ids)
         else:
             return Response(
