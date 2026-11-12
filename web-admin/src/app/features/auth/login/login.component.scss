@@ -714,3 +714,33 @@
     font-size: 27px !important;
   }
 }
+
+/* =========================================
+   ENLACES (recuperar contraseña / volver)
+========================================= */
+
+.auth-link {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--rs-primary) !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+a.submit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

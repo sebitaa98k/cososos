@@ -22,7 +22,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Carga secretos locales desde backend/.env, archivo excluido de Git.
 load_dotenv(BASE_DIR / '.env')
-RESEND_API_KEY = os.getenv('RESEND_API_KEY')
+
+# Gmail del proyecto y su contraseña de aplicación, para enviar el código de recuperación de contraseña.
+CORREO_USUARIO = os.getenv('EMAIL_HOST_USER', '')
+CORREO_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '').replace(' ', '')
+DEFAULT_FROM_EMAIL = f'Rutas Seguras <{CORREO_USUARIO}>' if CORREO_USUARIO else 'Rutas Seguras <no-responder@localhost>'
 
 # Cifra los vectores faciales. Cada instalación define la suya en backend/.env.
 BIOMETRIA_CLAVE_CIFRADO = os.getenv('BIOMETRIA_CLAVE_CIFRADO', '')
@@ -150,8 +154,19 @@ MEDIA_ROOT = PRIVATE_MEDIA_ROOT
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Con Gmail configurado se envían correos reales; si no, se muestran en la terminal.
 MAILERS = {
     'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': 'smtp.gmail.com',
+            'port': 587,
+            'use_tls': True,
+            'timeout': 15,
+            'username': CORREO_USUARIO,
+            'password': CORREO_PASSWORD,
+        },
+    } if CORREO_USUARIO and CORREO_PASSWORD else {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }

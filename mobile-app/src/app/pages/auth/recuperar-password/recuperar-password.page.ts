@@ -64,7 +64,7 @@ export class RecuperarPasswordPage implements OnInit {
 
     this.cargando = true;
     this.mensaje = '';
-    this.authService.solicitarRecuperacion(email).subscribe({
+    this.authService.solicitarRecuperacion(email, this.rol).subscribe({
       next: async (respuesta) => {
         this.email = email;
         this.codigoEnviado = true;

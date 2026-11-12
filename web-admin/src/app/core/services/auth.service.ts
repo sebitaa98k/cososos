@@ -119,6 +119,32 @@ export class AuthService {
     }
   }
 
+  /** Pide el código de recuperación de una cuenta de administrador. El servidor responde lo mismo exista o no. */
+  public async solicitarRecuperacion(email: string): Promise<string> {
+    try {
+      const respuesta = await firstValueFrom(
+        this.http.post<{ message: string }>(`${this.apiUrl}/auth/password-reset/`, { email, rol: 'admin' })
+      );
+      return respuesta.message;
+    } catch (error: any) {
+      throw new Error(error?.error?.message || 'No se pudo solicitar el código.');
+    }
+  }
+
+  public async confirmarRecuperacion(email: string, codigo: string, nuevaPassword: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(`${this.apiUrl}/auth/password-reset/confirm/`, {
+          email,
+          codigo,
+          nueva_password: nuevaPassword
+        })
+      );
+    } catch (error: any) {
+      throw new Error(error?.error?.message || 'No se pudo cambiar la contraseña.');
+    }
+  }
+
   public async cambiarPassword(actual: string, nueva: string): Promise<void> {
     try {
       await firstValueFrom(

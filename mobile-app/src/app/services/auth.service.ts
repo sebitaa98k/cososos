@@ -165,10 +165,11 @@ export class AuthService {
     );
   }
 
-  solicitarRecuperacion(email: string): Observable<RecuperacionResponse> {
+  /** `rol`: tipo de cuenta de la pantalla (apoderado, conductor o delegado); solo esas cuentas reciben el código. */
+  solicitarRecuperacion(email: string, rol: string): Observable<RecuperacionResponse> {
     return this.http.post<RecuperacionResponse>(
       `${this.apiUrl}/auth/password-reset/`,
-      { email }
+      { email, rol }
     );
   }
 

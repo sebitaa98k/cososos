@@ -4,6 +4,7 @@ import { DashboardLayoutComponent } from './features/dashboard/dashboard-layout.
 import { DashboardHomeComponent } from './features/dashboard/dashboard-home/dashboard-home.component';
 import { authGuard, cambioPasswordGuard } from './core/guards/auth.guard';
 import { CambiarPasswordComponent } from './features/auth/cambiar-password/cambiar-password.component';
+import { RecuperarPasswordComponent } from './features/auth/recuperar-password/recuperar-password.component';
 
 // Conductores
 import { ConductorListaComponent } from './features/conductor/conductor-lista/conductor-lista.component';
@@ -44,6 +45,10 @@ export const routes: Routes = [
   {
     path: 'login',
     component: LoginComponent
+  },
+  {
+    path: 'recuperar-password',
+    component: RecuperarPasswordComponent
   },
   {
     path: 'cambiar-password',

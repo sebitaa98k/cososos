@@ -7,4 +7,3 @@ opencv-python-headless==5.0.0.93
 pillow==10.3.0
 python-dotenv==1.2.2
 requests==2.34.2
-resend==2.38.0

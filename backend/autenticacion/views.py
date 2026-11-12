@@ -1,5 +1,4 @@
 import secrets
-from django.conf import settings
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -7,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import CodigoRecuperacion, Usuario
 from autenticacion.serializers import LoginSerializer, UsuarioResponseSerializer
+from autenticacion.correo_recuperacion import enviar_codigo_recuperacion
 
 class LoginView(APIView):
     authentication_classes = []
@@ -63,156 +63,55 @@ class AdminLoginView(APIView):
             'errors': serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
 
+MENSAJE_RECUPERACION = 'Si el correo está registrado, recibirás un código de recuperación.'
+
+# Cada pantalla recupera solo las cuentas de su tipo: la app por rol y el panel web los administradores.
+ROLES_POR_PANTALLA = {
+    'apoderado': {'apoderado'},
+    'conductor': {'conductor'},
+    'delegado': {'delegado'},
+    'admin': {'admin_plataforma', 'admin_colegio', 'admin'},
+}
+
+
+def _cuenta_de_la_pantalla(usuario, pantalla):
+    if pantalla == 'admin' and usuario.is_superuser:
+        return True
+    return usuario.rol in ROLES_POR_PANTALLA[pantalla]
+
+
 class SolicitarRecuperacionView(APIView):
+    """
+    Envía un código de 6 dígitos al correo. Siempre responde lo mismo, exista o no la cuenta y aunque
+    el envío falle, para no revelar qué correos están registrados.
+    """
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
-
         email = request.data.get('email', '').strip().lower()
-
+        pantalla = request.data.get('rol', '')
         if not email:
+            return Response({'message': 'Ingresa tu correo electrónico.'}, status=status.HTTP_400_BAD_REQUEST)
+        if pantalla not in ROLES_POR_PANTALLA:
             return Response(
-                {
-                    'message': 'Ingresa tu correo electrónico.'
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {'message': 'No se reconoce el tipo de cuenta. Actualiza la aplicación e inténtalo de nuevo.'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        api_key = settings.RESEND_API_KEY
+        usuario = Usuario.objects.filter(email__iexact=email, is_active=True).first()
+        # Con otro tipo de cuenta se responde igual, sin revelar que el correo existe.
+        if usuario is None or not _cuenta_de_la_pantalla(usuario, pantalla):
+            return Response({'message': MENSAJE_RECUPERACION})
 
-        if not api_key and not settings.DEBUG:
-            return Response(
-                {
-                    'message':
-                        'El servicio de correo no está configurado.'
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-        try:
-            usuario = Usuario.objects.get(
-                email__iexact=email
-            )
-
-        except Usuario.DoesNotExist:
-
-            # No revelamos si el correo existe o no.
-            return Response({
-                'message':
-                    'Si el correo esta registrado, '
-                    'recibiras un codigo de recuperacion.'
-            })
-
-        # Generar codigo de 6 digitos
         codigo = f'{secrets.randbelow(1000000):06d}'
+        if enviar_codigo_recuperacion(usuario, codigo):
+            # Solo se invalida el código anterior cuando el nuevo se envió.
+            CodigoRecuperacion.objects.filter(usuario=usuario, usado=False).update(usado=True)
+            CodigoRecuperacion.objects.create(usuario=usuario, codigo=codigo)
 
-        if api_key:
-            import resend
-            resend.api_key = api_key
-
-            try:
-
-                resend.Emails.send({
-                    'from': 'onboarding@resend.dev',
-                    'to': [usuario.email],
-                    'subject':
-                        'codigo para recuperar tu contraseña - Rutas Seguras',
-
-                    'html': f'''
-                        <div style="
-                            font-family: Arial, sans-serif;
-                            max-width: 600px;
-                            margin: auto;
-                            padding: 30px;
-                        ">
-
-                            <h1 style="color: #0f766e;">
-                                Rutas Seguras
-                            </h1>
-
-                            <h2>
-                                Recuperar contraseña
-                            </h2>
-
-                            <p>
-                                Hola {usuario.first_name or ''},
-                            </p>
-
-                            <p>
-                                Recibimos una solicitud para
-                                recuperar tu contraseña.
-                            </p>
-
-                            <p>
-                                Tu codigo de recuperacion es:
-                            </p>
-
-                            <div style="
-                                font-size: 32px;
-                                font-weight: bold;
-                                letter-spacing: 8px;
-                                color: #173330;
-                                padding: 20px;
-                                text-align: center;
-                                background: #e8f5f3;
-                                border-radius: 12px;
-                            ">
-                                {codigo}
-                            </div>
-
-                            <p>
-                                Este codigo es valido durante
-                                <strong>10 minutos</strong>.
-                            </p>
-
-                            <p>
-                                Si tu no solicitaste este cambio,
-                                puedes ignorar este correo.
-                            </p>
-
-                            <p>
-                                Tu ruta escolar, más segura. 🚌
-                            </p>
-
-                        </div>
-                    '''
-                })
-
-            except Exception as error:
-
-                print(
-                    'Error enviando correo de recuperacion:',
-                    error
-                )
-
-                return Response(
-                    {
-                        'message':
-                            'No se pudo enviar el correo de recuperacion.'
-                    },
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
-        else:
-            print(f'[MODO DEV] codigo de recuperacion para {usuario.email}: {codigo}')
-
-        # Solo se invalida el codigo anterior cuando el correo se envia
-        CodigoRecuperacion.objects.filter(
-            usuario=usuario,
-            usado=False
-        ).update(usado=True)
-
-        CodigoRecuperacion.objects.create(
-            usuario=usuario,
-            codigo=codigo
-        )
-
-        return Response({
-            'message':
-                'Si el correo esta registrado, '
-                'recibira un codigo de recuperacion.'
-        })
+        return Response({'message': MENSAJE_RECUPERACION})
 
 
 class ConfirmarRecuperacionView(APIView):
