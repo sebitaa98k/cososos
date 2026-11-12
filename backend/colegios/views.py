@@ -8,7 +8,8 @@ from rest_framework.views import APIView
 
 from usuarios.models import Colegio, Sede, Usuario
 from usuarios.permissions import IsAdministrador, IsAdminPlataforma, colegio_administrado, es_admin_colegio, es_admin_plataforma
-from usuarios.serializers import ColegioSerializer, SedeSerializer, UsuarioResponseSerializer
+from autenticacion.serializers import UsuarioResponseSerializer
+from colegios.serializers import ColegioSerializer, SedeSerializer
 
 
 class GeoCoincidenciasView(APIView):

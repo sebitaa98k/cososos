@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from usuarios.models import AceptacionTerminos, Usuario
 from usuarios.permissions import IsAdministrador
-from usuarios.serializers import UsuarioResponseSerializer
+from autenticacion.serializers import UsuarioResponseSerializer
 from usuarios.terminos import (
     TITULO,
     VERSION_VIGENTE,

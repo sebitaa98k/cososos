@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import {
   IonContent,
   IonInput,
+  IonInputPasswordToggle,
   IonButton,
   IonSpinner,
   IonIcon
@@ -21,12 +22,16 @@ import {
   cardOutline,
   logOutOutline,
   checkmarkCircleOutline,
-  lockClosedOutline
+  lockClosedOutline,
+  keyOutline
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+
+/** Mismo mínimo que exige el servidor al cambiar la contraseña. */
+const LARGO_MINIMO_PASSWORD = 8;
 
 addIcons({
   arrowBackOutline,
@@ -37,7 +42,8 @@ addIcons({
   cardOutline,
   logOutOutline,
   checkmarkCircleOutline,
-  lockClosedOutline
+  lockClosedOutline,
+  keyOutline
 });
 
 @Component({
@@ -50,6 +56,7 @@ addIcons({
     FormsModule,
     IonContent,
     IonInput,
+    IonInputPasswordToggle,
     IonButton,
     IonSpinner,
     IonIcon
@@ -115,6 +122,58 @@ export class PerfilDelegadoPage implements OnInit {
       error: async (err) => {
         this.guardando = false;
         await this.mostrarToast('Error al actualizar el perfil.', 'danger');
+      }
+    });
+  }
+
+  editandoPassword = false;
+  passwordActual = '';
+  nuevaPassword = '';
+  confirmarNuevaPassword = '';
+  cargandoPassword = false;
+
+  iniciarCambioPassword() {
+    this.editandoPassword = true;
+    this.passwordActual = '';
+    this.nuevaPassword = '';
+    this.confirmarNuevaPassword = '';
+  }
+
+  cancelarCambioPassword() {
+    this.editandoPassword = false;
+    this.passwordActual = '';
+    this.nuevaPassword = '';
+    this.confirmarNuevaPassword = '';
+  }
+
+  guardarPassword() {
+    if (!this.passwordActual || !this.nuevaPassword || !this.confirmarNuevaPassword) {
+      this.mostrarToast('Por favor completa todos los campos de contraseña.', 'warning');
+      return;
+    }
+    if (this.nuevaPassword === this.passwordActual) {
+      this.mostrarToast('La nueva contraseña no puede ser igual a la contraseña anterior.', 'danger');
+      return;
+    }
+    if (this.nuevaPassword !== this.confirmarNuevaPassword) {
+      this.mostrarToast('La nueva contraseña y su confirmación no coinciden.', 'warning');
+      return;
+    }
+    if (this.nuevaPassword.length < LARGO_MINIMO_PASSWORD) {
+      this.mostrarToast(`La nueva contraseña debe tener al menos ${LARGO_MINIMO_PASSWORD} caracteres.`, 'warning');
+      return;
+    }
+
+    this.cargandoPassword = true;
+    this.authService.cambiarPasswordPropia(this.passwordActual, this.nuevaPassword).subscribe({
+      next: async () => {
+        this.cargandoPassword = false;
+        this.cancelarCambioPassword();
+        await this.mostrarToast('Contraseña actualizada exitosamente.', 'success');
+      },
+      error: async (err) => {
+        this.cargandoPassword = false;
+        await this.mostrarToast(err?.error?.message || 'Error al actualizar la contraseña.', 'danger');
       }
     });
   }

@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import CodigoRecuperacion, Usuario
-from usuarios.serializers import LoginSerializer, UsuarioResponseSerializer
+from autenticacion.serializers import LoginSerializer, UsuarioResponseSerializer
 
 class LoginView(APIView):
     authentication_classes = []

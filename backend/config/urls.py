@@ -46,16 +46,18 @@ from notificaciones.views import (
     EliminarTodasNotificacionesView,
     AvisoSistemaView,
 )
-from rutas.views import (
+from rutas.emergencias_views import EmergenciaCrearView
+from rutas.facial_views import RutaEscaneoFacialView
+from rutas.qr_views import (
     GenerarQREntregaView,
-    RutaEscanearQRView,
-    RutaEscaneoFacialView,
-    RutaConsultarQREntregaView,
     RutaConfirmarEntregaMultipleView,
-    RutaConsultarValidacionInstitucionalView,
+    RutaConsultarQREntregaView,
+    RutaEscanearQRView,
+)
+from rutas.seguimiento_views import SeguimientoView
+from rutas.validacion_institucional_views import (
     RutaConfirmarAbordajeInstitucionalView,
-    EmergenciaCrearView,
-    SeguimientoView,
+    RutaConsultarValidacionInstitucionalView,
 )
 from rutas.gestion_views import (
     RutaDetailView,

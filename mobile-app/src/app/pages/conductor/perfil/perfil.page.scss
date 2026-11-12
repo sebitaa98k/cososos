@@ -294,3 +294,90 @@
     font-size: 11px;
   }
 }
+
+/* SEGURIDAD Y CAMBIO DE CONTRASEÑA (mismo diseño que el perfil del apoderado) */
+.security-section {
+  margin-bottom: 26px;
+}
+
+.action-card {
+  cursor: pointer;
+}
+
+.info-icon.key-icon {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.small-action-btn {
+  background: var(--verde-suave);
+  color: var(--verde-rutas);
+  border: none;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.password-form-card {
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 4px 14px rgba(23, 51, 48, 0.05);
+  margin-bottom: 14px;
+}
+
+.password-card-header {
+  margin-bottom: 16px;
+
+  h4 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--texto-principal);
+  }
+
+  .password-help-text {
+    margin: 0;
+    font-size: 12px;
+    color: var(--texto-secundario);
+  }
+}
+
+.field {
+  margin-bottom: 12px;
+
+  .input-item {
+    --background: #f7faf9;
+    --border-radius: 14px;
+    --padding-start: 14px;
+    --padding-end: 14px;
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+  }
+}
+
+.edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+
+  ion-button {
+    flex: 1;
+    margin: 0;
+    font-weight: 800;
+    --border-radius: 14px;
+  }
+
+  .cancel-btn {
+    --border-color: var(--borde);
+    --color: var(--texto-principal);
+  }
+
+  .save-btn {
+    --background: var(--verde-rutas);
+    --color: white;
+  }
+}

@@ -9,19 +9,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import Estudiante, Usuario
 from usuarios.permissions import IsAdministrador
-from usuarios.serializers import (
-    ApoderadoSerializer,
-    EstudianteSerializer,
-    RegistroApoderadoSerializer,
-    UsuarioResponseSerializer,
-)
+from apoderados.serializers import ApoderadoSerializer, RegistroApoderadoSerializer
+from autenticacion.serializers import UsuarioResponseSerializer
+from estudiantes.serializers import EstudianteSerializer
 from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
 from django.db import transaction
 from django.utils import timezone
 
 from usuarios.models import Colegio, Contrato, PerfilApoderado
 from usuarios.permissions import IsApoderado, colegio_administrado
-from usuarios.serializers import ContratoSerializer
+from apoderados.serializers import ContratoSerializer
 
 
 class ContratoVigenteView(APIView):

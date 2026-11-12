@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import Estudiante, PerfilDelegado, Usuario
 from usuarios.permissions import IsAdministrador
-from usuarios.serializers import EstudianteSerializer, EstudianteUpdateSerializer
+from estudiantes.serializers import EstudianteSerializer, EstudianteUpdateSerializer
 from usuarios.view_common import get_colegio_id_for_request
 from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada

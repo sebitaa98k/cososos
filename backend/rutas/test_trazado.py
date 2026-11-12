@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.test import TestCase
 
 from usuarios.models import Colegio, Estudiante, PerfilApoderado, Ruta, Usuario
-from usuarios.serializers import RutaSerializer
+from rutas.serializers import RutaSerializer
 
 
 class PuntosTrazadoTests(TestCase):

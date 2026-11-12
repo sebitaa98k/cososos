@@ -7,12 +7,9 @@ from rest_framework.views import APIView
 from usuarios.models import Estudiante, PerfilConductor, Ruta, Usuario
 from usuarios.permissions import IsAdministrador, es_admin_colegio, es_admin_plataforma
 from usuarios.push_service import crear_y_despachar_notificacion
-from usuarios.serializers import (
-    ConductorSerializer,
-    EstudianteSerializer,
-    RegistroConductorSerializer,
-    RutaSerializer,
-)
+from conductor.serializers import ConductorSerializer, RegistroConductorSerializer
+from estudiantes.serializers import EstudianteSerializer
+from rutas.serializers import RutaSerializer
 from usuarios.view_common import get_colegio_id_for_request
 from usuarios.asignaciones import (
     ESTADOS_RUTA_VIGENTE,

@@ -78,25 +78,6 @@ ion-content { --background: var(--fondo); }
   flex-direction: column;
   gap: 12px;
   .mode-title { color: var(--texto-secundario); font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-  .mode-buttons { padding: 4px; border-radius: 15px; background: var(--fondo); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  .mode-btn {
-    min-height: 52px;
-    padding: 8px 10px;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--texto-secundario);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.2;
-    cursor: pointer;
-    ion-icon { flex: 0 0 auto; font-size: 18px; }
-    &.active { border-color: rgba(15, 118, 110, 0.18); background: var(--blanco); color: var(--verde-rutas); box-shadow: 0 3px 12px rgba(23, 51, 48, 0.09); }
-  }
   .mode-hint { margin: 0; color: var(--texto-secundario); font-size: 12px; line-height: 1.5; }
 }
 

@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import Furgon
 from usuarios.permissions import IsAdministrador
-from usuarios.serializers import FurgonSerializer
+from vehiculos.serializers import FurgonSerializer
 from usuarios.view_common import get_colegio_id_for_request
 
 class FurgonListCreateView(APIView):

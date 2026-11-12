@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from usuarios.models import FCMToken, Notificacion, PerfilApoderado
 from usuarios.permissions import IsAdministrador
 from usuarios.push_service import crear_y_despachar_notificacion
-from usuarios.serializers import FCMTokenSerializer, NotificacionSerializer
+from notificaciones.serializers import FCMTokenSerializer, NotificacionSerializer
 from usuarios.view_common import get_colegio_id_for_request
 
 

@@ -174,3 +174,8 @@
   font-weight: 700;
   height: 48px;
 }
+
+/* La tarjeta de contraseña va bajo la de datos, sin superponerse al encabezado. */
+.profile-card.security-card {
+  margin-top: 0;
+}

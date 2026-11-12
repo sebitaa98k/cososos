@@ -13,7 +13,7 @@ from usuarios.push_service import (
     notificar_apoderados_de_estudiantes,
     notificar_inicio_ruta_agrupado,
 )
-from usuarios.serializers import RutaSerializer
+from rutas.serializers import RutaSerializer
 from usuarios.view_common import get_colegio_id_for_request
 
 from usuarios.autorizaciones import contactos_para_llamar

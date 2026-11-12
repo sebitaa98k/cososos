@@ -8,11 +8,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from usuarios.models import DelegadoSede, Estudiante, Sede, Usuario
 from usuarios.permissions import IsAdministrador
-from usuarios.serializers import (
+from autenticacion.serializers import UsuarioResponseSerializer
+from delegados.serializers import (
     DelegadoEstudianteSerializer,
     DelegadoSerializer,
     RegistroDelegadoSerializer,
-    UsuarioResponseSerializer,
 )
 from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
 

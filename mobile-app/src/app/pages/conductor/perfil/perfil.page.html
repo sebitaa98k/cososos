@@ -194,6 +194,139 @@
 
 
     <!-- =========================
+         SEGURIDAD Y CAMBIO DE CONTRASEÑA
+    ========================== -->
+    <div class="security-section">
+
+      <div class="section-title-bar">
+
+        <ion-icon name="key-outline"></ion-icon>
+
+        <h3>Seguridad y Contraseña</h3>
+
+      </div>
+
+
+      <!-- BOTÓN PARA ABRIR FORMULARIO DE CAMBIO DE CONTRASEÑA -->
+      <div class="info-card action-card" *ngIf="!editandoPassword" (click)="iniciarCambioPassword()">
+
+        <div class="info-icon key-icon">
+
+          <ion-icon name="key-outline"></ion-icon>
+
+        </div>
+
+        <div class="info-content">
+
+          <span class="info-label">Contraseña de acceso</span>
+
+          <strong class="info-value">Cambiar contraseña</strong>
+
+        </div>
+
+        <button class="small-action-btn" type="button">
+
+          Cambiar
+
+        </button>
+
+      </div>
+
+
+      <!-- FORMULARIO DE CAMBIO DE CONTRASEÑA -->
+      <div class="password-form-card" *ngIf="editandoPassword">
+
+        <div class="password-card-header">
+
+          <h4>Cambio de Contraseña</h4>
+
+          <p class="password-help-text">
+
+            Ingresa tu contraseña actual y define una nueva de al menos 8 caracteres.
+
+          </p>
+
+        </div>
+
+
+        <div class="field">
+
+          <ion-item lines="none" class="input-item">
+
+            <ion-input label="Contraseña Actual *" labelPlacement="floating" type="password" name="passwordActual"
+              [(ngModel)]="passwordActual" placeholder="Ingresa tu contraseña actual" required>
+
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+
+            </ion-input>
+
+          </ion-item>
+
+        </div>
+
+
+        <div class="field">
+
+          <ion-item lines="none" class="input-item">
+
+            <ion-input label="Nueva Contraseña *" labelPlacement="floating" type="password" name="nuevaPassword"
+              [(ngModel)]="nuevaPassword" placeholder="Ingresa tu nueva contraseña" required>
+
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+
+            </ion-input>
+
+          </ion-item>
+
+        </div>
+
+
+        <div class="field">
+
+          <ion-item lines="none" class="input-item">
+
+            <ion-input label="Confirmar Nueva Contraseña *" labelPlacement="floating" type="password"
+              name="confirmarNuevaPassword" [(ngModel)]="confirmarNuevaPassword" placeholder="Repite la nueva contraseña"
+              required>
+
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+
+            </ion-input>
+
+          </ion-item>
+
+        </div>
+
+
+        <div class="edit-actions">
+
+          <ion-button expand="block" fill="outline" class="cancel-btn" [disabled]="cargandoPassword"
+            (click)="cancelarCambioPassword()">
+
+            <ion-icon slot="start" name="close-outline"></ion-icon>
+
+            Cancelar
+
+          </ion-button>
+
+          <ion-button expand="block" class="save-btn" [disabled]="cargandoPassword" (click)="guardarPassword()">
+
+            <ion-spinner name="crescent" *ngIf="cargandoPassword"></ion-spinner>
+
+            <ion-icon slot="start" name="checkmark-circle-outline" *ngIf="!cargandoPassword"></ion-icon>
+
+            <span *ngIf="!cargandoPassword">Actualizar Contraseña</span>
+
+          </ion-button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- =========================
          ACCIONES (CERRAR SESIÓN / VOLVER)
     ========================== -->
     <div class="profile-actions">

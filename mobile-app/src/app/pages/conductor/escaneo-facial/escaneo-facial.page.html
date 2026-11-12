@@ -26,26 +26,11 @@
 
 
     <!-- =================================
-         SELECTOR DE MODO (ABORDAJE / ENTREGA)
+         ACCIÓN DEL ESCANEO (LA DEFINE LA RUTA)
     ================================== -->
     <section class="mode-selector-card">
 
-      <span class="mode-title" *ngIf="accionDefinida">{{ tipoAccion === 'entregar' ? 'ENTREGA' : 'SUBIDA' }}{{ estudianteNombre ? ' DE ' + estudianteNombre : '' }}</span>
-      <span class="mode-title" *ngIf="!accionDefinida">SELECCIONA LA ACCIÓN</span>
-
-      <div class="mode-buttons" *ngIf="!accionDefinida">
-
-        <button type="button" class="mode-btn" [class.active]="tipoAccion === 'abordar'" (click)="setModo('abordar')">
-          <ion-icon name="bus-outline"></ion-icon>
-          <span>Abordaje (Subida)</span>
-        </button>
-
-        <button type="button" class="mode-btn" [class.active]="tipoAccion === 'entregar'" (click)="setModo('entregar')">
-          <ion-icon name="shield-checkmark-outline"></ion-icon>
-          <span>Entrega (Bajada)</span>
-        </button>
-
-      </div>
+      <span class="mode-title">{{ tipoAccion === 'entregar' ? 'ENTREGA' : 'SUBIDA' }}{{ estudianteNombre ? ' DE ' + estudianteNombre : '' }}</span>
 
       <p class="mode-hint" *ngIf="tipoAccion === 'abordar'">
         Ubica el rostro del estudiante dentro del marco para registrar su abordaje.

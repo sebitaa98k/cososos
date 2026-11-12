@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -7,6 +8,10 @@ import {
   IonButton,
   IonMenuToggle,
   IonIcon,
+  IonItem,
+  IonInput,
+  IonInputPasswordToggle,
+  IonSpinner,
   MenuController
 } from '@ionic/angular/standalone';
 
@@ -23,12 +28,17 @@ import {
   logOutOutline,
   busOutline,
   idCardOutline,
-  checkmarkCircleOutline
+  checkmarkCircleOutline,
+  keyOutline,
+  closeOutline
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+
+/** Mismo mínimo que exige el servidor al cambiar la contraseña. */
+const LARGO_MINIMO_PASSWORD = 8;
 
 addIcons({
   personOutline,
@@ -42,7 +52,9 @@ addIcons({
   logOutOutline,
   busOutline,
   idCardOutline,
-  checkmarkCircleOutline
+  checkmarkCircleOutline,
+  keyOutline,
+  closeOutline
 });
 
 @Component({
@@ -52,11 +64,16 @@ addIcons({
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     IonContent,
     IonButton,
     IonMenuToggle,
-    IonIcon
+    IonIcon,
+    IonItem,
+    IonInput,
+    IonInputPasswordToggle,
+    IonSpinner
   ]
 })
 export class PerfilPage implements OnInit {
@@ -94,6 +111,58 @@ export class PerfilPage implements OnInit {
     const fn = (this.usuario.first_name || '').charAt(0);
     const ln = (this.usuario.last_name || '').charAt(0);
     return (fn + ln).toUpperCase() || 'C';
+  }
+
+  editandoPassword = false;
+  passwordActual = '';
+  nuevaPassword = '';
+  confirmarNuevaPassword = '';
+  cargandoPassword = false;
+
+  iniciarCambioPassword() {
+    this.editandoPassword = true;
+    this.passwordActual = '';
+    this.nuevaPassword = '';
+    this.confirmarNuevaPassword = '';
+  }
+
+  cancelarCambioPassword() {
+    this.editandoPassword = false;
+    this.passwordActual = '';
+    this.nuevaPassword = '';
+    this.confirmarNuevaPassword = '';
+  }
+
+  guardarPassword() {
+    if (!this.passwordActual || !this.nuevaPassword || !this.confirmarNuevaPassword) {
+      this.mostrarToast('Por favor completa todos los campos de contraseña.', 'warning');
+      return;
+    }
+    if (this.nuevaPassword === this.passwordActual) {
+      this.mostrarToast('La nueva contraseña no puede ser igual a la contraseña anterior.', 'danger');
+      return;
+    }
+    if (this.nuevaPassword !== this.confirmarNuevaPassword) {
+      this.mostrarToast('La nueva contraseña y su confirmación no coinciden.', 'warning');
+      return;
+    }
+    if (this.nuevaPassword.length < LARGO_MINIMO_PASSWORD) {
+      this.mostrarToast(`La nueva contraseña debe tener al menos ${LARGO_MINIMO_PASSWORD} caracteres.`, 'warning');
+      return;
+    }
+
+    this.cargandoPassword = true;
+    this.authService.cambiarPasswordPropia(this.passwordActual, this.nuevaPassword).subscribe({
+      next: async () => {
+        this.cargandoPassword = false;
+        this.cancelarCambioPassword();
+        await this.mostrarToast('Contraseña actualizada exitosamente.', 'success');
+      },
+      error: async (err) => {
+        this.cargandoPassword = false;
+        await this.mostrarToast(err?.error?.message || 'Error al actualizar la contraseña.', 'danger');
+      }
+    });
   }
 
   async cerrarSesion() {

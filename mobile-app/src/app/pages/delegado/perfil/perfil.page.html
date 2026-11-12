@@ -99,6 +99,67 @@
       </form>
     </div>
 
+    <!-- TARJETA CONTRASEÑA -->
+    <div class="profile-card security-card">
+      <div class="card-title-row">
+        <h2>Seguridad y Contraseña</h2>
+        <button class="edit-toggle-btn" type="button"
+          (click)="editandoPassword ? cancelarCambioPassword() : iniciarCambioPassword()">
+          {{ editandoPassword ? 'Cancelar' : 'Cambiar' }}
+        </button>
+      </div>
+
+      @if (!editandoPassword) {
+      <div class="field-box readonly">
+        <ion-icon name="key-outline"></ion-icon>
+        <div class="field-content">
+          <span class="field-label">Contraseña de acceso</span>
+          <span class="field-value">••••••••</span>
+        </div>
+      </div>
+      } @else {
+      <form (ngSubmit)="guardarPassword()">
+        <div class="field-box editable">
+          <ion-icon name="lock-closed-outline"></ion-icon>
+          <div class="field-content">
+            <span class="field-label">Contraseña actual</span>
+            <ion-input type="password" name="passwordActual" [(ngModel)]="passwordActual" required>
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            </ion-input>
+          </div>
+        </div>
+
+        <div class="field-box editable">
+          <ion-icon name="key-outline"></ion-icon>
+          <div class="field-content">
+            <span class="field-label">Nueva contraseña (mínimo 8 caracteres)</span>
+            <ion-input type="password" name="nuevaPassword" [(ngModel)]="nuevaPassword" required>
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            </ion-input>
+          </div>
+        </div>
+
+        <div class="field-box editable">
+          <ion-icon name="key-outline"></ion-icon>
+          <div class="field-content">
+            <span class="field-label">Confirmar nueva contraseña</span>
+            <ion-input type="password" name="confirmarNuevaPassword" [(ngModel)]="confirmarNuevaPassword" required>
+              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            </ion-input>
+          </div>
+        </div>
+
+        <ion-button expand="block" type="submit" class="save-btn" [disabled]="cargandoPassword">
+          @if (cargandoPassword) {
+          <ion-spinner name="crescent"></ion-spinner>
+          } @else {
+          Actualizar Contraseña
+          }
+        </ion-button>
+      </form>
+      }
+    </div>
+
     <!-- BOTÓN CERRAR SESIÓN -->
     <div class="logout-container">
       <ion-button expand="block" fill="solid" class="rs-button rs-button--danger logout-btn" (click)="cerrarSesion()">

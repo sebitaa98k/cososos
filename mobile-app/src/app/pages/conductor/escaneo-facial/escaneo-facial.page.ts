@@ -128,8 +128,6 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
   readonly rutaId: number | null;
   readonly estudianteId: number | null;
   readonly estudianteNombre: string;
-  /** La ruta activa ya definió la acción según el estado del estudiante. */
-  readonly accionDefinida: boolean;
   /** Vuelta: sin niño elegido, se confirma a quién reconoció antes de registrarlo. */
   readonly subidaGeneral: boolean;
 
@@ -146,7 +144,6 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
     this.estudianteId = Number.isInteger(estudianteId) && estudianteId > 0 ? estudianteId : null;
     this.estudianteNombre = this.route.snapshot.queryParamMap.get('estudiante_nombre') || '';
     const modo = this.route.snapshot.queryParamMap.get('modo');
-    this.accionDefinida = modo === 'abordar' || modo === 'entregar';
     if (modo === 'entregar') this.tipoAccion = 'entregar';
   }
 
@@ -226,11 +223,6 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
       this.stream = null;
     }
     this.camaraActiva = false;
-  }
-
-  setModo(modo: 'abordar' | 'entregar') {
-    this.tipoAccion = modo;
-    this.resetearEscaneo();
   }
 
   capturarYProcesarRostro() {
