@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, Observable, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { aplicarServidor } from '../utils/servidor.util';
 
 const PUBLIC_AUTH_PATHS = new Set([
   '/api/auth/login/',
@@ -49,6 +50,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const token = localStorage.getItem('auth_token');
   const esPeticionBackend = req.url.startsWith(environment.apiUrl);
+  const url = aplicarServidor(req.url);
   if (
     token &&
     esPeticionBackend &&
@@ -56,9 +58,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     !req.headers.has('Authorization')
   ) {
     const authReq = req.clone({
+      url,
       headers: req.headers.set('Authorization', `Token ${token}`)
     });
     return next(authReq).pipe(redirigirSiFaltanTerminos);
   }
-  return next(req).pipe(redirigirSiFaltanTerminos);
+  return next(url === req.url ? req : req.clone({ url })).pipe(redirigirSiFaltanTerminos);
 };

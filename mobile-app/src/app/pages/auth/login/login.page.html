@@ -9,6 +9,12 @@
 
     </button>
 
+    @if (mostrarCampoServidor) {
+    <button class="server-button" type="button" aria-label="Configurar servidor" title="Servidor" (click)="configurarServidor()">
+      <ion-icon name="settings-outline"></ion-icon>
+    </button>
+    }
+
 
     <!-- HERO -->
     <section class="hero-section">

@@ -31,7 +31,9 @@ describe('LoginPage', () => {
       pushService as any,
       notificationService as any,
       feedback as any,
-      navController as any
+      navController as any,
+      {} as any,
+      {} as any
     );
     page.email = 'apoderado@example.com';
     page.password = 'Password123!';

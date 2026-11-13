@@ -10,6 +10,7 @@ from usuarios.view_common import get_colegio_id_for_request
 from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada
 from usuarios.terminos import biometria_autorizada
+from usuarios.almacenamiento import FotoIlegibleError
 from usuarios.inasistencias import (
     InasistenciaError,
     cancelar_inasistencia,
@@ -136,7 +137,7 @@ class EstudianteListCreateView(APIView):
             estudiantes = estudiantes.order_by('-id')
         elif hasattr(request.user, 'perfil_apoderado'):
             estudiantes = Estudiante.objects.filter(apoderado=request.user.perfil_apoderado).order_by('-id')
-        else:
+        else: 
             return Response({'message': 'No tiene permisos para consultar estudiantes.'}, status=status.HTTP_403_FORBIDDEN)
 
         from usuarios.dashboard_alerts import anotar_estado_alertas_estudiantes
@@ -314,8 +315,13 @@ class EstudianteFotoView(APIView):
             raise Http404
         if not estudiante.foto:
             raise Http404
+        try:
+            archivo = estudiante.foto.open('rb')
+        except FotoIlegibleError:
+            # Cifrada con otra clave: se trata como si no tuviera foto.
+            raise Http404
 
-        respuesta = FileResponse(estudiante.foto.open('rb'), content_type='image/jpeg')
+        respuesta = FileResponse(archivo, content_type='image/jpeg')
         respuesta['Cache-Control'] = 'private, no-store, max-age=0'
         respuesta['X-Content-Type-Options'] = 'nosniff'
         return respuesta

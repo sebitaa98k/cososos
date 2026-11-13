@@ -383,3 +383,27 @@ ion-input {
   }
 
 }
+
+/* Demo: botón "Servidor" (solo si mobile-app/.env lo habilita) */
+.server-button {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 18px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  z-index: 10;
+  cursor: pointer;
+}
+
+.server-button ion-icon {
+  margin: 0;
+  font-size: 20px;
+  color: #ffffff;
+}

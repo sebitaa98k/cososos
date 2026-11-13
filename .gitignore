@@ -17,6 +17,8 @@ db.sqlite3
 *.sqlite3
 media/
 backend/private_media/
+# Respaldos de fotos de estudiantes: nunca se suben.
+backend/private_media_respaldo*/
 staticfiles/
 backend/pruebas_faciales_locales/
 
@@ -58,6 +60,9 @@ AGENTS
 
 # Firebase Android config
 mobile-app/android/app/google-services.json
+
+# Configuración de la app generada desde mobile-app/.env (IP del servidor de cada integrante)
+mobile-app/src/environments/environment.local.ts
 
 # Documentos que no deben ser versionados
 documentos/

@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import Q
 from uuid import uuid4
 
+from .almacenamiento import almacenamiento_fotos_estudiantes
 from .campos import EmbeddingCifradoField
 
 
@@ -266,9 +267,11 @@ class Estudiante(models.Model):
     rut_persona_autorizada = models.CharField(max_length=12, null=True, blank=True)
     foto = models.ImageField(
         upload_to=foto_estudiante_upload_to,
+        # Se guarda cifrada en el disco con la misma clave de los vectores faciales.
+        storage=almacenamiento_fotos_estudiantes,
         null=True,
         blank=True,
-        help_text='Foto privada del estudiante; nunca se publica como archivo estático.'
+        help_text='Foto privada del estudiante, cifrada; nunca se publica como archivo estático.'
     )
     embedding_facial = EmbeddingCifradoField(
         null=True,
