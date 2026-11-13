@@ -57,6 +57,10 @@ export interface Ruta {
   ultima_longitud?: number | string | null;
   precision_gps_metros?: number | string | null;
   ubicacion_actualizada_en?: string | null;
+  /** La ruta se puede simular (solo en modo demostración). */
+  simulacion_activa?: boolean;
+  /** El servidor está en modo demostración: existe el simulador. */
+  modo_demostracion?: boolean;
 }
 
 export interface TrazadoRuta {
@@ -101,6 +105,10 @@ export class RutasService {
 
   iniciarRuta(id: string | number): Observable<RutaOperacionResponse> {
     return this.http.post<RutaOperacionResponse>(`${this.operacionesUrl}iniciar/`, { ruta_id: id });
+  }
+
+  cambiarSimulacion(id: string | number, activa: boolean): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}${id}/simulacion/`, { activa });
   }
 
   finalizarRuta(id: string | number): Observable<RutaOperacionResponse> {

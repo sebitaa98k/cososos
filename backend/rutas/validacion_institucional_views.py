@@ -12,6 +12,7 @@ from usuarios.models import CodigoQREntrega, DelegadoSede, RegistroAbordaje, Rut
 
 from .abordaje import registrar_abordaje
 from .comun import obtener_conductor_autenticado
+from .ubicacion import lugar_de_subida, verificar_en_el_punto
 from .qr_views import obtener_codigo_qr_firmado
 
 
@@ -131,6 +132,11 @@ class RutaConfirmarAbordajeInstitucionalView(APIView):
             return Response({'message': mensaje}, status=codigo_estado)
 
         codigo = contexto['codigo']
+        # Antes de gastar el QR: una vez consumido no se puede volver a usar.
+        try:
+            verificar_en_el_punto(contexto['ruta'], lugar_de_subida(contexto['ruta'], contexto['estudiante']))
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         consumido = CodigoQREntrega.objects.filter(
             pk=codigo.pk,
             usado_en__isnull=True,

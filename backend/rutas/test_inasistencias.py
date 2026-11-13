@@ -18,6 +18,15 @@ from usuarios.models import (
 )
 
 
+def _furgon_en_la_casa(ruta, estudiante):
+    """Con la regla de los 100 m, el conductor marca la subida o la ausencia estando en la casa del niño."""
+    from django.utils import timezone
+    Ruta.objects.filter(pk=ruta.pk).update(
+        ultima_latitud=estudiante.latitud, ultima_longitud=estudiante.longitud,
+        precision_gps_metros=5, ubicacion_actualizada_en=timezone.now(),
+    )
+
+
 class HoyChileTests(SimpleTestCase):
     def test_usa_la_fecha_de_chile_y_no_la_del_servidor_en_utc(self):
         # 02:00 UTC del 22 = 23:00 del 21 en Chile (UTC-3).
@@ -108,6 +117,7 @@ class InasistenciaApoderadoTests(APITestCase):
         self.assertIn('ida', avisos.get().mensaje)
 
     def abordar(self, estudiante):
+        _furgon_en_la_casa(self.ida, estudiante)
         # El escaneo de abordaje exige un QR firmado generado por el apoderado.
         self.client.force_authenticate(estudiante.apoderado.usuario)
         generado = self.client.post(
@@ -164,6 +174,7 @@ class InasistenciaApoderadoTests(APITestCase):
 
     def test_no_se_puede_avisar_si_el_conductor_ya_lo_marco_ausente(self):
         self.iniciar_ida()
+        _furgon_en_la_casa(self.ida, self.juan)
         self.client.post('/api/rutas/marcar-ausente/', {'ruta_id': self.ida.id, 'estudiante_id': self.juan.id}, format='json')
         respuesta = self.avisar(self.juan, self.apoderado_juan, tramo='ida')
         self.assertEqual(respuesta.status_code, 400)

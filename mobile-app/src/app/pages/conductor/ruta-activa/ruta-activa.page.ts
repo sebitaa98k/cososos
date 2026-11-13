@@ -35,7 +35,13 @@ import {
 
 import { NotificationService } from '../../../services/notification.service';
 import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service';
-import { Coordenada, trazadoRestante, ubicarEnTrazado } from '../../../utils/trazado.util';
+import {
+  Coordenada,
+  avanzarSobreTrazado,
+  distanciaMetros,
+  trazadoRestante,
+  ubicarEnTrazado
+} from '../../../utils/trazado.util';
 
 /** Distancia al trazado desde la que se considera que el furgón tomó otro camino. */
 const DESVIO_MAXIMO_METROS = 50;
@@ -45,6 +51,20 @@ const PRECISION_GPS_MAXIMA_METROS = 40;
 const ESPERA_ENTRE_RECALCULOS_MS = 15000;
 /** Cuánto se espera la ubicación antes de dibujar el mapa al abrir la pantalla. */
 const ESPERA_UBICACION_MS = 3000;
+
+// Simulador de ruta (solo en modo demostración).
+/** Cada cuánto avanza el furgón simulado. */
+const PASO_SIMULACION_MS = 500;
+/** Velocidad a x1: 10 m/s, unos 36 km/h. */
+const VELOCIDAD_SIMULACION_MS = 10;
+/** A esta distancia de una parada, el furgón simulado se detiene en ella. */
+const LLEGADA_PARADA_METROS = 25;
+/** Cada cuánto se envía la posición simulada al servidor. */
+const ENVIO_SIMULACION_MS = 3000;
+/** Precisión con que se informa la posición simulada: es exacta. */
+const PRECISION_SIMULADA_METROS = 5;
+/** Cada cuánto se envía la posición al servidor, aunque el furgón no se mueva. */
+const INTERVALO_ENVIO_POSICION_MS = 10000;
 
 addIcons({
   menuOutline,
@@ -108,6 +128,8 @@ interface RutaConductor {
   origen_recalculo_latitud?: number | null;
   origen_recalculo_longitud?: number | null;
   sentido: 'hacia_colegio' | 'desde_colegio';
+  /** Solo en modo demostración: el recorrido se simula sin moverse. */
+  simulacion_activa?: boolean;
   colegio_nombre?: string;
   sede_nombre?: string;
   furgon_patente?: string;
@@ -180,7 +202,15 @@ export class RutaActivaPage implements OnDestroy {
   private marcadorFurgon?: L.Marker;
   private gpsWatchId?: number;
   private ultimoEnvioGpsMs = 0;
+  /** Reenvía la posición aunque el furgón no se mueva: el servidor la usa para la regla de los 100 m. */
+  private envioPeriodicoTimer: ReturnType<typeof setInterval> | null = null;
   private ultimaPosicionGps?: { latitud: number; longitud: number; precision?: number };
+  /** Simulador: el furgón avanza solo por la línea y se detiene en cada parada. */
+  simulando = false;
+  velocidadSimulacion = 1;
+  readonly velocidadesSimulacion = [1, 5, 10];
+  private simulacionTimer: ReturnType<typeof setInterval> | null = null;
+  private ultimoEnvioSimuladoMs = 0;
   /** Consulta periódica de la ruta: avisos de inasistencia y cambios de orden. */
   private consultaRutaTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -252,6 +282,7 @@ export class RutaActivaPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pausarSimulacion();
     this.detenerTimer();
     this.detenerSeguimientoGps();
     this.detenerConsultaRuta();
@@ -259,6 +290,7 @@ export class RutaActivaPage implements OnDestroy {
   }
 
   ionViewWillLeave(): void {
+    this.pausarSimulacion();
     this.detenerTimer();
     this.detenerSeguimientoGps();
     this.detenerConsultaRuta();
@@ -304,7 +336,11 @@ export class RutaActivaPage implements OnDestroy {
         this.cdr.detectChanges();
         if (this.rutaIniciada) {
           // Así la línea parte en el furgón desde el primer dibujo, sin el salto al recargar.
-          void this.esperarUbicacion().then(() => this.mostrarMapaRuta());
+          void this.esperarUbicacion().then(() => {
+            // El servidor conoce la posición desde el primer momento, no recién al moverse.
+            this.publicarPosicion(true);
+            this.mostrarMapaRuta();
+          });
         }
       },
       error: err => {
@@ -420,6 +456,7 @@ export class RutaActivaPage implements OnDestroy {
    * Si no llega a tiempo se dibuja igual y la línea se corrige cuando llegue.
    */
   private esperarUbicacion(): Promise<void> {
+    // También en la simulación: el furgón simulado parte desde donde está el teléfono.
     if (this.ultimaPosicionGps || !navigator.geolocation) return Promise.resolve();
     return new Promise(resolve => {
       navigator.geolocation.getCurrentPosition(
@@ -943,6 +980,7 @@ export class RutaActivaPage implements OnDestroy {
 
     this.gpsWatchId = navigator.geolocation.watchPosition(
       posicion => {
+        if (this.simulacionDisponible) return;
         this.ultimaPosicionGps = {
           latitud: posicion.coords.latitude,
           longitud: posicion.coords.longitude,
@@ -950,21 +988,7 @@ export class RutaActivaPage implements OnDestroy {
         };
         this.actualizarMarcadorFurgon(false);
         this.seguirTrazado();
-
-        const ahora = Date.now();
-        if (!this.ruta?.id || ahora - this.ultimoEnvioGpsMs < 10000) {
-          return;
-        }
-        this.ultimoEnvioGpsMs = ahora;
-        this.notificationService.actualizarUbicacionRuta(
-          this.ruta.id,
-          this.ultimaPosicionGps.latitud,
-          this.ultimaPosicionGps.longitud,
-          this.ultimaPosicionGps.precision
-        ).subscribe({
-          // El orden según la nueva posición lo recoge la consulta periódica de la ruta.
-          error: err => console.error('No se pudo publicar la ubicación GPS:', err)
-        });
+        this.publicarPosicion();
       },
       error => {
         console.error('No se pudo leer la ubicación GPS:', error);
@@ -972,6 +996,25 @@ export class RutaActivaPage implements OnDestroy {
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );
+    this.envioPeriodicoTimer = setInterval(() => this.publicarPosicion(true), INTERVALO_ENVIO_POSICION_MS);
+  }
+
+  /**
+   * Envía la posición del furgón al servidor, como máximo cada INTERVALO_ENVIO_POSICION_MS.
+   * `periodico`: el reenvío del temporizador, aunque el furgón no se haya movido.
+   * En la simulación la posición es exacta, aunque el punto de partida viniera de un GPS impreciso.
+   */
+  private publicarPosicion(periodico = false): void {
+    const gps = this.ultimaPosicionGps;
+    const ahora = Date.now();
+    if (!this.ruta?.id || !gps) return;
+    if (!periodico && ahora - this.ultimoEnvioGpsMs < INTERVALO_ENVIO_POSICION_MS) return;
+    this.ultimoEnvioGpsMs = ahora;
+    const precision = this.simulacionDisponible ? PRECISION_SIMULADA_METROS : gps.precision;
+    this.notificationService.actualizarUbicacionRuta(this.ruta.id, gps.latitud, gps.longitud, precision).subscribe({
+      // El orden según la nueva posición lo recoge la consulta periódica de la ruta.
+      error: err => console.error('No se pudo publicar la ubicación GPS:', err)
+    });
   }
 
   private detenerSeguimientoGps(): void {
@@ -980,6 +1023,8 @@ export class RutaActivaPage implements OnDestroy {
     }
     this.gpsWatchId = undefined;
     this.ultimoEnvioGpsMs = 0;
+    if (this.envioPeriodicoTimer) clearInterval(this.envioPeriodicoTimer);
+    this.envioPeriodicoTimer = null;
   }
 
   private actualizarMarcadorFurgon(centrar: boolean): void {
@@ -1059,6 +1104,96 @@ export class RutaActivaPage implements OnDestroy {
         this.trazadoSinGps = false;
         console.error('No se pudo recalcular el trazado:', err);
       }
+    });
+  }
+
+  // ===============================================
+  // SIMULADOR DE RUTA (solo en modo demostración)
+  // ===============================================
+
+  /** El administrador activó la simulación de esta ruta y el recorrido está en curso. */
+  get simulacionDisponible(): boolean {
+    return !!this.ruta?.simulacion_activa && this.rutaIniciada;
+  }
+
+  alternarSimulacion(): void {
+    if (this.simulando) {
+      this.pausarSimulacion();
+      return;
+    }
+    const parada = this.paradaEnLaQueEsta();
+    if (parada) {
+      this.lanzarToast(`Estás en ${parada}. Marca la subida o la entrega antes de seguir.`, 'warning');
+      return;
+    }
+    this.simulando = true;
+    this.simulacionTimer = setInterval(() => this.avanzarSimulacion(), PASO_SIMULACION_MS);
+  }
+
+  cambiarVelocidadSimulacion(velocidad: number): void {
+    this.velocidadSimulacion = velocidad;
+  }
+
+  private pausarSimulacion(): void {
+    if (this.simulacionTimer) clearInterval(this.simulacionTimer);
+    this.simulacionTimer = null;
+    this.simulando = false;
+  }
+
+  /** Nombre de la parada donde está detenido el furgón simulado, o null si va entre paradas. */
+  private paradaEnLaQueEsta(): string | null {
+    const gps = this.ultimaPosicionGps;
+    const siguiente = this.destinosTrazado[0];
+    if (!gps || !siguiente) return null;
+    const distancia = distanciaMetros([gps.latitud, gps.longitud], [siguiente.latitud, siguiente.longitud]);
+    if (distancia > LLEGADA_PARADA_METROS) return null;
+    return this.paradaActual ? `la casa de ${this.paradaActual.estudiante}` : this.destinoNombre;
+  }
+
+  private avanzarSimulacion(): void {
+    // Mientras el mapa se redibuja no hay trazado: se espera al siguiente paso.
+    if (!this.mapa || this.trazadoCompleto.length < 2) return;
+
+    const gps = this.ultimaPosicionGps;
+    const ubicacion = gps ? ubicarEnTrazado(this.trazadoCompleto, [gps.latitud, gps.longitud], this.indiceTrazado) : null;
+    const desde: Coordenada = ubicacion ? ubicacion.punto : this.trazadoCompleto[0];
+    const paso = VELOCIDAD_SIMULACION_MS * this.velocidadSimulacion * (PASO_SIMULACION_MS / 1000);
+
+    let punto: Coordenada;
+    let llego = false;
+    const siguiente = this.destinosTrazado[0];
+    if (siguiente && distanciaMetros(desde, [siguiente.latitud, siguiente.longitud]) <= Math.max(paso, LLEGADA_PARADA_METROS)) {
+      // Llega a la parada: se ubica en ella y se detiene hasta que el conductor la resuelva.
+      punto = [siguiente.latitud, siguiente.longitud];
+      llego = true;
+    } else {
+      const avance = avanzarSobreTrazado(this.trazadoCompleto, ubicacion?.indice ?? 0, desde, paso);
+      punto = avance.punto;
+      llego = avance.alFinal;
+    }
+
+    this.ultimaPosicionGps = { latitud: punto[0], longitud: punto[1], precision: 5 };
+    this.actualizarMarcadorFurgon(false);
+    this.seguirTrazado();
+    this.publicarPosicionSimulada(llego);
+
+    if (llego) {
+      this.pausarSimulacion();
+      const parada = this.paradaEnLaQueEsta() || this.destinoNombre;
+      this.lanzarToast(`Llegaste a ${parada}. Marca la subida o la entrega y presiona ▶ para seguir.`, 'success');
+    }
+    this.cdr.detectChanges();
+  }
+
+  /** La posición simulada se publica como si fuera el GPS: así la ven el apoderado y el panel. */
+  private publicarPosicionSimulada(forzar: boolean): void {
+    const gps = this.ultimaPosicionGps;
+    const ahora = Date.now();
+    if (!this.ruta?.id || !gps || (!forzar && ahora - this.ultimoEnvioSimuladoMs < ENVIO_SIMULACION_MS)) return;
+    this.ultimoEnvioSimuladoMs = ahora;
+    this.ultimoEnvioGpsMs = ahora;
+    this.notificationService.actualizarUbicacionRuta(this.ruta.id, gps.latitud, gps.longitud, PRECISION_SIMULADA_METROS).subscribe({
+      error: err => console.error('No se pudo publicar la posición simulada:', err)
     });
   }
 

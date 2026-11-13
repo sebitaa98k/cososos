@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, cambioPasswordGuard, invitadoGuard, terminosGuard } from './guards/auth.guard';
+import { accionFacialGuard } from './guards/accion-facial.guard';
 
 export const routes: Routes = [
   // =========================
@@ -186,7 +187,7 @@ export const routes: Routes = [
 
   {
     path: 'conductor/escaneo-facial',
-    canActivate: [authGuard],
+    canActivate: [authGuard, accionFacialGuard],
     data: { rol: 'conductor' },
     loadComponent: () =>
       import('./pages/conductor/escaneo-facial/escaneo-facial.page')

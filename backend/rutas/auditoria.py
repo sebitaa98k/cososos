@@ -38,6 +38,7 @@ def _datos_de_ruta(ruta):
         'conductor_nombre': conductor or ruta.conductor or '',
         'furgon_patente': ruta.furgon.patente if ruta.furgon_id else '',
         'hora_programada': ruta.hora_programada,
+        'simulado': ruta.simulacion_activa,
         'estudiantes': [
             {'id': estudiante.id, 'nombre': _nombre_estudiante(estudiante)}
             for estudiante in ruta.estudiantes.all()

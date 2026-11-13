@@ -170,7 +170,12 @@
                 </td>
                 <td>{{ recorrido.iniciado_en ? (recorrido.iniciado_en | date:'dd/MM/yyyy HH:mm') : 'Sin iniciar' }}</td>
                 <td>{{ recorrido.finalizado_en ? (recorrido.finalizado_en | date:'HH:mm') : '—' }}</td>
-                <td class="font-bold">{{ recorrido.nombre_ruta }}</td>
+                <td class="font-bold">
+                  {{ recorrido.nombre_ruta }}
+                  @if (recorrido.simulado) {
+                    <span class="etiqueta neutra">Simulado</span>
+                  }
+                </td>
                 <td>{{ textoSentido(recorrido) }}</td>
                 @if (variosColegios) {
                   <td>{{ recorrido.colegio_nombre }}</td>

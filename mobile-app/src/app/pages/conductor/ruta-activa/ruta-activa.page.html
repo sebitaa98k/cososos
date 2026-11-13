@@ -68,7 +68,15 @@
     ================================== -->
     @if (rutaIniciada) {
       <section class="map-card real-map-card">
-        <div id="mapa-ruta-conductor" class="leaflet-route-map"></div>
+        <!-- El botón va anclado al mapa, sobre los créditos de OpenStreetMap. -->
+        <div class="mapa-contenedor">
+          <div id="mapa-ruta-conductor" class="leaflet-route-map"></div>
+
+          <button class="map-button" type="button" (click)="centrarUbicacion()">
+            <ion-icon name="locate-outline"></ion-icon>
+            Mi ubicación
+          </button>
+        </div>
 
         <div class="route-metrics">
           @if (distanciaRutaKm !== undefined) {
@@ -79,10 +87,25 @@
           }
         </div>
 
-        <button class="map-button" type="button" (click)="centrarUbicacion()">
-          <ion-icon name="locate-outline"></ion-icon>
-          Mi ubicación
-        </button>
+        @if (simulacionDisponible) {
+          <div class="simulador" role="group" aria-label="Simulador de ruta">
+            <div class="simulador-info">
+              <span class="simulador-etiqueta">Simulación</span>
+              <span class="simulador-ayuda">{{ simulando ? 'Avanzando…' : 'Presiona ▶ para avanzar' }}</span>
+            </div>
+            <div class="simulador-controles">
+              <button type="button" class="simulador-play" (click)="alternarSimulacion()"
+                [attr.aria-label]="simulando ? 'Pausar simulación' : 'Avanzar simulación'">
+                {{ simulando ? '⏸' : '▶' }}
+              </button>
+              @for (velocidad of velocidadesSimulacion; track velocidad) {
+                <button type="button" class="simulador-velocidad" [class.activa]="velocidad === velocidadSimulacion"
+                  [attr.aria-pressed]="velocidad === velocidadSimulacion"
+                  (click)="cambiarVelocidadSimulacion(velocidad)">x{{ velocidad }}</button>
+              }
+            </div>
+          </div>
+        }
       </section>
     } @else {
       <section class="map-locked-card">

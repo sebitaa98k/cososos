@@ -1098,3 +1098,91 @@
 .stop-status.oculto {
   display: none;
 }
+
+/* =========================================
+   SIMULADOR DE RUTA (solo en modo demostración)
+   Barra propia bajo el mapa: no tapa los créditos del mapa ni los kilómetros.
+   ========================================= */
+
+.simulador {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ddd6fe;
+  border-radius: 16px;
+  background: #f5f3ff;
+}
+
+.simulador-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.simulador-etiqueta {
+  color: #5b21b6 !important;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.simulador-ayuda {
+  color: #6b7280 !important;
+  font-size: 11px;
+}
+
+.simulador-controles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.simulador-play,
+.simulador-velocidad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.simulador-play {
+  width: 40px;
+  height: 36px;
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+  font-size: 15px;
+}
+
+.simulador-velocidad {
+  min-width: 38px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #c4b5fd;
+  background: #ffffff !important;
+  color: #5b21b6 !important;
+  font-size: 12px;
+
+  &.activa {
+    border-color: #5b21b6;
+    background: #5b21b6 !important;
+    color: #ffffff !important;
+  }
+}
+
+.mapa-contenedor {
+  position: relative;
+
+  .map-button {
+    z-index: 500;
+    bottom: 26px;
+  }
+}

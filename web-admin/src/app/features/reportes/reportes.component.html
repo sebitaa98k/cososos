@@ -15,6 +15,10 @@
       Hasta
       <input type="date" name="hasta" [(ngModel)]="hasta" />
     </label>
+    <label class="check">
+      <input type="checkbox" name="incluirSimulados" [(ngModel)]="incluirSimulados" />
+      Incluir recorridos simulados
+    </label>
     <button type="submit" class="rs-btn rs-btn--primary" [disabled]="cargando">
       {{ cargando ? 'Generando...' : 'Generar' }}
     </button>

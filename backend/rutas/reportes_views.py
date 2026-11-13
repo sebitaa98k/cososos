@@ -83,6 +83,10 @@ class ReporteRecorridosView(APIView):
             RecorridoRuta.objects.select_related('colegio').prefetch_related('eventos')
             .filter(finalizado_en__isnull=False, creado_en__gte=inicio, creado_en__lt=fin)
         )
+        # Los recorridos simulados (presentación) no cuentan, salvo que se pidan.
+        incluir_simulados = request.query_params.get('incluir_simulados') in ('1', 'true')
+        if not incluir_simulados:
+            recorridos = recorridos.exclude(simulado=True)
         colegio_id = get_colegio_id_for_request(request)
         colegio_nombre = 'Todos los colegios'
         if colegio_id:
@@ -132,6 +136,7 @@ class ReporteRecorridosView(APIView):
             'hasta': hasta,
             'colegio_nombre': colegio_nombre,
             'tolerancia_atraso_minutos': TOLERANCIA_ATRASO_MINUTOS,
+            'incluye_simulados': incluir_simulados,
             'resumen': _indicadores(general),
             'por_ruta': filas(por_ruta, etiquetas_ruta),
             'por_conductor': filas(por_conductor, etiquetas_conductor),

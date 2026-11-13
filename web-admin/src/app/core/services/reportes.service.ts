@@ -28,6 +28,7 @@ export interface ReporteRecorridos {
   hasta: string;
   colegio_nombre: string;
   tolerancia_atraso_minutos: number;
+  incluye_simulados: boolean;
   resumen: IndicadoresReporte;
   por_ruta: FilaReporte[];
   por_conductor: FilaReporte[];
@@ -40,8 +41,9 @@ export class ReportesService {
 
   constructor(private http: HttpClient) {}
 
-  getReporte(desde: string, hasta: string): Observable<ReporteRecorridos> {
+  getReporte(desde: string, hasta: string, incluirSimulados = false): Observable<ReporteRecorridos> {
     let params = new HttpParams();
+    if (incluirSimulados) params = params.set('incluir_simulados', '1');
     if (desde) params = params.set('desde', desde);
     if (hasta) params = params.set('hasta', hasta);
     return this.http.get<ReporteRecorridos>(this.apiUrl, { params });

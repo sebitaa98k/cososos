@@ -4,6 +4,7 @@ from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from usuarios.models import (
+    CodigoQREntrega,
     Colegio,
     Estudiante,
     Furgon,
@@ -16,6 +17,17 @@ from usuarios.models import (
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+
+
+def _furgon_en_la_casa(ruta, estudiante):
+    """Con la regla de los 100 m, el conductor marca la subida o la ausencia estando en la casa del niño."""
+    from django.utils import timezone
+    Ruta.objects.filter(pk=ruta.pk).update(
+        ultima_latitud=estudiante.latitud, ultima_longitud=estudiante.longitud,
+        precision_gps_metros=5, ubicacion_actualizada_en=timezone.now(),
+    )
+
+
 class AbordajeRecorridoIdaTests(APITestCase):
     """Ida con 3 estudiantes en orden: Juan, Pepito y Felipe."""
 
@@ -64,7 +76,9 @@ class AbordajeRecorridoIdaTests(APITestCase):
             latitud=latitud, longitud=longitud, ubicacion_confirmada=True,
         )
 
-    def escanear_qr(self, estudiante):
+    def escanear_qr(self, estudiante, mover_furgon=True):
+        if mover_furgon:
+            _furgon_en_la_casa(self.ruta, estudiante)
         self.client.force_authenticate(estudiante.apoderado.usuario)
         generado = self.client.post(
             '/api/rutas/generar-qr-entrega/',
@@ -96,19 +110,17 @@ class AbordajeRecorridoIdaTests(APITestCase):
         aviso = Notificacion.objects.get(estudiante=self.juan, tipo='estudiante_abordo')
         self.assertIn('en su domicilio', aviso.mensaje)
 
-    def test_abordaje_fuera_de_orden_se_acepta_y_avisa_fuera_de_domicilio(self):
+    def test_no_se_sube_a_un_nino_lejos_de_su_casa(self):
+        # Regla de los 100 m: con el furgón en la casa de Juan no se puede subir a Felipe.
         self.abordar(self.juan)
-        abordaje = self.abordar(self.felipe)
+        respuesta = self.escanear_qr(self.felipe, mover_furgon=False)
 
-        self.assertTrue(abordaje['fuera_de_domicilio'])
-        # Felipe ya subió: su casa sale del recorrido y el siguiente sigue siendo Pepito.
-        self.assertEqual(abordaje['siguiente_parada']['estudiante_id'], self.pepito.id)
-        aviso = Notificacion.objects.get(estudiante=self.felipe, tipo='estudiante_abordo')
-        self.assertIn('fuera de su domicilio', aviso.mensaje)
-
-        paradas = {p['estudiante_id']: p for p in self.client.get('/api/rutas/mi-ruta/').data['paradas']}
-        self.assertEqual(paradas[self.felipe.id]['estado'], 'completada')
-        self.assertEqual(paradas[self.pepito.id]['estado'], 'pendiente')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('casa de Felipe Test', respuesta.data['message'])
+        self.assertFalse(self.ruta.estudiantes_abordados.filter(pk=self.felipe.pk).exists())
+        self.assertFalse(Notificacion.objects.filter(estudiante=self.felipe, tipo='estudiante_abordo').exists())
+        # El QR no se gasta: el apoderado puede usarlo cuando el furgón llegue a su casa.
+        self.assertFalse(CodigoQREntrega.objects.filter(estudiante=self.felipe, usado_en__isnull=False).exists())
 
     def test_ultimo_abordaje_indica_que_va_al_colegio(self):
         self.abordar(self.juan)
@@ -129,6 +141,7 @@ class AbordajeRecorridoIdaTests(APITestCase):
 
     def test_marcar_ausente_salta_la_parada_y_avisa_al_apoderado(self):
         self.abordar(self.juan)
+        _furgon_en_la_casa(self.ruta, self.pepito)
         respuesta = self.client.post(
             '/api/rutas/marcar-ausente/',
             {'ruta_id': self.ruta.id, 'estudiante_id': self.pepito.id},
@@ -142,6 +155,7 @@ class AbordajeRecorridoIdaTests(APITestCase):
         self.assertEqual(paradas[self.pepito.id]['estado'], 'ausente')
 
     def test_ausente_que_luego_sube_queda_como_abordo_fuera_de_domicilio(self):
+        _furgon_en_la_casa(self.ruta, self.juan)
         self.client.post(
             '/api/rutas/marcar-ausente/',
             {'ruta_id': self.ruta.id, 'estudiante_id': self.juan.id},

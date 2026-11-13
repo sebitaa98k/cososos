@@ -98,6 +98,17 @@ export class RutasListaComponent implements OnInit {
     });
   }
 
+  /** Solo en modo demostración: el conductor podrá simular el recorrido de esta ruta. */
+  cambiarSimulacion(ruta: Ruta): void {
+    if (ruta.id === undefined) return;
+    const activar = !ruta.simulacion_activa;
+    if (activar && !confirm(`¿Activar la simulación de "${ruta.nombre}"? El conductor podrá recorrerla sin moverse, para la demostración.`)) return;
+    this.rutasService.cambiarSimulacion(ruta.id, activar).subscribe({
+      next: () => this.cargarRutas(),
+      error: error => alert(error?.error?.message || 'No fue posible cambiar la simulación.')
+    });
+  }
+
   abrirMapa(ruta: Ruta): void {
     this.rutaSeleccionada.set(ruta);
     this.mostrarMapa.set(true);

@@ -57,3 +57,37 @@ export function ubicarEnTrazado(trazado: Coordenada[], posicion: Coordenada, des
 export function trazadoRestante(trazado: Coordenada[], posicion: PosicionEnTrazado): Coordenada[] {
   return [posicion.punto, ...trazado.slice(posicion.indice + 1)];
 }
+
+/** Distancia aproximada en metros entre dos puntos cercanos. */
+export function distanciaMetros(a: Coordenada, b: Coordenada): number {
+  const [x, y] = enMetros(b, a);
+  return Math.hypot(x, y);
+}
+
+export interface Avance {
+  punto: Coordenada;
+  indice: number;
+  /** Se llegó al final del trazado. */
+  alFinal: boolean;
+}
+
+/** Avanza `metros` por el trazado desde `punto`, que está en el tramo `indice`. Lo usa el simulador de ruta. */
+export function avanzarSobreTrazado(trazado: Coordenada[], indice: number, punto: Coordenada, metros: number): Avance {
+  let actual = punto;
+  let restante = metros;
+  for (let i = Math.max(0, indice); i < trazado.length - 1; i++) {
+    const fin = trazado[i + 1];
+    const largo = distanciaMetros(actual, fin);
+    if (largo >= restante) {
+      const t = largo === 0 ? 0 : restante / largo;
+      return {
+        punto: [actual[0] + t * (fin[0] - actual[0]), actual[1] + t * (fin[1] - actual[1])],
+        indice: i,
+        alFinal: false
+      };
+    }
+    restante -= largo;
+    actual = fin;
+  }
+  return { punto: trazado[trazado.length - 1], indice: Math.max(0, trazado.length - 2), alFinal: true };
+}

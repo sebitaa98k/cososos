@@ -40,6 +40,7 @@ export interface RecorridoAuditoria {
   finalizado_en: string | null;
   creado_en: string;
   minutos_atraso: number | null;
+  simulado: boolean;
   atrasado: boolean;
   estado: 'finalizado' | 'en_curso' | 'sin_iniciar';
   alumnos: AlumnoAuditoria[];

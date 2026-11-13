@@ -19,6 +19,7 @@ export class ReportesComponent implements OnInit {
   cargando = false;
   exportando = false;
   error = '';
+  incluirSimulados = false;
 
   readonly textoPuntualidad = textoPuntualidad;
   readonly textoAtraso = textoAtraso;
@@ -38,7 +39,7 @@ export class ReportesComponent implements OnInit {
   generar(): void {
     this.cargando = true;
     this.error = '';
-    this.reportesService.getReporte(this.desde, this.hasta).subscribe({
+    this.reportesService.getReporte(this.desde, this.hasta, this.incluirSimulados).subscribe({
       next: (reporte) => {
         this.reporte = reporte;
         this.desde = reporte.desde;

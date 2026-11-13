@@ -582,6 +582,8 @@ class Ruta(models.Model):
     ultima_longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     precision_gps_metros = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     ubicacion_actualizada_en = models.DateTimeField(null=True, blank=True)
+    # Solo en modo demostración: el administrador permite que el conductor simule el recorrido.
+    simulacion_activa = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -730,6 +732,8 @@ class RecorridoRuta(models.Model):
     furgon_patente = models.CharField(max_length=20, blank=True, default='')
     hora_programada = models.TimeField(null=True, blank=True)
     minutos_atraso = models.IntegerField(null=True, blank=True)
+    # Recorrido hecho con el simulador: no cuenta en los reportes salvo que se pida.
+    simulado = models.BooleanField(default=False)
     estudiantes = models.JSONField(default=list, blank=True)
     iniciado_en = models.DateTimeField(null=True, blank=True)
     finalizado_en = models.DateTimeField(null=True, blank=True)

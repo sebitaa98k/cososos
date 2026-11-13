@@ -4,6 +4,8 @@ const http = require('http');
 // La búsqueda de direcciones se resuelve en Django (/api/geo/coincidencias/).
 const PORT = 3000;
 const OSRM_BASE_URL = 'http://router.project-osrm.org/route/v1/driving';
+// Si OSRM no responde en este plazo, se cancela la consulta y los mapas siguen sin la línea por calles.
+const TIEMPO_MAXIMO_OSRM_MS = 8000;
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -52,8 +54,19 @@ const server = http.createServer(async (req, res) => {
       }
 
       const osrmUrl = `${OSRM_BASE_URL}/${coordenadas}?overview=full&geometries=geojson&steps=false`;
-      const response = await fetch(osrmUrl);
-      const data = await response.json();
+      let data;
+      try {
+        const response = await fetch(osrmUrl, { signal: AbortSignal.timeout(TIEMPO_MAXIMO_OSRM_MS) });
+        data = await response.json();
+      } catch (error) {
+        const sinRespuesta = error.name === 'TimeoutError' || error.name === 'AbortError';
+        res.writeHead(sinRespuesta ? 504 : 502);
+        return res.end(JSON.stringify({
+          error: sinRespuesta
+            ? 'El servicio de rutas no respondió a tiempo'
+            : 'No se pudo consultar el servicio de rutas'
+        }));
+      }
 
       if (!data.routes || !data.routes.length) {
         res.writeHead(404);

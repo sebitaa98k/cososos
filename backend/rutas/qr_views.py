@@ -24,6 +24,7 @@ from .abordaje import (
     ruta_iniciada_del_estudiante,
 )
 from .comun import obtener_conductor_autenticado
+from .ubicacion import lugar_de_entrega, lugar_de_subida, verificar_en_el_punto
 
 
 QR_SALT = 'rutas-seguras-entrega-v1'
@@ -184,6 +185,11 @@ class RutaEscanearQRView(APIView):
                 {'message': 'En la vuelta, si falla la biometría, la subida se valida con el QR del inspector.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Antes de gastar el QR: una vez consumido no se puede volver a usar.
+        try:
+            verificar_en_el_punto(ruta, lugar_de_subida(ruta, estudiante))
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         consumido = CodigoQREntrega.objects.filter(
             pk=codigo.pk,
@@ -195,7 +201,10 @@ class RutaEscanearQRView(APIView):
                 {'message': 'El codigo QR ya fue utilizado o ha expirado.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        abordaje = registrar_abordaje(ruta, estudiante, metodo='qr')
+        try:
+            abordaje = registrar_abordaje(ruta, estudiante, metodo='qr')
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         notificacion = abordaje.pop('notificacion', None)
 
         return Response({
@@ -374,6 +383,12 @@ class RutaConfirmarEntregaMultipleView(APIView):
         if abordaje_autorizado:
             if ruta.estudiantes_abordados.filter(id__in=estudiante_ids).exists():
                 return Response({'message': 'Uno o más estudiantes ya subieron al furgón.'}, status=409)
+            # Antes de gastar el QR: una vez consumido no se puede volver a usar.
+            try:
+                for estudiante in seleccionados:
+                    verificar_en_el_punto(ruta, lugar_de_subida(ruta, estudiante))
+            except ValueError as exc:
+                return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             consumido = CodigoQREntrega.objects.filter(
                 pk=codigo.pk, usado_en__isnull=True, expira_en__gt=timezone.now()
             ).update(usado_en=timezone.now())
@@ -406,6 +421,11 @@ class RutaConfirmarEntregaMultipleView(APIView):
             )
         if ruta.estudiantes_entregados.filter(id__in=estudiante_ids).exists():
             return Response({'message': 'Uno o más estudiantes ya fueron entregados.'}, status=400)
+        try:
+            for estudiante in seleccionados:
+                verificar_en_el_punto(ruta, lugar_de_entrega(ruta, estudiante, es_institucional))
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         if ruta.sentido == 'desde_colegio' and not es_institucional:
             try:
                 estudiante_ids = ordenar_entrega_vuelta(ruta, estudiante_ids)

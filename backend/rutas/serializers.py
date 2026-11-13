@@ -1,4 +1,5 @@
 """Rutas, sus paradas y el trazado del recorrido."""
+from django.conf import settings
 from rest_framework import serializers
 
 from usuarios.autorizaciones import inspectores_de, personas_autorizadas_a_mostrar
@@ -24,6 +25,8 @@ class RutaSerializer(serializers.ModelSerializer):
     paradas = serializers.SerializerMethodField()
     puntos_recorrido = serializers.SerializerMethodField()
     puntos_trazado = serializers.SerializerMethodField()
+    simulacion_activa = serializers.SerializerMethodField()
+    modo_demostracion = serializers.SerializerMethodField()
     estudiantes = serializers.PrimaryKeyRelatedField(
         queryset=Estudiante.objects.select_related('colegio', 'sede').all(),
         many=True,
@@ -44,7 +47,7 @@ class RutaSerializer(serializers.ModelSerializer):
             'estado', 'hora_programada', 'reparto_iniciado_en',
             'origen_recalculo_latitud', 'origen_recalculo_longitud', 'iniciada_en', 'finalizada_en',
             'ultima_latitud', 'ultima_longitud', 'precision_gps_metros',
-            'ubicacion_actualizada_en', 'created_at'
+            'ubicacion_actualizada_en', 'simulacion_activa', 'modo_demostracion', 'created_at'
         ]
         read_only_fields = [
             'id', 'iniciada_en', 'finalizada_en', 'created_at',
@@ -54,6 +57,13 @@ class RutaSerializer(serializers.ModelSerializer):
             'origen_latitud', 'origen_longitud',
             'destino_latitud', 'destino_longitud',
         ]
+
+    def get_simulacion_activa(self, obj):
+        """Fuera del modo demostración nunca hay simulación, aunque la ruta haya quedado marcada."""
+        return bool(settings.MODO_DEMOSTRACION and obj.simulacion_activa)
+
+    def get_modo_demostracion(self, obj):
+        return settings.MODO_DEMOSTRACION
 
     def get_conductor(self, obj):
         return self.get_conductor_nombre(obj) or obj.conductor

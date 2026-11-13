@@ -96,6 +96,7 @@ def _datos_recorrido(recorrido):
         'finalizado_en': recorrido.finalizado_en,
         'creado_en': recorrido.creado_en,
         'minutos_atraso': recorrido.minutos_atraso,
+        'simulado': recorrido.simulado,
         'atrasado': (recorrido.minutos_atraso or 0) > TOLERANCIA_ATRASO_MINUTOS,
         'estado': estado,
         'alumnos': _alumnos(recorrido, eventos),

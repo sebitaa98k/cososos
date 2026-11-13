@@ -74,6 +74,7 @@ from rutas.gestion_views import (
     RutaNoRecibidoView,
     RutaApoderadoDisponibleView,
     RutaActualizarUbicacionView,
+    RutaSimulacionView,
 )
 from usuarios.views import DashboardStatsView
 from vehiculos.views import FurgonDetailView, FurgonListCreateView
@@ -129,6 +130,7 @@ urlpatterns = [
     path('api/furgones/<int:pk>/', FurgonDetailView.as_view(), name='furgon-detail'),
     path('api/rutas-admin/', RutaListCreateView.as_view(), name='rutas-admin-list-create'),
     path('api/rutas-admin/<int:pk>/', RutaDetailView.as_view(), name='rutas-admin-detail'),
+    path('api/rutas-admin/<int:pk>/simulacion/', RutaSimulacionView.as_view(), name='rutas-admin-simulacion'),
 
     # Notificaciones & FCM
     path('api/notificaciones/fcm-token/', RegistrarFCMTokenView.as_view(), name='fcm-token-register'),

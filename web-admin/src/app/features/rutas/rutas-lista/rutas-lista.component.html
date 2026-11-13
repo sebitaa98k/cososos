@@ -38,6 +38,9 @@
               [class]="'status-badge rs-badge rs-badge--compact ' + ruta.estado + (ruta.estado === 'activa' ? ' rs-badge--success' : '')">
               {{ ruta.estado === 'en_ruta' ? 'En ruta' : ruta.estado === 'finalizada' ? 'Finalizada' : ruta.estado === 'activa' ? 'Activa' : 'Inactiva' }}
             </span>
+            @if (ruta.simulacion_activa) {
+              <span class="simulacion-badge">Simulación activa</span>
+            }
           </td>
           <td>
             <button class="action-btn" (click)="editarRuta(ruta.id)">Editar</button>
@@ -47,6 +50,11 @@
             }
             @if (ruta.estado === 'en_ruta') {
               <button class="action-btn operation-btn finish" (click)="finalizarRuta(ruta)">Finalizar</button>
+            }
+            @if (ruta.modo_demostracion && (ruta.estado !== 'finalizada' || ruta.simulacion_activa)) {
+              <button class="action-btn operation-btn simulacion" (click)="cambiarSimulacion(ruta)">
+                {{ ruta.simulacion_activa ? 'Desactivar simulación' : 'Activar simulación' }}
+              </button>
             }
 
             <button

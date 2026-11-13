@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
@@ -7,7 +8,7 @@ from rest_framework.views import APIView
 
 from usuarios.asignaciones import sincronizar_conductor_de_estudiantes
 from usuarios.inasistencias import fecha_local, hoy_chile, ids_no_asisten
-from usuarios.models import Notificacion, Ruta
+from usuarios.models import Notificacion, RecorridoRuta, Ruta
 from usuarios.push_service import (
     crear_y_despachar_notificacion,
     notificar_apoderados_de_estudiantes,
@@ -29,6 +30,7 @@ from .abordaje import (
     registrar_llamada,
 )
 from .auditoria import registrar_evento, registrar_fin, registrar_inicio
+from .ubicacion import punto_de_la_casa, unir_detalle, verificar_en_el_punto
 
 
 def es_administrador_rutas(user):
@@ -307,6 +309,41 @@ class RutaDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class RutaSimulacionView(APIView):
+    """Activa o desactiva el simulador de una ruta. Solo existe en modo demostración."""
+
+    permission_classes = [IsAuthenticated]
+    # Misma búsqueda que el detalle: respeta el colegio del administrador.
+    get_object = RutaDetailView.get_object
+
+    def post(self, request, pk):
+        if not settings.MODO_DEMOSTRACION:
+            return Response(
+                {'message': 'El simulador solo está disponible en modo demostración.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not es_administrador_rutas(request.user):
+            return Response({'message': 'No tiene permisos para administrar rutas.'}, status=status.HTTP_403_FORBIDDEN)
+        ruta = self.get_object(request, pk)
+        activa = request.data.get('activa') is True
+        if activa and ruta.estado == 'finalizada':
+            return Response(
+                {'message': 'La ruta ya finalizó hoy. Reiníciala antes de simular un nuevo recorrido.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        ruta.simulacion_activa = activa
+        ruta.save(update_fields=['simulacion_activa', 'updated_at'])
+        recorrido = RecorridoRuta.objects.filter(ruta=ruta, finalizado_en__isnull=True).order_by('-id').first()
+        if recorrido and activa:
+            # Un recorrido en curso que pasa a simularse no cuenta como real.
+            recorrido.simulado = True
+            recorrido.save(update_fields=['simulado'])
+        return Response({
+            'message': 'Simulación activada.' if activa else 'Simulación desactivada.',
+            'ruta': RutaSerializer(ruta).data,
+        })
+
+
 class RutaIniciarView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -433,6 +470,11 @@ class RutaAvisarLlegadaView(APIView):
         ).exists()
         if ya_avisado:
             return Response({'message': f'Ya se había avisado la llegada de {nombre}.', 'ya_avisado': True})
+        # Solo se avisa la llegada estando en la casa del niño.
+        try:
+            nota_ubicacion = verificar_en_el_punto(ruta, punto_de_la_casa(estudiante))
+        except ValueError as exc:
+            return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         crear_y_despachar_notificacion(
             apoderado=estudiante.apoderado,
@@ -442,7 +484,10 @@ class RutaAvisarLlegadaView(APIView):
             estudiante=estudiante,
             ruta=ruta,
         )
-        registrar_evento(ruta, 'aviso_llegada', estudiante, detalle=estudiante.direccion_completa or '')
+        registrar_evento(
+            ruta, 'aviso_llegada', estudiante,
+            detalle=unir_detalle(estudiante.direccion_completa or '', nota_ubicacion),
+        )
         return Response({'message': f'Se avisó la llegada de {nombre}. Falta registrar su entrega.', 'ya_avisado': False})
 
 
@@ -655,8 +700,10 @@ class RutaFinalizarView(APIView):
 
         ruta.estado = 'finalizada'
         ruta.finalizada_en = timezone.now()
-        ruta.save(update_fields=['estado', 'finalizada_en', 'updated_at'])
+        # La simulación vale para un recorrido: se apaga al terminarlo.
+        ruta.simulacion_activa = False
         registrar_fin(ruta, ids_no_asisten(ruta))
+        ruta.save(update_fields=['estado', 'finalizada_en', 'simulacion_activa', 'updated_at'])
         sincronizar_conductor_de_estudiantes(
             ruta.estudiantes.values_list('id', flat=True)
         )

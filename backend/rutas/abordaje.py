@@ -18,6 +18,13 @@ from usuarios.optimizacion_rutas import estudiantes_en_orden
 from usuarios.push_service import crear_y_despachar_notificacion, notificar_receptores_del_estudiante
 
 from .auditoria import ROLES_DELEGADO, ROLES_RECEPTOR, registrar_evento, registrar_salida_vuelta
+from .ubicacion import (
+    lugar_de_entrega,
+    lugar_de_subida,
+    punto_de_la_casa,
+    unir_detalle,
+    verificar_en_el_punto,
+)
 
 METODOS = {
     'facial': 'reconocimiento facial',
@@ -93,6 +100,9 @@ def registrar_entrega(ruta, estudiante, receptor, metodo):
                 ordenar_entrega_vuelta(ruta, [estudiante.id])
             elif not ruta.estudiantes_no_recibidos.filter(pk=estudiante.pk).exists():
                 raise ValueError('El inspector solo recibe a quienes vuelven al colegio.')
+        nota_ubicacion = verificar_en_el_punto(
+            ruta, lugar_de_entrega(ruta, estudiante, autorizado['tipo'] == 'delegado_institucional'),
+        )
 
         ruta.estudiantes_entregados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
@@ -121,7 +131,7 @@ def registrar_entrega(ruta, estudiante, receptor, metodo):
             persona_nombre=registro.receptor_nombre,
             persona_rol=ROLES_RECEPTOR.get(registro.tipo_receptor, ''),
             persona_rut=registro.receptor_rut,
-            detalle=f'Destino: {destino}',
+            detalle=unir_detalle(f'Destino: {destino}', nota_ubicacion),
         )
 
     hora = timezone.localtime(registro.entregado_en).strftime('%H:%M')
@@ -231,9 +241,13 @@ def marcar_no_recibido(ruta, estudiante):
             raise ValueError('Solo se puede marcar al estudiante de la parada actual.')
         if not ruta.estudiantes_llamados.filter(pk=estudiante.pk).exists():
             raise ValueError('Primero debes llamar a su apoderado o persona autorizada.')
+        nota_ubicacion = verificar_en_el_punto(ruta, punto_de_la_casa(estudiante))
         ruta.estudiantes_no_recibidos.add(estudiante)
         ruta.estudiantes_llamados.remove(estudiante)
-        registrar_evento(ruta, 'no_recibido', estudiante, detalle='Nadie lo recibió en su casa: vuelve al colegio.')
+        registrar_evento(
+            ruta, 'no_recibido', estudiante,
+            detalle=unir_detalle('Nadie lo recibió en su casa: vuelve al colegio.', nota_ubicacion),
+        )
         destino = ruta.sede.nombre if ruta.sede_id else (ruta.colegio.nombre if ruta.colegio_id else 'el colegio')
     notificacion = crear_y_despachar_notificacion(
         apoderado=estudiante.apoderado,
@@ -458,6 +472,7 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
                     'notificacion': None,
                 }
             _exigir_antes_del_reparto(ruta)
+            nota_ubicacion = verificar_en_el_punto(ruta, lugar_de_subida(ruta, estudiante))
             ruta.estudiantes_abordados.add(estudiante)
             # Llegó atrasado después de marcarlo "No subió": vuelve a tener entrega pendiente.
             llego_atrasado = ruta.estudiantes_ausentes.filter(pk=estudiante.pk).exists()
@@ -466,7 +481,10 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
                 ruta.paradas_completadas.remove(estudiante)
             _registrar_auditoria_abordaje(
                 ruta, estudiante, metodo, delegado,
-                detalle='Subió después de haber sido marcado "No subió".' if llego_atrasado else '',
+                detalle=unir_detalle(
+                    'Subió después de haber sido marcado "No subió".' if llego_atrasado else '',
+                    nota_ubicacion,
+                ),
             )
             tenia_aviso = anular_por_abordaje(ruta, estudiante)
         if llego_atrasado:
@@ -511,6 +529,7 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
         # También es "fuera de domicilio" si se había marcado ausente y luego sube en otro punto.
         fuera_de_domicilio = esperado is None or esperado.id != estudiante.id
 
+        nota_ubicacion = verificar_en_el_punto(ruta, lugar_de_subida(ruta, estudiante))
         estaba_ausente = ruta.estudiantes_ausentes.filter(pk=estudiante.pk).exists()
         ruta.estudiantes_abordados.add(estudiante)
         ruta.paradas_completadas.add(estudiante)
@@ -519,7 +538,9 @@ def registrar_abordaje(ruta, estudiante, metodo='facial', delegado=None):
             detalle_subida = 'Subió después de haber sido marcado ausente.'
         else:
             detalle_subida = 'Subió fuera de su domicilio o de su turno.' if fuera_de_domicilio else ''
-        _registrar_auditoria_abordaje(ruta, estudiante, metodo, delegado, detalle=detalle_subida)
+        _registrar_auditoria_abordaje(
+            ruta, estudiante, metodo, delegado, detalle=unir_detalle(detalle_subida, nota_ubicacion),
+        )
         # Si el apoderado había avisado que no asistiría, el rostro/QR confirma que sí está.
         tenia_aviso = anular_por_abordaje(ruta, estudiante)
         pendientes = [pendiente for pendiente in pendientes if pendiente.id != estudiante.id]
@@ -579,9 +600,11 @@ def registrar_ausencia(ruta, estudiante):
     with transaction.atomic():
         ruta = Ruta.objects.select_for_update().select_related('colegio', 'sede').get(pk=ruta.pk)
         _exigir_antes_del_reparto(ruta)
+        # En la ida, en la casa del niño; en la vuelta, en el colegio.
+        nota_ubicacion = verificar_en_el_punto(ruta, lugar_de_subida(ruta, estudiante))
         ruta.paradas_completadas.add(estudiante)
         ruta.estudiantes_ausentes.add(estudiante)
-        registrar_evento(ruta, 'ausente', estudiante)
+        registrar_evento(ruta, 'ausente', estudiante, detalle=nota_ubicacion)
         resumen = resumen_siguiente(ruta)
 
     es_ida = ruta.sentido == 'hacia_colegio'
