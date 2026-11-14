@@ -274,6 +274,37 @@
             </div>
           }
 
+          <!-- 🔴 ALERTA: Sedes sin inspector (nadie puede recibir a los estudiantes) -->
+          @if ((alertas()!.sedes_sin_inspector || 0) > 0) {
+            <div
+              class="alert-card danger clickable"
+              [routerLink]="['/delegados/nuevo']"
+              title="Registrar un inspector para la sede"
+            >
+              <div class="alert-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 21h18M5 21V8l7-5 7 5v13"></path>
+                  <path d="M9 21v-6h6v6"></path>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <span class="alert-card-title">Sedes sin inspector</span>
+                <span class="alert-card-desc">
+                  <strong>{{ alertas()!.sedes_sin_inspector }}</strong>
+                  {{ alertas()!.sedes_sin_inspector === 1 ? 'sede no tiene' : 'sedes no tienen' }} inspector:
+                  nadie puede recibir a sus estudiantes en el colegio.
+                </span>
+              </div>
+              <div class="alert-action">
+                <span>Registrar</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+              </div>
+            </div>
+          }
+
           <!-- 🟡 ALERTA AMARILLA: Rutas sin conductor -->
           @if (alertas()!.rutas_sin_conductor > 0) {
             <div

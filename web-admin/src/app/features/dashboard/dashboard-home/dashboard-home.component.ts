@@ -22,6 +22,7 @@ export interface DashboardAlerts {
   estudiantes_datos_incompletos: number;
   furgones_sin_conductor: number;
   rutas_sin_conductor: number;
+  sedes_sin_inspector?: number;
 }
 
 export interface DashboardStatsResponse {
@@ -102,7 +103,8 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
       (a.estudiantes_sin_conductor || 0) +
       (a.estudiantes_datos_incompletos || 0) +
       (a.furgones_sin_conductor || 0) +
-      (a.rutas_sin_conductor || 0)
+      (a.rutas_sin_conductor || 0) +
+      (a.sedes_sin_inspector || 0)
     );
   });
 

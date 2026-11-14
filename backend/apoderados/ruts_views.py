@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_rut_habilitado
+from usuarios.papelera_views import respuesta_desactivar
 import re
 from uuid import uuid4
 
@@ -52,7 +54,7 @@ class RutsHabilitadosView(APIView):
     permission_classes = [IsAdministrador]
 
     def get(self, request):
-        entradas = RutHabilitado.objects.select_related('colegio', 'apoderado__usuario')
+        entradas = RutHabilitado.objects.filter(activo=True).select_related('colegio', 'apoderado__usuario')
         colegio_id = get_colegio_id_for_request(request)
         if colegio_id:
             entradas = entradas.filter(colegio_id=colegio_id)
@@ -93,16 +95,21 @@ class RutsHabilitadosView(APIView):
             elif rut not in candidatos:
                 candidatos.append(rut)
 
+        # Volver a cargar un RUT que estaba en la papelera lo reactiva.
+        reactivados = list(
+            RutHabilitado.objects.filter(colegio=colegio, rut__in=candidatos, activo=False).values_list('rut', flat=True)
+        )
+        RutHabilitado.objects.filter(colegio=colegio, rut__in=reactivados).update(activo=True, desactivado_en=None)
         existentes = set(
             RutHabilitado.objects.filter(colegio=colegio, rut__in=candidatos).values_list('rut', flat=True)
-        )
-        nuevos = [rut for rut in candidatos if rut not in existentes]
+        ) - set(reactivados)
+        nuevos = [rut for rut in candidatos if rut not in existentes and rut not in reactivados]
         RutHabilitado.objects.bulk_create(
             [RutHabilitado(colegio=colegio, rut=rut, creado_por=request.user) for rut in nuevos]
         )
         return Response({
-            'message': f'RUT agregados: {len(nuevos)}.',
-            'agregados': len(nuevos),
+            'message': f'RUT agregados: {len(nuevos) + len(reactivados)}.',
+            'agregados': len(nuevos) + len(reactivados),
             'repetidos': sorted(existentes),
             'formato_invalido': formato_invalido,
         }, status=201)
@@ -112,11 +119,7 @@ class RutHabilitadoDetalleView(APIView):
     permission_classes = [IsAdministrador]
 
     def delete(self, request, entrada_id):
-        entrada = _entrada_del_colegio(request, entrada_id)
-        if entrada.apoderado_id:
-            return Response({'message': 'Este RUT ya tiene una cuenta. Primero debes liberarlo.'}, status=409)
-        entrada.delete()
-        return Response({'message': 'RUT eliminado.'})
+        return respuesta_desactivar(desactivar_rut_habilitado, _entrada_del_colegio(request, entrada_id))
 
 
 class LiberarRutView(APIView):

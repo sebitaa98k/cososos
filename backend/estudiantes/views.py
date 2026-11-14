@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_estudiante
+from usuarios.papelera_views import respuesta_desactivar
 from django.http import FileResponse, Http404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -64,7 +66,7 @@ class PersonasAutorizadasEstudianteView(APIView):
         estudiante = self.estudiante_del_apoderado(request, estudiante_id)
         if not estudiante:
             raise Http404
-        return Response([datos_persona_autorizada(p) for p in estudiante.personas_autorizadas.all()])
+        return Response([datos_persona_autorizada(p) for p in estudiante.personas_autorizadas.filter(activa=True)])
 
     def post(self, request, estudiante_id):
         estudiante = self.estudiante_del_apoderado(request, estudiante_id)
@@ -74,17 +76,25 @@ class PersonasAutorizadasEstudianteView(APIView):
         rut = (request.data.get('rut') or '').strip()
         if not nombre or not rut:
             return Response({'message': 'Nombre y RUT son obligatorios.'}, status=400)
-        if any(normalizar_rut(p.rut) == normalizar_rut(rut) for p in estudiante.personas_autorizadas.all()):
+        anterior = next((p for p in estudiante.personas_autorizadas.all()
+                         if normalizar_rut(p.rut) == normalizar_rut(rut)), None)
+        if anterior and anterior.activa:
             return Response({'message': 'La persona ya está autorizada para este estudiante.'}, status=400)
         if normalizar_rut(rut) in ruts_inspectores():
             return Response({'message': 'Ese RUT es de un inspector del colegio: no se registra como persona autorizada.'}, status=400)
         perfil = next((p for p in PerfilDelegado.objects.filter(tipo_delegado='autorizado')
                        if normalizar_rut(p.rut) == normalizar_rut(rut)), None)
-        persona = PersonaAutorizada.objects.create(
-            estudiante=estudiante, apoderado=estudiante.apoderado, colegio=estudiante.colegio,
-            perfil_delegado=perfil, nombre=nombre, rut=rut,
-            telefono=(request.data.get('telefono') or '').strip(),
-        )
+        telefono = (request.data.get('telefono') or '').strip()
+        if anterior:
+            # Se había quitado antes: se reactiva con los datos nuevos.
+            anterior.activa, anterior.nombre, anterior.telefono, anterior.perfil_delegado = True, nombre, telefono, perfil
+            anterior.save(update_fields=['activa', 'nombre', 'telefono', 'perfil_delegado', 'updated_at'])
+            persona = anterior
+        else:
+            persona = PersonaAutorizada.objects.create(
+                estudiante=estudiante, apoderado=estudiante.apoderado, colegio=estudiante.colegio,
+                perfil_delegado=perfil, nombre=nombre, rut=rut, telefono=telefono,
+            )
         notificar_actualizacion_autorizados(estudiante)
         return Response(datos_persona_autorizada(persona), status=201)
 
@@ -120,7 +130,9 @@ class PersonaAutorizadaEstudianteDetailView(APIView):
         if not persona:
             raise Http404
         estudiante = persona.estudiante
-        persona.delete()
+        # No se borra: queda inactiva y, si se vuelve a agregar, se reactiva.
+        persona.activa = False
+        persona.save(update_fields=['activa', 'updated_at'])
         notificar_actualizacion_autorizados(estudiante)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -293,9 +305,7 @@ class EstudianteDetailView(APIView):
         return self.patch(request, estudiante_id)
 
     def delete(self, request, estudiante_id):
-        estudiante = self.get_object(request, estudiante_id)
-        estudiante.delete()
-        return Response({'message': 'Estudiante eliminado correctamente.'}, status=status.HTTP_200_OK)
+        return respuesta_desactivar(desactivar_estudiante, self.get_object(request, estudiante_id))
 
 
 class EstudianteFotoView(APIView):

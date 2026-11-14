@@ -129,6 +129,18 @@
     </div>
 
 
+    @if (sinRutaEnCurso) {
+    <div class="where-card" [class.sin-dato]="!seguimiento.estudiante.donde_esta?.lugar">
+      <span class="where-icon" aria-hidden="true">{{ iconoDondeEsta }}</span>
+      <div>
+        <strong>{{ tituloDondeEsta }}</strong>
+        @if (seguimiento.estudiante.donde_esta?.detalle) {
+        <span>{{ seguimiento.estudiante.donde_esta?.detalle }}</span>
+        }
+      </div>
+    </div>
+    }
+
     <!-- =====================================
            MAPA
       ====================================== -->

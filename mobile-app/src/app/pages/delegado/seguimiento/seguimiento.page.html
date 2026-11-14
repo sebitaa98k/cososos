@@ -24,9 +24,11 @@
       } @else {
       <div class="map-empty">Esperando información de la ruta y ubicación GPS…</div>
       }
+      @if (seguimiento?.ruta?.estado === 'en_camino') {
       <div class="live-pill">
         <span class="pulse-dot"></span> EN VIVO
       </div>
+      }
     </div>
 
     <!-- DETALLES DE LA RUTA -->
@@ -49,7 +51,13 @@
         <div class="status-icon">🚌</div>
         <div class="status-info">
           <h3>{{ seguimiento?.ruta?.nombre || 'Ruta Escolar Principal' }}</h3>
-          <p>Estado: <strong>{{ seguimiento?.ruta?.estado === 'en_camino' ? 'En Recorrido' : 'Activo' }}</strong></p>
+          <p>Estado: <strong>{{ seguimiento?.ruta?.estado === 'en_camino' ? 'En recorrido' : 'No hay rutas activas' }}</strong></p>
+          @if (seguimiento?.ruta?.estado !== 'en_camino' && seguimiento?.ultima_ruta_terminada; as terminada) {
+          <p class="ruta-terminada">
+            La ruta {{ terminada.sentido === 'hacia_colegio' ? 'de ida' : 'de vuelta' }} "{{ terminada.nombre }}"
+            terminó a las {{ terminada.hora }}.
+          </p>
+          }
         </div>
         <button class="refresh-btn" (click)="cargarSeguimiento()" title="Actualizar">
           <ion-icon name="refresh-outline"></ion-icon>

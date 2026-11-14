@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from usuarios.pruebas import asignar_sede
 from usuarios.models import (
     Colegio, Estudiante, EventoRecorrido, Furgon, Notificacion, PerfilApoderado, PerfilConductor, PerfilDelegado,
     PersonaAutorizada, Ruta, Usuario,
@@ -30,10 +31,10 @@ class NoRecibidoTests(APITestCase):
             usuario=_usuario('apo-nr@test.cl', 'apoderado', self.colegio, 'Ana'),
             colegio=self.colegio, rut='22222222-2', telefono='+56911111111',
         )
-        self.inspector = PerfilDelegado.objects.create(
+        self.inspector = asignar_sede(PerfilDelegado.objects.create(
             usuario=_usuario('insp-nr@test.cl', 'delegado', self.colegio, 'Natalia'),
             colegio=self.colegio, rut='15603923-3', tipo_delegado='inspector',
-        )
+        ))
         # Por cercanía al colegio: Uno, Dos, Tres.
         self.uno = self._estudiante('Uno', '33333333-3', '-33.4510')
         self.dos = self._estudiante('Dos', '44444444-4', '-33.4600')

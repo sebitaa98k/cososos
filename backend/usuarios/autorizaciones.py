@@ -2,8 +2,36 @@ def normalizar_rut(rut):
     return (rut or '').replace('.', '').replace('-', '').upper().strip()
 
 
+def sede_del_inspector(perfil):
+    """La sede de un inspector (siempre tiene una). None si es una cuenta antigua sin sede."""
+    relacion = perfil.sedes_responsable.filter(activo=True).select_related('sede').first()
+    return relacion.sede if relacion else None
+
+
+def inspector_atiende(perfil, estudiante):
+    """
+    Un inspector recibe a los estudiantes de su sede. Los estudiantes de su colegio que no tienen
+    sede registrada también, para que nadie quede sin quien lo reciba.
+    """
+    if perfil.tipo_delegado != 'inspector':
+        return False
+    sede = sede_del_inspector(perfil)
+    if not sede or sede.colegio_id != estudiante.colegio_id:
+        return False
+    return estudiante.sede_id in (sede.id, None)
+
+
+def estudiantes_del_inspector(perfil):
+    from django.db.models import Q
+    from .models import Estudiante
+    sede = sede_del_inspector(perfil)
+    if not sede:
+        return Estudiante.objects.none()
+    return Estudiante.objects.filter(colegio_id=sede.colegio_id).filter(Q(sede_id=sede.id) | Q(sede__isnull=True))
+
+
 def autorizado_para_estudiante(estudiante, perfil):
-    from .models import DelegadoSede, PerfilApoderado, PerfilDelegado, PersonaAutorizada
+    from .models import PerfilApoderado, PerfilDelegado, PersonaAutorizada
 
     if isinstance(perfil, PerfilApoderado):
         if estudiante.apoderado_id == perfil.id:
@@ -14,10 +42,7 @@ def autorizado_para_estudiante(estudiante, perfil):
         return None
     nombre = perfil.usuario.get_full_name() or perfil.usuario.email
     if perfil.tipo_delegado == 'inspector':
-        if perfil.colegio_id != estudiante.colegio_id:
-            return None
-        sedes = DelegadoSede.objects.filter(delegado=perfil, activo=True)
-        if sedes.exists() and not sedes.filter(sede_id=estudiante.sede_id).exists():
+        if not inspector_atiende(perfil, estudiante):
             return None
         return {'tipo': 'delegado_institucional', 'nombre': nombre, 'rut': perfil.rut or '',
                 'perfil': perfil, 'autorizacion': None}
@@ -98,17 +123,15 @@ def personas_autorizadas_a_mostrar(estudiante):
 
 
 def inspectores_de(estudiante):
-    """Nombres de los inspectores responsables del colegio o sede del estudiante."""
-    from .models import DelegadoSede, PerfilDelegado
-    nombres = []
+    """Nombres de los inspectores de la sede del estudiante."""
+    from .models import PerfilDelegado
     inspectores = PerfilDelegado.objects.filter(
-        tipo_delegado='inspector', colegio_id=estudiante.colegio_id,
-    ).select_related('usuario')
-    for perfil in inspectores:
-        sedes = DelegadoSede.objects.filter(delegado=perfil, activo=True)
-        if not sedes.exists() or sedes.filter(sede_id=estudiante.sede_id).exists():
-            nombres.append(perfil.usuario.get_full_name() or perfil.usuario.email)
-    return nombres
+        tipo_delegado='inspector', sedes_responsable__sede__colegio_id=estudiante.colegio_id,
+    ).select_related('usuario').distinct()
+    return [
+        perfil.usuario.get_full_name() or perfil.usuario.email
+        for perfil in inspectores if inspector_atiende(perfil, estudiante)
+    ]
 
 
 def estudiantes_autorizados_de(perfil):
@@ -128,7 +151,7 @@ def estudiantes_autorizados_de(perfil):
 
 
 def perfiles_receptores_autorizados(estudiante):
-    from .models import DelegadoSede, PerfilDelegado
+    from .models import PerfilDelegado
     perfiles = []
     vistos = set()
     for autorizado in estudiante.personas_autorizadas.filter(activa=True).select_related('perfil_delegado'):
@@ -140,10 +163,11 @@ def perfiles_receptores_autorizados(estudiante):
         for perfil in PerfilDelegado.objects.filter(tipo_delegado='autorizado'):
             if normalizar_rut(perfil.rut) == rut_legacy and perfil.id not in vistos:
                 perfiles.append(perfil); vistos.add(perfil.id)
-    inspectores = PerfilDelegado.objects.filter(tipo_delegado='inspector', colegio_id=estudiante.colegio_id)
+    inspectores = PerfilDelegado.objects.filter(
+        tipo_delegado='inspector', sedes_responsable__sede__colegio_id=estudiante.colegio_id,
+    ).distinct()
     for perfil in inspectores:
-        sedes = DelegadoSede.objects.filter(delegado=perfil, activo=True)
-        if (not sedes.exists() or sedes.filter(sede_id=estudiante.sede_id).exists()) and perfil.id not in vistos:
+        if inspector_atiende(perfil, estudiante) and perfil.id not in vistos:
             perfiles.append(perfil); vistos.add(perfil.id)
     return perfiles
 

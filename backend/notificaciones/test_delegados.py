@@ -3,6 +3,7 @@ from datetime import date
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
+from usuarios.pruebas import asignar_sede
 from usuarios.models import (
     Colegio,
     Estudiante,
@@ -51,6 +52,8 @@ class NotificacionesDelegadoTests(APITestCase):
         perfil = PerfilDelegado.objects.create(
             usuario=usuario, colegio=self.colegio, rut=rut, tipo_delegado=tipo
         )
+        if tipo == 'inspector':
+            asignar_sede(perfil)
         return usuario, perfil
 
     def avisar(self, tipo, ruta, mensaje='Pepito subió al furgón.'):

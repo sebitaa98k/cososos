@@ -1,4 +1,6 @@
-from usuarios.autorizaciones import estudiantes_autorizados_de, normalizar_rut
+from usuarios.papelera import desactivar_delegado
+from usuarios.papelera_views import respuesta_desactivar
+from usuarios.autorizaciones import estudiantes_autorizados_de, estudiantes_del_inspector, normalizar_rut
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from django.http import Http404
 from rest_framework import status
@@ -48,13 +50,7 @@ class DelegadoEstudiantesListView(APIView):
 
         perfil = request.user.perfil_delegado
         if perfil.tipo_delegado == 'inspector':
-            sedes_ids = perfil.sedes_responsable.filter(activo=True).values_list('sede_id', flat=True)
-            if perfil.sedes_responsable.filter(activo=True).exists():
-                estudiantes = Estudiante.objects.filter(sede_id__in=sedes_ids).distinct()
-            else:
-                colegio_id = perfil.colegio_id or request.user.colegio_id
-                estudiantes = Estudiante.objects.filter(colegio_id=colegio_id) if colegio_id else Estudiante.objects.none()
-            serializer = DelegadoEstudianteSerializer(estudiantes, many=True)
+            serializer = DelegadoEstudianteSerializer(estudiantes_del_inspector(perfil), many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
 
         serializer = DelegadoEstudianteSerializer(estudiantes_autorizados_de(perfil), many=True)
@@ -99,7 +95,7 @@ class DelegadoAdminListCreateView(APIView):
 
     def get(self, request):
         colegio_id = get_colegio_id_for_request(request)
-        delegados = Usuario.objects.filter(rol='delegado')
+        delegados = Usuario.objects.filter(rol='delegado', is_active=True)
         delegados = queryset_usuarios_por_colegio(delegados, colegio_id, 'delegado')
         delegados = delegados.order_by('-id')
         serializer = DelegadoSerializer(delegados, many=True, context={'colegio_id': colegio_id})
@@ -124,6 +120,15 @@ class DelegadoAdminListCreateView(APIView):
         if tipo_delegado not in ('autorizado', 'sede'):
             return Response({'message': 'El tipo de delegado no es valido.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # El inspector se crea siempre con su sede: se valida antes de crear la cuenta.
+        sede = None
+        if tipo_delegado == 'sede':
+            if not sede_id:
+                return Response({'message': 'Selecciona la sede del inspector.'}, status=400)
+            sede = Sede.objects.filter(pk=sede_id, colegio_id=target_colegio_id, activa=True).first()
+            if not sede:
+                return Response({'message': 'La sede no pertenece al colegio administrado.'}, status=400)
+
         serializer_data = data.copy()
         serializer_data.pop('sede_id', None)
         serializer_data.pop('tipo_delegado', None)
@@ -134,14 +139,7 @@ class DelegadoAdminListCreateView(APIView):
         if serializer.is_valid():
             usuario = serializer.save()
             password_inicial = aplicar_password_inicial(usuario, usuario.perfil_delegado.rut)
-            if sede_id:
-                sede = Sede.objects.filter(pk=sede_id, colegio_id=target_colegio_id, activa=True).first()
-                if not sede:
-                    usuario.delete()
-                    return Response({'message': 'La sede no pertenece al colegio administrado.'}, status=400)
-                if DelegadoSede.objects.filter(sede=sede, activo=True).exists():
-                    usuario.delete()
-                    return Response({'message': 'La sede ya tiene un delegado responsable.'}, status=400)
+            if sede:
                 perfil = usuario.perfil_delegado
                 perfil.colegio_id = target_colegio_id
                 perfil.save(update_fields=['colegio'])
@@ -223,20 +221,22 @@ class DelegadoAdminDetailView(APIView):
                 if tipo_delegado not in ('autorizado', 'sede'):
                     return Response({'message': 'El tipo de delegado no es valido.'}, status=400)
                 perfil.tipo_delegado = 'inspector' if tipo_delegado == 'sede' else 'autorizado'
-                if tipo_delegado == 'autorizado':
-                    DelegadoSede.objects.filter(delegado=perfil).delete()
-            perfil.save()
-            if 'sede_id' in request.data:
-                sede_id = request.data.get('sede_id')
+            # Un inspector nunca queda sin sede: se puede cambiar, pero no quitar.
+            sede = None
+            if perfil.tipo_delegado == 'inspector':
+                sede_id = request.data.get('sede_id') if 'sede_id' in request.data else None
                 if sede_id:
-                    sede = Sede.objects.filter(pk=sede_id, colegio_id=colegio_id, activa=True).first()
+                    colegio_sede = colegio_id or perfil.colegio_id or delegado.colegio_id
+                    sede = Sede.objects.filter(pk=sede_id, colegio_id=colegio_sede, activa=True).first()
                     if not sede:
                         return Response({'message': 'La sede no pertenece al colegio administrado.'}, status=400)
-                    ocupada = DelegadoSede.objects.filter(sede=sede, activo=True).exclude(delegado=perfil).exists()
-                    if ocupada:
-                        return Response({'message': 'La sede ya tiene un delegado responsable.'}, status=400)
-                    DelegadoSede.objects.filter(delegado=perfil).delete()
-                    DelegadoSede.objects.create(sede=sede, delegado=perfil)
+                elif not perfil.sedes_responsable.exists():
+                    return Response({'message': 'Selecciona la sede del inspector.'}, status=400)
+            perfil.save()
+            if perfil.tipo_delegado != 'inspector':
+                DelegadoSede.objects.filter(delegado=perfil).delete()
+            elif sede:
+                DelegadoSede.objects.update_or_create(delegado=perfil, defaults={'sede': sede, 'activo': True})
 
         return Response({
             'message': 'Delegado actualizado exitosamente.',
@@ -246,8 +246,7 @@ class DelegadoAdminDetailView(APIView):
     def delete(self, request, delegado_id):
         delegado, _ = self.get_object(request, delegado_id)
 
-        delegado.delete()
-        return Response({'message': 'Delegado eliminado correctamente.'}, status=status.HTTP_200_OK)
+        return respuesta_desactivar(desactivar_delegado, delegado)
 
 
 class DelegadoDesvincularEstudianteView(APIView):

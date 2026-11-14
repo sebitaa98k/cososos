@@ -1,7 +1,7 @@
 """Delegados (inspectores y personas autorizadas) y su registro."""
 from rest_framework import serializers
 
-from usuarios.autorizaciones import estudiantes_autorizados_de, normalizar_rut
+from usuarios.autorizaciones import estudiantes_autorizados_de, estudiantes_del_inspector, normalizar_rut
 from usuarios.models import Colegio, Estudiante, PerfilDelegado, PersonaAutorizada, Usuario
 
 
@@ -162,13 +162,7 @@ class DelegadoSerializer(serializers.ModelSerializer):
 
         perfil = obj.perfil_delegado
         if perfil.tipo_delegado == 'inspector':
-            sedes_ids = perfil.sedes_responsable.filter(activo=True).values_list('sede_id', flat=True)
-            estudiantes_qs = Estudiante.objects.filter(sede_id__in=sedes_ids)
-            if not estudiantes_qs.exists():
-                colegio_id = perfil.colegio_id or obj.colegio_id or self.context.get('colegio_id')
-                if colegio_id and not perfil.sedes_responsable.filter(activo=True).exists():
-                    estudiantes_qs = Estudiante.objects.filter(colegio_id=colegio_id)
-            return DelegadoEstudianteSerializer(estudiantes_qs.distinct(), many=True).data
+            return DelegadoEstudianteSerializer(estudiantes_del_inspector(perfil), many=True).data
 
         estudiantes = estudiantes_autorizados_de(perfil)
         colegio_id = self.context.get('colegio_id')

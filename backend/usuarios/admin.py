@@ -54,7 +54,11 @@ class PerfilDelegadoAdmin(admin.ModelAdmin):
 
 @admin.register(Estudiante)
 class EstudianteAdmin(admin.ModelAdmin):
-    list_display = ('id', 'nombre', 'apellido', 'rut', 'colegio', 'sede', 'curso', 'apoderado', 'created_at')
+    # En el admin se ve todo, también lo que está en la papelera.
+    def get_queryset(self, request):
+        return Estudiante.todos.all()
+
+    list_display = ('id', 'nombre', 'apellido', 'rut', 'colegio', 'sede', 'curso', 'apoderado', 'activo', 'created_at')
     search_fields = ('nombre', 'apellido', 'rut', 'curso', 'apoderado__usuario__email')
     list_filter = ('colegio', 'sede', 'curso')
     raw_id_fields = ('apoderado', 'conductor')
@@ -64,14 +68,22 @@ class EstudianteAdmin(admin.ModelAdmin):
 
 @admin.register(Furgon)
 class FurgonAdmin(admin.ModelAdmin):
-    list_display = ('id', 'patente', 'marca_modelo', 'colegio', 'sede', 'capacidad', 'estado', 'created_at')
+    # En el admin se ve todo, también lo que está en la papelera.
+    def get_queryset(self, request):
+        return Furgon.todos.all()
+
+    list_display = ('id', 'patente', 'marca_modelo', 'colegio', 'sede', 'capacidad', 'estado', 'activo', 'created_at')
     search_fields = ('patente', 'marca_modelo', 'conductor_asignado')
     list_filter = ('colegio', 'sede', 'estado')
 
 
 @admin.register(Ruta)
 class RutaAdmin(admin.ModelAdmin):
-    list_display = ('id', 'nombre', 'colegio', 'sede', 'conductor', 'estado', 'created_at')
+    # En el admin se ve todo, también lo que está en la papelera.
+    def get_queryset(self, request):
+        return Ruta.todos.all()
+
+    list_display = ('id', 'nombre', 'colegio', 'sede', 'conductor', 'estado', 'activo', 'created_at')
     search_fields = ('nombre', 'conductor')
     list_filter = ('colegio', 'sede', 'estado')
 

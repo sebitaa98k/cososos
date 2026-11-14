@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework.test import APITestCase
 
+from usuarios.pruebas import asignar_sede
 from usuarios.models import Colegio, Estudiante, PerfilApoderado, PerfilDelegado, PersonaAutorizada, Usuario
 
 
@@ -19,10 +20,10 @@ class QuienRecibeTests(APITestCase):
             usuario=_usuario('apo-recibe@test.cl', 'apoderado', self.colegio, 'Ana'),
             colegio=self.colegio, rut='22222222-2',
         )
-        PerfilDelegado.objects.create(
+        asignar_sede(PerfilDelegado.objects.create(
             usuario=_usuario('inspector-recibe@test.cl', 'delegado', self.colegio, 'Natalia'),
             colegio=self.colegio, rut='15603923-3', tipo_delegado='inspector',
-        )
+        ))
         self.estudiante = Estudiante.objects.create(
             apoderado=apoderado, colegio=self.colegio, nombre='Seba', apellido='Test', rut='33333333-3',
             fecha_nacimiento=date(2015, 1, 1), curso='5 basico', direccion_principal='Calle 2',

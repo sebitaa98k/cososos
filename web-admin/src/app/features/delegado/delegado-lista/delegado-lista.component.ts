@@ -61,15 +61,13 @@ export class DelegadoListaComponent implements OnInit {
   }
 
   onDelete(id: number): void {
-    if (confirm('¿Estás seguro de que deseas eliminar este delegado autorizado?')) {
+    if (confirm('¿Desactivar a este delegado? Ya no podrá ingresar. Quedará en la papelera y podrás reactivarlo.')) {
       this.delegadoService.deleteDelegado(id).subscribe({
-        next: () => {
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
           this.cargarDelegados();
         },
-        error: (err) => {
-          console.error('Error al eliminar delegado:', err);
-          alert('Ocurrió un error al eliminar el delegado.');
-        }
+        error: (err) => alert(err?.error?.message || 'No se pudo desactivar el delegado.')
       });
     }
   }

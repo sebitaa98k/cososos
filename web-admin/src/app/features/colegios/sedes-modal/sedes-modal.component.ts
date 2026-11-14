@@ -110,6 +110,10 @@ export class SedesModalComponent implements OnInit {
     }
   }
 
+  nombresInspectores(sede: Sede): string {
+    return (sede.inspectores || []).map(inspector => inspector.nombre).join(', ');
+  }
+
   editarSede(sede: Sede): void {
     this.modoEdicion.set(true);
     this.sedeEditandoId.set(sede.id);
@@ -126,10 +130,13 @@ export class SedesModalComponent implements OnInit {
   }
 
   eliminarSede(sede: Sede): void {
-    if (confirm(`¿Eliminar la sede "${sede.nombre}"?`)) {
+    if (confirm(`¿Desactivar la sede "${sede.nombre}"? Solo se puede si no tiene estudiantes, furgones, rutas ni inspectores. Quedará en la papelera y podrás reactivarla.`)) {
       this.colegioService.deleteSede(sede.id).subscribe({
-        next: () => this.cargarSedes(),
-        error: (err) => alert(err?.error?.message || 'Error al eliminar sede.')
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
+          this.cargarSedes();
+        },
+        error: (err) => alert(err?.error?.message || 'No se pudo desactivar la sede.')
       });
     }
   }

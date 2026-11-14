@@ -170,9 +170,12 @@ class EstudianteSerializer(serializers.ModelSerializer):
 
     def validate_rut(self, value):
         cleaned_rut = value.strip()
-        existentes = Estudiante.objects.filter(rut=cleaned_rut)
+        # `todos`: también revisa la papelera, porque el RUT sigue ocupado.
+        existentes = Estudiante.todos.filter(rut=cleaned_rut)
         if self.instance:
             existentes = existentes.exclude(pk=self.instance.pk)
+        if existentes.filter(activo=False).exists():
+            raise serializers.ValidationError('Este RUT es de un estudiante desactivado: reactívalo desde la papelera.')
         if existentes.exists():
             raise serializers.ValidationError('Este RUT de estudiante ya está registrado.')
         return cleaned_rut

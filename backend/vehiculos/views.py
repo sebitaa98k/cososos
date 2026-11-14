@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_furgon
+from usuarios.papelera_views import respuesta_desactivar
 from django.http import Http404
 from rest_framework import status
 from rest_framework.response import Response
@@ -64,6 +66,4 @@ class FurgonDetailView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, pk):
-        furgon = self.get_object(request, pk)
-        furgon.delete()
-        return Response({'message': 'Furgón eliminado.'}, status=status.HTTP_204_NO_CONTENT)
+        return respuesta_desactivar(desactivar_furgon, self.get_object(request, pk))

@@ -36,7 +36,8 @@ export interface Sede {
   activa: boolean;
   created_at?: string;
   updated_at?: string;
-  delegado_responsable?: { id: number; nombre: string; rut?: string } | null;
+  /** Inspectores de la sede: puede tener varios. */
+  inspectores?: { id: number; nombre: string; rut?: string }[];
 }
 
 export interface CoincidenciaGeo {

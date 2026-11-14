@@ -70,8 +70,12 @@ APODERADOS = [
     ('Gonzalo', 'Sepúlveda', 2, [('Catalina', 'Mena', '2° Medio', 0)]),
 ]
 
-# (nombre, apellido, colegio): inspector responsable de la primera sede.
-INSPECTORES = [('Ricardo', 'Alarcón', 0), ('Lorena', 'Figueroa', 1)]
+# (nombre, apellido, colegio, sede): un inspector por sede, y dos en la primera para mostrar que puede haber varios.
+INSPECTORES = [
+    ('Ricardo', 'Alarcón', 0, 0), ('Lorena', 'Figueroa', 0, 1), ('Tomás', 'Riquelme', 1, 0),
+    ('Paola', 'Saavedra', 1, 1), ('Iván', 'Carrasco', 2, 0), ('Gloria', 'Paredes', 2, 1),
+    ('Mauricio', 'Vidal', 0, 0),
+]
 
 # (nombre, apellido, índice del apoderado, índice del hijo): persona autorizada con cuenta.
 AUTORIZADOS = [('Teresa', 'Morales', 0, 0), ('Pablo', 'Salinas', 3, 0)]
@@ -128,7 +132,8 @@ class Command(BaseCommand):
             AceptacionTerminos, RutHabilitado, Contrato, PersonaAutorizada, Ruta, Furgon,
             Estudiante, DelegadoSede, PerfilApoderado, PerfilConductor, PerfilDelegado,
         ):
-            modelo.objects.all().delete()
+            # `todos`: también borra lo que estaba en la papelera (este comando reinicia la base de desarrollo).
+            getattr(modelo, 'todos', modelo.objects).all().delete()
         Usuario.objects.filter(is_superuser=False).delete()
         Sede.objects.all().delete()
         Colegio.objects.all().delete()
@@ -248,18 +253,18 @@ class Command(BaseCommand):
                 RutHabilitado.objects.create(colegio=colegio, rut=rut)
                 libres.append((colegio.nombre, rut))
 
-        # Inspectores: responsables de la primera sede de su colegio.
-        for d, (nombre, apellido, i) in enumerate(INSPECTORES):
+        # Inspectores: cada uno con su sede.
+        for d, (nombre, apellido, i, s) in enumerate(INSPECTORES):
             colegio = colegios[i]
+            sede = sedes_por_colegio[i][s]
             correo = f'inspector{d + 1}@{DOMINIO}'
             usuario = self._usuario(correo, nombre, apellido, 'delegado', colegio)
             perfil = PerfilDelegado.objects.create(
                 usuario=usuario, colegio=colegio, rut=ruts.siguiente(),
                 telefono=f'+56 9 8{d + 1:03d} {6300 + d:04d}', tipo_delegado='inspector',
             )
-            DelegadoSede.objects.create(sede=sedes_por_colegio[i][0], delegado=perfil)
-            cuentas.append(('Inspector', correo, f'{nombre} {apellido}',
-                            f'{colegio.nombre} - {sedes_por_colegio[i][0].nombre}'))
+            DelegadoSede.objects.create(sede=sede, delegado=perfil)
+            cuentas.append(('Inspector', correo, f'{nombre} {apellido}', f'{colegio.nombre} - {sede.nombre}'))
 
         # Personas autorizadas con cuenta de delegado.
         for d, (nombre, apellido, a, h) in enumerate(AUTORIZADOS):

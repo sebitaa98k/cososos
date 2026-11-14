@@ -26,7 +26,12 @@ function enMetros(punto: Coordenada, referencia: Coordenada): [number, number] {
  * Ubica al furgón sobre el trazado, buscando solo desde el tramo en que ya iba hacia adelante,
  * para que la línea recorrida no vuelva a aparecer.
  */
-export function ubicarEnTrazado(trazado: Coordenada[], posicion: Coordenada, desde: number): PosicionEnTrazado | null {
+export function ubicarEnTrazado(
+  trazado: Coordenada[],
+  posicion: Coordenada,
+  desde: number,
+  alcanceMetros = BUSQUEDA_ADELANTE_METROS
+): PosicionEnTrazado | null {
   let mejor: PosicionEnTrazado | null = null;
   let recorrido = 0;
 
@@ -48,9 +53,25 @@ export function ubicarEnTrazado(trazado: Coordenada[], posicion: Coordenada, des
     }
 
     recorrido += Math.sqrt(largo2);
-    if (recorrido > BUSQUEDA_ADELANTE_METROS) break;
+    if (recorrido > alcanceMetros) break;
   }
   return mejor;
+}
+
+/**
+ * Como `ubicarEnTrazado`, pero si el furgón avanzó más que el tramo revisado (por ejemplo, porque la
+ * pantalla se actualiza cada varios segundos), lo busca en todo lo que queda antes de darlo por desviado.
+ */
+export function ubicarConRespaldo(
+  trazado: Coordenada[],
+  posicion: Coordenada,
+  desde: number,
+  desvioMaximoMetros: number
+): PosicionEnTrazado | null {
+  const cercana = ubicarEnTrazado(trazado, posicion, desde);
+  if (cercana && cercana.distancia <= desvioMaximoMetros) return cercana;
+  const lejana = ubicarEnTrazado(trazado, posicion, desde, Number.POSITIVE_INFINITY);
+  return lejana && lejana.distancia <= desvioMaximoMetros ? lejana : cercana;
 }
 
 /** La línea que queda por recorrer, empezando en la posición del furgón. */

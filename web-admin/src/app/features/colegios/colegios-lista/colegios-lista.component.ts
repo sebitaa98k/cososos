@@ -75,14 +75,14 @@ export class ColegiosListaComponent implements OnInit {
   }
 
   async eliminarColegio(colegio: Colegio): Promise<void> {
-    if (confirm(`¿Estás seguro de que deseas eliminar el colegio "${colegio.nombre}"?`)) {
+    if (confirm(`¿Desactivar el colegio "${colegio.nombre}"? Solo se puede si ya no tiene nada activo. Quedará en la papelera y podrás reactivarlo.`)) {
       this.colegioService.deleteColegio(colegio.id).subscribe({
         next: (res) => {
           alert(res?.message || 'Operación realizada correctamente.');
           this.cargarColegios();
         },
         error: (err) => {
-          const msg = err?.error?.message || err?.error?.detail || 'Error al eliminar colegio.';
+          const msg = err?.error?.message || err?.error?.detail || 'No se pudo desactivar el colegio.';
           alert(msg);
         }
       });

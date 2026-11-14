@@ -33,6 +33,9 @@ import { AuditoriaListaComponent } from './features/auditoria/auditoria-lista.co
 // Reportes
 import { ReportesComponent } from './features/reportes/reportes.component';
 
+// Papelera
+import { PapeleraComponent } from './features/papelera/papelera.component';
+
 // Colegios
 import { ColegiosListaComponent } from './features/colegios/colegios-lista/colegios-lista.component';
 import { ColegiosFormComponent } from './features/colegios/colegios-form/colegios-form.component';
@@ -109,7 +112,10 @@ export const routes: Routes = [
       { path: 'auditoria', component: AuditoriaListaComponent },
 
       // Reportes
-      { path: 'reportes', component: ReportesComponent }
+      { path: 'reportes', component: ReportesComponent },
+
+      // Papelera: lo desactivado se reactiva desde aquí
+      { path: 'papelera', component: PapeleraComponent }
     ]
   },
   {

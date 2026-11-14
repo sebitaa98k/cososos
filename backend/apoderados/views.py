@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_apoderado
+from usuarios.papelera_views import respuesta_desactivar
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from django.db.models import Q
 from django.http import Http404
@@ -347,6 +349,10 @@ class ApoderadoDetailView(APIView):
                 context={'colegio_id': get_colegio_id_for_request(request)}
             ).data
         }, status=status.HTTP_200_OK)
+
+
+    def delete(self, request, apoderado_id):
+        return respuesta_desactivar(desactivar_apoderado, self.get_object(request, apoderado_id))
 
 
 class CambiarPasswordView(APIView):

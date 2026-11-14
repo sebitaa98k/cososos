@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from usuarios.models import (
     CodigoQREntrega,
+    DelegadoSede,
     Colegio,
     Estudiante,
     Notificacion,
@@ -16,6 +17,7 @@ from usuarios.models import (
     PerfilConductor,
     PerfilDelegado,
     RegistroEntrega,
+    Sede,
     Ruta,
     Usuario,
 )
@@ -248,6 +250,9 @@ class QREntregaSecurityTests(TestCase):
         perfil = PerfilDelegado.objects.create(
             usuario=usuario, colegio=colegio, rut=f'66.666.66{numero}-{numero}',
             tipo_delegado='inspector',
+        )
+        DelegadoSede.objects.create(
+            delegado=perfil, sede=Sede.objects.create(colegio=colegio, nombre=f'Sede {sufijo}'),
         )
         self.client.force_authenticate(usuario)
         respuesta = self.client.post('/api/rutas/generar-qr-entrega/', {}, format='json')

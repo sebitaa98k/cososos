@@ -781,3 +781,36 @@
   font-size: 0.88rem;
   font-weight: 600;
 }
+
+.where-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 0 0 16px;
+  padding: 15px;
+  border-radius: 16px;
+  background: #e8f5f3;
+  color: #0f5a53;
+
+  .where-icon {
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  strong {
+    display: block;
+    font-size: 1.02rem;
+  }
+
+  span {
+    display: block;
+    margin-top: 3px;
+    font-size: 0.86rem;
+    opacity: 0.85;
+  }
+
+  &.sin-dato {
+    background: #f1f5f9;
+    color: #334155;
+  }
+}

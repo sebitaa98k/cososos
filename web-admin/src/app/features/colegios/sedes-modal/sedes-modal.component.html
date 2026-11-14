@@ -95,8 +95,12 @@
                   @if (sede.telefono) {
                     <span class="sede-sub">📞 {{ sede.telefono }}</span>
                   }
-                  <span class="sede-sub">
-                    Responsable: {{ sede.delegado_responsable?.nombre || 'Pendiente de asignar' }}
+                  <span class="sede-sub" [class.sin-inspector]="!sede.inspectores?.length">
+                    @if (sede.inspectores?.length) {
+                      Inspectores: {{ nombresInspectores(sede) }}
+                    } @else {
+                      ⚠️ Sin inspector: nadie puede recibir a los estudiantes en esta sede
+                    }
                   </span>
                   @if (sede.latitud !== null && sede.latitud !== undefined && sede.longitud !== null && sede.longitud !== undefined) {
                     <span class="sede-sub">Coordenadas: {{ sede.latitud }}, {{ sede.longitud }}</span>
@@ -104,7 +108,7 @@
                 </div>
                 <div class="sede-actions">
                   <button class="btn-sm edit-sm" (click)="editarSede(sede)" title="Editar">✏️</button>
-                  <button class="btn-sm delete-sm" (click)="eliminarSede(sede)" title="Eliminar">🗑️</button>
+                  <button class="btn-sm delete-sm" (click)="eliminarSede(sede)" title="Desactivar">🗑️</button>
                 </div>
               </div>
             }

@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from rest_framework.test import APITestCase
 
+from usuarios.pruebas import asignar_sede
 from usuarios.models import (
     Colegio,
     Estudiante,
@@ -37,10 +38,10 @@ class AuditoriaRecorridosTests(APITestCase):
             usuario=_usuario('apoderado-a@example.com', 'apoderado', self.colegio, 'Ana'),
             colegio=self.colegio, rut='22.222.222-2',
         )
-        self.inspector = PerfilDelegado.objects.create(
+        self.inspector = asignar_sede(PerfilDelegado.objects.create(
             usuario=_usuario('inspector-a@example.com', 'delegado', self.colegio, 'Natalia'),
             colegio=self.colegio, rut='15603923-3', tipo_delegado='inspector',
-        )
+        ))
         self.seba = self._estudiante('Seba', '33.333.333-3')
         self.jaime = self._estudiante('Jaime', '44.444.444-4')
         self.furgon = Furgon.objects.create(

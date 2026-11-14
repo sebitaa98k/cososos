@@ -78,6 +78,10 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
             rut='44.444.444-4',
             tipo_delegado='inspector',
         )
+        # Todo inspector tiene su sede; el estudiante sin sede lo recibe cualquier inspector del colegio.
+        DelegadoSede.objects.create(
+            delegado=self.inspector, sede=Sede.objects.create(colegio=self.colegio, nombre='Sede inspector'),
+        )
         self.client = APIClient()
 
     def generar_qr(self, usuario=None):
@@ -285,7 +289,7 @@ class ValidacionInstitucionalAbordajeTests(APITestCase):
         self.estudiante.save(update_fields=['sede', 'updated_at'])
         self.ruta.sede = sede_estudiante
         self.ruta.save(update_fields=['sede', 'updated_at'])
-        DelegadoSede.objects.create(delegado=self.inspector, sede=sede_delegado)
+        DelegadoSede.objects.filter(delegado=self.inspector).update(sede=sede_delegado)
 
         respuesta = self.consultar(self.generar_qr())
 

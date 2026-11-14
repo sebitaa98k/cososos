@@ -4,13 +4,23 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
+export interface DondeEsta {
+  lugar: 'casa' | 'colegio' | 'furgon' | null;
+  detalle: string;
+  hora: string | null;
+}
+
 export interface Seguimiento {
   estudiante: {
     id: number;
     nombre: string;
     /** Aviso del apoderado: hoy no usa el furgón en este tramo. */
     no_asiste_hoy?: boolean;
+    /** Dónde quedó hoy según sus recorridos. `lugar` es null si no hay información. */
+    donde_esta?: DondeEsta;
   };
+  /** Última ruta del estudiante que terminó hoy, si hubo alguna. */
+  ultima_ruta_terminada?: { nombre: string; sentido: 'hacia_colegio' | 'desde_colegio'; hora: string } | null;
   conductor: {
     id: number;
     nombre: string;
@@ -19,6 +29,7 @@ export interface Seguimiento {
   ruta: {
     id: number;
     nombre: string;
+    sentido?: 'hacia_colegio' | 'desde_colegio';
     estado:
       | 'no_iniciada'
       | 'en_camino'

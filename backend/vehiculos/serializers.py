@@ -18,6 +18,18 @@ class FurgonSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
+    def validate_patente(self, value):
+        patente = value.strip().upper()
+        # `todos`: también revisa la papelera, porque la patente sigue ocupada.
+        existentes = Furgon.todos.filter(patente__iexact=patente)
+        if self.instance:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        if existentes.filter(activo=False).exists():
+            raise serializers.ValidationError('Esta patente es de un furgón desactivado: reactívalo desde la papelera.')
+        if existentes.exists():
+            raise serializers.ValidationError('Ya existe un furgón con esta patente.')
+        return patente
+
     def validate_colegio(self, value):
         if value and not value.activo:
             raise serializers.ValidationError('El colegio seleccionado se encuentra desactivado y no admite nuevas asignaciones.')

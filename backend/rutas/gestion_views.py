@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_ruta
+from usuarios.papelera_views import respuesta_desactivar
 from django.conf import settings
 from django.http import Http404
 from django.utils import timezone
@@ -11,7 +13,6 @@ from usuarios.inasistencias import fecha_local, hoy_chile, ids_no_asisten
 from usuarios.models import Notificacion, RecorridoRuta, Ruta
 from usuarios.push_service import (
     crear_y_despachar_notificacion,
-    notificar_apoderados_de_estudiantes,
     notificar_inicio_ruta_agrupado,
 )
 from rutas.serializers import RutaSerializer
@@ -30,6 +31,7 @@ from .abordaje import (
     registrar_llamada,
 )
 from .auditoria import registrar_evento, registrar_fin, registrar_inicio
+from .donde_esta import donde_esta_hoy, resumen_de_fin
 from .ubicacion import punto_de_la_casa, unir_detalle, verificar_en_el_punto
 
 
@@ -300,13 +302,7 @@ class RutaDetailView(APIView):
     def delete(self, request, pk):
         if not es_administrador_rutas(request.user):
             return Response({'message': 'No tiene permisos para eliminar rutas.'}, status=status.HTTP_403_FORBIDDEN)
-        ruta = self.get_object(request, pk)
-        if ruta.estado == 'en_ruta':
-            return Response({'message': 'No se puede eliminar una ruta en recorrido.'}, status=status.HTTP_400_BAD_REQUEST)
-        estudiante_ids = list(ruta.estudiantes.values_list('id', flat=True))
-        ruta.delete()
-        sincronizar_conductor_de_estudiantes(estudiante_ids)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return respuesta_desactivar(desactivar_ruta, self.get_object(request, pk))
 
 
 class RutaSimulacionView(APIView):
@@ -714,16 +710,22 @@ class RutaFinalizarView(APIView):
         estudiantes_abordados = list(
             ruta.estudiantes_abordados.select_related('apoderado__usuario')
         )
-        notificados = notificar_apoderados_de_estudiantes(
-            estudiantes_abordados,
-            titulo='Ruta finalizada',
-            mensaje_template=f'La ruta {ruta.nombre} ha finalizado su recorrido.',
-            tipo='ruta_finalizada',
-            ruta=ruta,
-        )
+        # Cada apoderado recibe dónde quedó su hijo, no solo que la ruta terminó.
+        apoderados_notificados = set()
+        for estudiante in estudiantes_abordados:
+            crear_y_despachar_notificacion(
+                apoderado=estudiante.apoderado,
+                titulo='Ruta de ida terminada' if ruta.sentido == 'hacia_colegio' else 'Ruta de vuelta terminada',
+                mensaje=f'{estudiante.nombre}: {donde_esta_hoy(estudiante)["detalle"]}',
+                tipo='ruta_finalizada',
+                estudiante=estudiante,
+                ruta=ruta,
+            )
+            apoderados_notificados.add(estudiante.apoderado_id)
+        notificados = len(apoderados_notificados)
         ruta.estudiantes_abordados.clear()
         return Response({
-            'message': 'Ruta finalizada exitosamente.',
+            'message': resumen_de_fin(ruta),
             'ruta': RutaSerializer(ruta).data,
             'notificados': notificados,
         })

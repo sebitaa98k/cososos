@@ -79,21 +79,21 @@ export class EstudiantesListaComponent implements OnInit, OnDestroy {
 
   async eliminarEstudiante(est: Estudiante): Promise<void> {
     const confirmacion = confirm(
-      `¿Estás seguro de que deseas eliminar permanentemente al estudiante:\n\n` +
+      `¿Desactivar al estudiante?\n\n` +
       `📌 Nombre: ${est.nombre} ${est.apellido}\n` +
       `📌 RUT: ${est.rut}\n\n` +
-      `Esta acción no se puede deshacer.`
+      `Se quitará de sus rutas. Quedará en la papelera y podrás reactivarlo.`
     );
 
     if (confirmacion) {
       this.estudianteService.deleteEstudiante(est.id).subscribe({
-        next: () => {
-          alert(`Estudiante ${est.nombre} ${est.apellido} (RUT: ${est.rut}) eliminado correctamente.`);
+        next: (res: any) => {
+          alert(res?.message || `${est.nombre} ${est.apellido} quedó desactivado.`);
           this.cargarEstudiantes();
         },
         error: (err) => {
           console.error('Error al eliminar estudiante:', err);
-          alert(err?.error?.message || 'Error al eliminar el estudiante.');
+          alert(err?.error?.message || 'No se pudo desactivar el estudiante.');
         }
       });
     }

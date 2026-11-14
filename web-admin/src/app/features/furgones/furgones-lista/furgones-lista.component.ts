@@ -63,13 +63,13 @@ export class FurgonesListaComponent implements OnInit {
 
   eliminarFurgon(id: string | number | undefined): void {
     if (!id) return;
-    if (confirm('¿Estás seguro de eliminar este furgón?')) {
+    if (confirm('¿Desactivar este furgón? Quedará en la papelera y podrás reactivarlo.')) {
       this.furgonesService.eliminarFurgon(id).subscribe({
-        next: () => this.cargarFurgones(),
-        error: (error) => {
-          console.error('Error al eliminar furgón:', error);
-          this.errorMensaje.set(error?.error?.message || 'No fue posible eliminar el furgón.');
-        }
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
+          this.cargarFurgones();
+        },
+        error: (err) => alert(err?.error?.message || 'No fue posible desactivar el furgón.')
       });
     }
   }

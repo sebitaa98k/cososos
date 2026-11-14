@@ -86,10 +86,10 @@ export class RutsHabilitadosComponent implements OnInit {
   }
 
   eliminar(entrada: RutHabilitado): void {
-    if (!confirm(`¿Eliminar el RUT ${entrada.rut} de la lista?`)) return;
+    if (!confirm(`¿Quitar el RUT ${entrada.rut} de la lista? Ya no servirá para registrarse. Quedará en la papelera y podrás reactivarlo.`)) return;
     this.apoderadoService.eliminarRutHabilitado(entrada.id).subscribe({
       next: () => this.cargar(),
-      error: (err) => alert(this.mensajeDe(err, 'No se pudo eliminar el RUT.'))
+      error: (err) => alert(this.mensajeDe(err, 'No se pudo quitar el RUT.'))
     });
   }
 

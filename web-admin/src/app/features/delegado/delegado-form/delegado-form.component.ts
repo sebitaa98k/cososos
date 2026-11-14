@@ -113,8 +113,11 @@ export class DelegadoFormComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.delegadoForm.value.tipo_delegado === 'sede' && this.sedes.length > 0 && !this.delegadoForm.value.sede_id) {
-      alert('Debe seleccionar la sede del delegado responsable.');
+    // Un inspector siempre pertenece a una sede.
+    if (this.delegadoForm.value.tipo_delegado === 'sede' && !this.delegadoForm.value.sede_id) {
+      alert(this.sedes.length
+        ? 'Debe seleccionar la sede del inspector.'
+        : 'El colegio no tiene sedes activas: crea una sede antes de registrar a un inspector.');
       return;
     }
     if (this.delegadoForm.invalid) {
@@ -134,8 +137,7 @@ export class DelegadoFormComponent implements OnInit {
       usuario: this.delegadoForm.value.correo,
       telefono: this.delegadoForm.value.telefono,
       tipo_delegado: this.delegadoForm.value.tipo_delegado
-      ,sede_id: this.delegadoForm.value.tipo_delegado === 'sede' && this.sedes.length > 0
-        ? this.delegadoForm.value.sede_id : null
+      ,sede_id: this.delegadoForm.value.tipo_delegado === 'sede' ? this.delegadoForm.value.sede_id : null
     };
 
     if (this.isEditMode && this.delegadoId) {

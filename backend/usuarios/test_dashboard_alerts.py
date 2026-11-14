@@ -131,6 +131,7 @@ class DashboardAlertasTests(TestCase):
             'estudiantes_datos_incompletos': 1,
             'furgones_sin_conductor': 1,
             'rutas_sin_conductor': 1,
+            'sedes_sin_inspector': 0,
         })
 
     def test_cinco_conteos_quedan_aislados_por_colegio(self):
@@ -160,6 +161,7 @@ class DashboardAlertasTests(TestCase):
             'estudiantes_datos_incompletos': 0,
             'furgones_sin_conductor': 0,
             'rutas_sin_conductor': 0,
+            'sedes_sin_inspector': 0,
         })
 
     def test_activa_en_ruta_y_finalizada_son_asignaciones_operacionales(self):

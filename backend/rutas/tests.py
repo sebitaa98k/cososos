@@ -113,8 +113,12 @@ class GestionRutasTests(APITestCase):
             reverse('rutas-admin-detail', args=[ruta.id]), {'nombre': 'Ruta editada'}, format='json'
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        # No se borra: queda desactivada en la papelera y el estudiante sin conductor.
         response = self.client.delete(reverse('rutas-admin-detail', args=[ruta.id]))
-        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertTrue(Ruta.todos.filter(pk=ruta.pk, activo=False).exists())
+        self.estudiante.refresh_from_db()
+        self.assertIsNone(self.estudiante.conductor)
 
     def test_rechaza_asociaciones_de_otro_colegio(self):
         response = self.client.post(

@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_conductor
+from usuarios.papelera_views import respuesta_desactivar
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
 from django.http import Http404
 from rest_framework import status
@@ -164,7 +166,8 @@ class ConductorListCreateView(APIView):
 
     def get(self, request):
         colegio_id = get_colegio_id_for_request(request)
-        conductores = Usuario.objects.filter(rol='conductor')
+        # Los desactivados están en la papelera.
+        conductores = Usuario.objects.filter(rol='conductor', is_active=True)
         if colegio_id:
             conductores = conductores.filter(colegio_id=colegio_id)
         conductores = conductores.order_by('-id')
@@ -280,5 +283,4 @@ class ConductorDetailView(APIView):
         except Usuario.DoesNotExist:
             raise Http404
 
-        conductor.delete()
-        return Response({'message': 'Conductor eliminado correctamente.'}, status=status.HTTP_200_OK)
+        return respuesta_desactivar(desactivar_conductor, conductor)

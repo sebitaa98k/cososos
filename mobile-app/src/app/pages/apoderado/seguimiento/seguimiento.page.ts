@@ -88,7 +88,32 @@ export class SeguimientoPage implements OnDestroy {
     this.cargarSeguimiento();
   }
 
+  /** Sin ruta en curso se muestra dónde quedó el estudiante en lugar del estado de una ruta. */
+  get sinRutaEnCurso(): boolean {
+    return !!this.seguimiento && this.seguimiento.ruta.estado !== 'en_camino';
+  }
+
+  get iconoDondeEsta(): string {
+    switch (this.seguimiento?.estudiante.donde_esta?.lugar) {
+      case 'casa': return '🏠';
+      case 'colegio': return '🏫';
+      case 'furgon': return '🚌';
+      default: return '📍';
+    }
+  }
+
+  get tituloDondeEsta(): string {
+    const nombre = this.seguimiento?.estudiante.nombre.split(' ')[0] || 'Tu hijo';
+    switch (this.seguimiento?.estudiante.donde_esta?.lugar) {
+      case 'casa': return `${nombre} está en casa`;
+      case 'colegio': return `${nombre} está en el colegio`;
+      case 'furgon': return `${nombre} va en el furgón`;
+      default: return 'Sin recorridos registrados hoy';
+    }
+  }
+
   get estadoRuta(): string {
+    if (this.sinRutaEnCurso) return 'No hay rutas activas';
     switch (this.seguimiento?.ruta.estado) {
       case 'en_camino': return 'En camino';
       case 'no_iniciada': return 'Ruta no iniciada';
@@ -99,6 +124,14 @@ export class SeguimientoPage implements OnDestroy {
   }
 
   get descripcionEstado(): string {
+    const terminada = this.seguimiento?.ultima_ruta_terminada;
+    if (this.sinRutaEnCurso && terminada) {
+      const tramo = terminada.sentido === 'hacia_colegio' ? 'de ida' : 'de vuelta';
+      return `La ruta ${tramo} "${terminada.nombre}" terminó a las ${terminada.hora}.`;
+    }
+    if (this.sinRutaEnCurso && this.seguimiento?.ruta.estado === 'no_iniciada') {
+      return `La próxima ruta, "${this.seguimiento.ruta.nombre}", aún no comienza.`;
+    }
     switch (this.seguimiento?.ruta.estado) {
       case 'en_camino': return 'El furgón se encuentra en ruta';
       case 'no_iniciada': return 'El conductor aún no ha iniciado la ruta';

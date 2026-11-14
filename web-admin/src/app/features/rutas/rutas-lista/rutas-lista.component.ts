@@ -75,9 +75,13 @@ export class RutasListaComponent implements OnInit {
 
   eliminarRuta(id: string | number | undefined): void {
     if (!id) return;
-    if (confirm('¿Estás seguro de eliminar esta ruta?')) {
+    if (confirm('¿Desactivar esta ruta? Sus estudiantes quedarán sin conductor hasta que se asignen a otra ruta. Quedará en la papelera y podrás reactivarla.')) {
       this.rutasService.eliminarRuta(id).subscribe({
-        next: () => this.cargarRutas()
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
+          this.cargarRutas();
+        },
+        error: (err) => alert(err?.error?.message || 'No fue posible desactivar la ruta.')
       });
     }
   }

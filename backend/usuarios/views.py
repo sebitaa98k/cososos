@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from usuarios.models import Colegio, Emergencia, Estudiante, Furgon, Ruta, Usuario
+from usuarios.models import Colegio, Emergencia, Estudiante, Furgon, Ruta, Sede, Usuario
 from usuarios.permissions import IsAdministrador
 from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
 from datetime import datetime, time
@@ -119,12 +119,18 @@ class DashboardStatsView(APIView):
                 conductor_perfil__isnull=True,
             ).count()
 
+            # Sin inspector, nadie puede recibir a los estudiantes de la sede en el colegio.
+            sedes_sin_inspector = Sede.objects.filter(colegio_id=colegio_id, activa=True).exclude(
+                inspectores__activo=True,
+            ).count()
+
             data['alertas'] = {
                 'estudiantes_sin_biometria': sin_biometria,
                 'estudiantes_sin_conductor': sin_conductor,
                 'estudiantes_datos_incompletos': datos_incompletos,
                 'furgones_sin_conductor': furgones_sin_conductor,
                 'rutas_sin_conductor': rutas_sin_conductor,
+                'sedes_sin_inspector': sedes_sin_inspector,
             }
 
         # En modo global (sin colegio_id), incluir conteo total de colegios registrados

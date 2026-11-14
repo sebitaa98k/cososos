@@ -1,7 +1,7 @@
 import * as L from 'leaflet';
 import { Observable, Subscription } from 'rxjs';
 
-import { Coordenada, trazadoRestante, ubicarEnTrazado } from './trazado.util';
+import { Coordenada, trazadoRestante, ubicarConRespaldo } from './trazado.util';
 
 export interface PuntoTrazado {
   latitud: number;
@@ -87,7 +87,7 @@ export class SeguidorTrazado {
 
   private seguir(furgon: PosicionFurgon): void {
     if (!this.capa || this.trazado.length < 2) return;
-    const posicion = ubicarEnTrazado(this.trazado, [furgon.latitud, furgon.longitud], this.indice);
+    const posicion = ubicarConRespaldo(this.trazado, [furgon.latitud, furgon.longitud], this.indice, DESVIO_MAXIMO_METROS);
     if (!posicion) return;
     if (posicion.distancia > DESVIO_MAXIMO_METROS) {
       const precisa = (furgon.precision ?? 0) <= PRECISION_GPS_MAXIMA_METROS;

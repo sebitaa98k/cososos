@@ -1,3 +1,5 @@
+from usuarios.papelera import desactivar_colegio, desactivar_sede
+from usuarios.papelera_views import respuesta_desactivar
 from django.http import Http404
 import requests
 from requests import RequestException
@@ -81,7 +83,8 @@ class ColegioListCreateView(APIView):
 
     def get(self, request):
         if es_admin_plataforma(request.user):
-            colegios = Colegio.objects.all().order_by('-id')
+            # Los colegios desactivados están en la papelera.
+            colegios = Colegio.objects.filter(activo=True).order_by('-id')
         elif es_admin_colegio(request.user):
             colegios = Colegio.objects.filter(id=request.user.colegio_id)
         elif request.user.rol == 'apoderado':
@@ -132,14 +135,8 @@ class ColegioDetailView(APIView):
         return Response(ColegioSerializer(serializer.save()).data)
 
     def delete(self, request, pk):
-        colegio = self.get_object(request, pk)
-        tiene_registros = any((colegio.sedes.exists(), colegio.usuarios.exists(), colegio.apoderados.exists(), colegio.conductores.exists(), colegio.delegados.exists(), colegio.estudiantes.exists(), colegio.furgones.exists(), colegio.rutas.exists()))
-        if tiene_registros:
-            colegio.activo = False
-            colegio.save(update_fields=['activo', 'updated_at'])
-            return Response({'message': f'El colegio "{colegio.nombre}" tiene registros asociados y fue desactivado.', 'desactivado': True})
-        colegio.delete()
-        return Response({'message': 'Colegio eliminado exitosamente.', 'desactivado': False})
+        # Nada se borra: se desactiva si está vacío y queda en la papelera.
+        return respuesta_desactivar(desactivar_colegio, self.get_object(request, pk))
 
 
 class ColegioAdministradoresView(APIView):
@@ -219,10 +216,5 @@ class SedeDetailView(APIView):
         return Response(SedeSerializer(serializer.save()).data)
 
     def delete(self, request, pk):
-        sede = self.get_object(request, pk)
-        if sede.estudiantes.exists() or sede.rutas.exists() or sede.furgones.exists():
-            sede.activa = False
-            sede.save(update_fields=['activa', 'updated_at'])
-            return Response({'message': f'La sede "{sede.nombre}" tiene registros asociados y fue desactivada.', 'desactivada': True})
-        sede.delete()
-        return Response({'message': 'Sede eliminada exitosamente.', 'desactivada': False})
+        # Solo se desactiva si no tiene estudiantes, furgones, rutas ni inspectores activos.
+        return respuesta_desactivar(desactivar_sede, self.get_object(request, pk))

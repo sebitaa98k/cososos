@@ -60,15 +60,13 @@ export class ConductorListaComponent implements OnInit {
 
   onDelete(id?: number): void {
     if (!id) return;
-    if (confirm('¿Estás seguro de que deseas eliminar este conductor?')) {
+    if (confirm('¿Desactivar a este conductor? Ya no podrá ingresar. Quedará en la papelera y podrás reactivarlo.')) {
       this.conductorService.eliminarConductor(id).subscribe({
-        next: () => {
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
           this.cargarConductores();
         },
-        error: (err) => {
-          console.error('Error eliminando conductor:', err);
-          alert('No se pudo eliminar el conductor.');
-        }
+        error: (err) => alert(err?.error?.message || 'No se pudo desactivar el conductor.')
       });
     }
   }

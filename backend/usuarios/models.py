@@ -18,6 +18,13 @@ def foto_apoderado_upload_to(instance, filename):
 def foto_delegado_upload_to(instance, filename):
     return f"fotos_delegados/{uuid4().hex}.jpg"
 
+class ActivosManager(models.Manager):
+    """Por defecto solo se ven los registros activos. Los desactivados están en `Modelo.todos`."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(activo=True)
+
+
 def unir_direccion(*partes):
     """Une calle y número, comuna y región omitiendo las partes vacías."""
     return ', '.join(parte.strip() for parte in partes if parte and parte.strip())
@@ -34,6 +41,8 @@ class Colegio(models.Model):
     telefono = models.CharField(max_length=50, null=True, blank=True)
     email_contacto = models.EmailField(null=True, blank=True)
     activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -55,6 +64,8 @@ class Sede(models.Model):
     longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     telefono = models.CharField(max_length=50, null=True, blank=True)
     activa = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -88,6 +99,8 @@ class Usuario(AbstractUser):
     # Las cuentas creadas por un administrador parten con una contraseña
     # que él conoce, así que la persona debe cambiarla al primer ingreso.
     debe_cambiar_password = models.BooleanField(default=False)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     # Última versión de los términos que aceptó. El detalle queda en AceptacionTerminos.
     terminos_version_aceptada = models.CharField(max_length=20, blank=True, default='')
 
@@ -212,11 +225,19 @@ class PerfilDelegado(models.Model):
 
 
 class DelegadoSede(models.Model):
-    sede = models.OneToOneField(Sede, on_delete=models.CASCADE, related_name='delegado_responsable')
+    """Sede de un inspector. Cada inspector tiene una sola sede; una sede puede tener varios inspectores."""
+
+    # PROTECT: una sede con inspectores no se puede borrar; primero se los cambia de sede.
+    sede = models.ForeignKey(Sede, on_delete=models.PROTECT, related_name='inspectores')
     delegado = models.ForeignKey(PerfilDelegado, on_delete=models.CASCADE, related_name='sedes_responsable')
     activo = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['delegado'], name='inspector_con_una_sola_sede'),
+        ]
 
     def clean(self):
         if self.delegado.colegio_id and self.delegado.colegio_id != self.sede.colegio_id:
@@ -279,8 +300,15 @@ class Estudiante(models.Model):
         help_text='Vector facial SFace (128 floats), cifrado en la base de datos'
     )
     embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
+    activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    # `objects` solo ve estudiantes activos; `todos` incluye los de la papelera.
+    objects = ActivosManager()
+    todos = models.Manager()
 
     def __str__(self):
         return f"Estudiante: {self.nombre} {self.apellido} ({self.rut})"
@@ -476,8 +504,14 @@ class Furgon(models.Model):
     capacidad = models.IntegerField(default=15)
     conductor_asignado = models.CharField(max_length=150, blank=True, default='')
     estado = models.CharField(max_length=20, choices=ESTADOS, default='disponible')
+    activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ActivosManager()
+    todos = models.Manager()
 
     def __str__(self):
         return f"{self.patente} - {self.marca_modelo}"
@@ -587,8 +621,15 @@ class Ruta(models.Model):
     ubicacion_actualizada_en = models.DateTimeField(null=True, blank=True)
     # Solo en modo demostración: el administrador permite que el conductor simule el recorrido.
     simulacion_activa = models.BooleanField(default=False)
+    # Ruta en la papelera. Distinto de `estado`, que es su situación en el día (activa, en ruta, etc.).
+    activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ActivosManager()
+    todos = models.Manager()
 
     def __str__(self):
         return f"{self.nombre} ({self.colegio.nombre if self.colegio else 'Sin Colegio'})"
@@ -831,6 +872,10 @@ class RutHabilitado(models.Model):
         Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='ruts_habilitados_liberados',
     )
     cuenta_liberada = models.CharField(max_length=320, blank=True, default='')
+    # Un RUT quitado de la lista queda inactivo: ya no sirve para registrarse, pero se puede reactivar.
+    activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-creado_en', '-id']

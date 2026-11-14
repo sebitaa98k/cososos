@@ -38,8 +38,10 @@ import { GeocodingService, PuntoRuta } from '../../../services/geocoding.service
 import {
   Coordenada,
   avanzarSobreTrazado,
+  distanciaHastaParada,
   distanciaMetros,
   trazadoRestante,
+  ubicarConRespaldo,
   ubicarEnTrazado
 } from '../../../utils/trazado.util';
 
@@ -57,8 +59,11 @@ const ESPERA_UBICACION_MS = 3000;
 const PASO_SIMULACION_MS = 500;
 /** Velocidad a x1: 10 m/s, unos 36 km/h. */
 const VELOCIDAD_SIMULACION_MS = 10;
-/** A esta distancia de una parada, el furgón simulado se detiene en ella. */
-const LLEGADA_PARADA_METROS = 25;
+/**
+ * El furgón simulado se detiene justo en la parada, y se considera que está en ella a esta distancia.
+ * La llegada se mide por el camino (ver `distanciaHastaParada`), no en línea recta.
+ */
+const LLEGADA_PARADA_METROS = 5;
 /** Cada cuánto se envía la posición simulada al servidor. */
 const ENVIO_SIMULACION_MS = 3000;
 /** Precisión con que se informa la posición simulada: es exacta. */
@@ -711,8 +716,7 @@ export class RutaActivaPage implements OnDestroy {
         }
         this.destruirMapa();
         this.cdr.markForCheck();
-        this.lanzarToast(res?.message || 'Ruta finalizada exitosamente.', 'success');
-        setTimeout(() => this.router.navigate(['/conductor/inicio']), 1000);
+        this.mostrarRutaTerminada(res?.message || 'La ruta terminó correctamente.');
       },
       error: err => {
         this.finalizandoRuta = false;
@@ -730,6 +734,19 @@ export class RutaActivaPage implements OnDestroy {
         this.lanzarToast(err?.error?.message || 'No se pudo finalizar la ruta.', 'danger');
       }
     });
+  }
+
+  /** Aviso que no se pierde como un toast: el conductor lo cierra y vuelve al inicio. */
+  private async mostrarRutaTerminada(mensaje: string): Promise<void> {
+    const alerta = await this.alertController.create({
+      header: 'Ruta terminada',
+      message: mensaje,
+      backdropDismiss: false,
+      buttons: [{ text: 'Volver al inicio', role: 'confirm' }]
+    });
+    await alerta.present();
+    await alerta.onDidDismiss();
+    this.router.navigate(['/conductor/inicio']);
   }
 
   get paradaActual(): ParadaRuta | null {
@@ -1058,7 +1075,7 @@ export class RutaActivaPage implements OnDestroy {
       return;
     }
 
-    const posicion = ubicarEnTrazado(this.trazadoCompleto, [gps.latitud, gps.longitud], this.indiceTrazado);
+    const posicion = ubicarConRespaldo(this.trazadoCompleto, [gps.latitud, gps.longitud], this.indiceTrazado, DESVIO_MAXIMO_METROS);
     if (!posicion) return;
     if (posicion.distancia > DESVIO_MAXIMO_METROS) {
       // Una lectura imprecisa del GPS no se considera un desvío.
@@ -1162,7 +1179,11 @@ export class RutaActivaPage implements OnDestroy {
     let punto: Coordenada;
     let llego = false;
     const siguiente = this.destinosTrazado[0];
-    if (siguiente && distanciaMetros(desde, [siguiente.latitud, siguiente.longitud]) <= Math.max(paso, LLEGADA_PARADA_METROS)) {
+    // Se mide lo que falta por el camino: pasar por el otro lado de la avenida no cuenta como llegar.
+    const llegada = siguiente && ubicacion
+      ? distanciaHastaParada(this.trazadoCompleto, ubicacion, [siguiente.latitud, siguiente.longitud])
+      : null;
+    if (siguiente && llegada && llegada.metros <= paso) {
       // Llega a la parada: se ubica en ella y se detiene hasta que el conductor la resuelva.
       punto = [siguiente.latitud, siguiente.longitud];
       llego = true;

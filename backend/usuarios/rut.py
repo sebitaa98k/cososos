@@ -27,11 +27,14 @@ def reservar_rut_habilitado(perfil, colegio, exigir_disponible=False, creado_por
     if colegio is None:
         return None
     entrada = RutHabilitado.objects.select_for_update().filter(colegio=colegio, rut=perfil.rut).first()
-    if exigir_disponible and (entrada is None or entrada.apoderado_id):
+    # Un RUT en la papelera ya no sirve para registrarse.
+    if exigir_disponible and (entrada is None or entrada.apoderado_id or not entrada.activo):
         raise serializers.ValidationError({'rut': MENSAJE_RUT_NO_HABILITADO})
     if entrada is None:
         entrada = RutHabilitado(colegio=colegio, rut=perfil.rut, creado_por=creado_por)
     entrada.apoderado = perfil
     entrada.usado_en = timezone.now()
+    entrada.activo = True
+    entrada.desactivado_en = None
     entrada.save()
     return entrada

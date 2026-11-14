@@ -1,0 +1,78 @@
+<div class="list-page fade-in">
+  <div class="list-header">
+    <div>
+      <h2>Papelera</h2>
+      <p>
+        Nada se borra del sistema: lo que se desactiva queda aquí y se puede reactivar.
+        Lo desactivado no aparece en las listas ni puede ingresar, pero su historial sigue en Auditoría y Reportes.
+      </p>
+    </div>
+  </div>
+
+  @if (aviso) {
+    <p class="mensaje ok">{{ aviso }}</p>
+  }
+  @if (error) {
+    <p class="mensaje error">{{ error }}</p>
+  }
+
+  @if (cargando && !grupos.length) {
+    <p class="vacio">Cargando…</p>
+  } @else {
+    <div class="pestanas" role="tablist">
+      @for (grupo of grupos; track grupo.tipo) {
+        <button
+          type="button"
+          role="tab"
+          class="pestana"
+          [class.activa]="grupo.tipo === tipoActivo"
+          [attr.aria-selected]="grupo.tipo === tipoActivo"
+          (click)="tipoActivo = grupo.tipo"
+        >
+          {{ grupo.titulo }}
+          <span class="contador" [class.vacio-contador]="!grupo.items.length">{{ grupo.items.length }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="glass-panel rs-card">
+      @if (!grupoActivo?.items?.length) {
+        <p class="vacio">No hay {{ (grupoActivo?.titulo || 'elementos') | lowercase }} desactivados.</p>
+      } @else {
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Detalle</th>
+              <th>Desactivado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of grupoActivo!.items; track clave(item)) {
+              <tr>
+                <td><strong>{{ item.nombre }}</strong></td>
+                <td>{{ item.detalle }}</td>
+                <td>{{ item.desactivado_en ? (item.desactivado_en | date: 'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td class="acciones">
+                  <button
+                    type="button"
+                    class="rs-btn rs-btn--primary"
+                    [disabled]="reactivando.has(clave(item))"
+                    (click)="reactivar(item)"
+                  >
+                    {{ reactivando.has(clave(item)) ? 'Reactivando…' : 'Reactivar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    @if (!total) {
+      <p class="vacio">La papelera está vacía.</p>
+    }
+  }
+</div>

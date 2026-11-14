@@ -67,15 +67,13 @@ cargarApoderados(): void {
   }
 
   onDelete(id: number): void {
-    if (confirm('¿Estás seguro de que deseas eliminar este apoderado?')) {
+    if (confirm('¿Desactivar a este apoderado? Ya no podrá ingresar. Quedará en la papelera y podrás reactivarlo.')) {
       this.apoderadoService.deleteApoderado(id).subscribe({
-        next: () => {
+        next: (res: any) => {
+          alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');
           this.cargarApoderados();
         },
-        error: (err) => {
-          console.error('Error al eliminar apoderado:', err);
-          alert('Ocurrió un error al eliminar el apoderado.');
-        }
+        error: (err) => alert(err?.error?.message || 'No se pudo desactivar el apoderado.')
       });
     }
   }

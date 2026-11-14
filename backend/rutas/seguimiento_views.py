@@ -4,11 +4,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from rutas.donde_esta import donde_esta_hoy
 from rutas.serializers import RutaSerializer
 
 from usuarios.asignaciones import estudiantes_del_conductor
-from usuarios.autorizaciones import normalizar_rut
-from usuarios.inasistencias import ids_no_asisten
+from usuarios.autorizaciones import estudiantes_del_inspector, normalizar_rut
+from usuarios.inasistencias import ZONA_CHILE, fecha_local, hoy_chile, ids_no_asisten
 from usuarios.models import Estudiante, Ruta
 from usuarios.view_common import get_colegio_id_for_request
 
@@ -25,6 +26,17 @@ class SeguimientoView(APIView):
             if ruta:
                 return ruta
         return rutas.order_by('-id').first()
+
+    @staticmethod
+    def _ultima_terminada_hoy(rutas):
+        ruta = rutas.filter(estado='finalizada', finalizada_en__isnull=False).order_by('-finalizada_en').first()
+        if not ruta or fecha_local(ruta.finalizada_en) != hoy_chile():
+            return None
+        return {
+            'nombre': ruta.nombre,
+            'sentido': ruta.sentido,
+            'hora': ruta.finalizada_en.astimezone(ZONA_CHILE).strftime('%H:%M'),
+        }
 
     def get(self, request):
         user = request.user
@@ -43,8 +55,7 @@ class SeguimientoView(APIView):
         elif hasattr(user, 'perfil_delegado'):
             perfil = user.perfil_delegado
             if perfil.tipo_delegado == 'inspector':
-                sedes = perfil.sedes_responsable.filter(activo=True).values_list('sede_id', flat=True)
-                estudiantes = estudiantes.filter(sede_id__in=sedes) if perfil.sedes_responsable.filter(activo=True).exists() else estudiantes.filter(colegio_id=perfil.colegio_id)
+                estudiantes = estudiantes.filter(id__in=estudiantes_del_inspector(perfil).values('id'))
                 estudiante_ids = list(estudiantes.values_list('id', flat=True))
             else:
                 estudiante_ids = list(estudiantes.filter(
@@ -134,11 +145,15 @@ class SeguimientoView(APIView):
                 'nombre': f'{estudiante.nombre} {estudiante.apellido}'.strip(),
                 # Aviso del apoderado: hoy no usa el furgón en este tramo.
                 'no_asiste_hoy': estudiante.id in ids_no_asisten(ruta),
+                # Sin ruta en curso, la familia ve si quedó en casa o en el colegio.
+                'donde_esta': donde_esta_hoy(estudiante),
             },
+            'ultima_ruta_terminada': self._ultima_terminada_hoy(rutas),
             'conductor': conductor_info,
             'ruta': {
                 'id': ruta.id,
                 'nombre': ruta.nombre,
+                'sentido': ruta.sentido,
                 'estado': estados.get(ruta.estado, 'no_iniciada'),
                 'puntos_recorrido': puntos_pendientes,
                 'puntos_trazado': ruta_serializada.get('puntos_trazado', []),

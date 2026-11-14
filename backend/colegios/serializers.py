@@ -48,7 +48,7 @@ class ColegioSerializer(serializers.ModelSerializer):
 
 class SedeSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
-    delegado_responsable = serializers.SerializerMethodField()
+    inspectores = serializers.SerializerMethodField()
 
     def validate_colegio(self, value):
         if value and not value.activo:
@@ -60,20 +60,20 @@ class SedeSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'colegio', 'colegio_nombre', 'nombre',
             'direccion', 'comuna', 'region', 'latitud', 'longitud', 'telefono',
-            'activa', 'delegado_responsable', 'created_at', 'updated_at'
+            'activa', 'inspectores', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
-    def get_delegado_responsable(self, obj):
-        relacion = getattr(obj, 'delegado_responsable', None)
-        if not relacion or not relacion.activo:
-            return None
-        usuario = relacion.delegado.usuario
-        return {
-            'id': usuario.id,
-            'nombre': usuario.get_full_name() or usuario.email,
-            'rut': relacion.delegado.rut,
-        }
+    def get_inspectores(self, obj):
+        """Inspectores de la sede: puede haber varios, para que siempre haya quien reciba."""
+        return [
+            {
+                'id': relacion.delegado.usuario_id,
+                'nombre': relacion.delegado.usuario.get_full_name() or relacion.delegado.usuario.email,
+                'rut': relacion.delegado.rut,
+            }
+            for relacion in obj.inspectores.filter(activo=True).select_related('delegado__usuario')
+        ]
 
     def validate(self, attrs):
         instance = self.instance

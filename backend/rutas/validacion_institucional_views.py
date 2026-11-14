@@ -8,7 +8,8 @@ from rest_framework.views import APIView
 
 from notificaciones.serializers import NotificacionSerializer
 
-from usuarios.models import CodigoQREntrega, DelegadoSede, RegistroAbordaje, Ruta
+from usuarios.autorizaciones import inspector_atiende
+from usuarios.models import CodigoQREntrega, RegistroAbordaje, Ruta
 
 from .abordaje import registrar_abordaje
 from .comun import obtener_conductor_autenticado
@@ -66,11 +67,8 @@ def _contexto_validacion_institucional(request, bloquear=False):
     if delegado.colegio_id != ruta.colegio_id:
         return None, ('El delegado no corresponde al colegio de la ruta.', 403)
 
-    sedes_delegado = DelegadoSede.objects.filter(delegado=delegado, activo=True)
-    if sedes_delegado.exists() and not sedes_delegado.filter(
-        sede_id=estudiante.sede_id
-    ).exists():
-        return None, ('El delegado no corresponde a la sede del estudiante.', 403)
+    if not inspector_atiende(delegado, estudiante):
+        return None, ('El inspector no corresponde a la sede del estudiante.', 403)
 
     if ruta.estudiantes_abordados.filter(pk=estudiante.pk).exists():
         return None, ('El estudiante ya tiene un abordaje registrado en esta ruta.', 409)

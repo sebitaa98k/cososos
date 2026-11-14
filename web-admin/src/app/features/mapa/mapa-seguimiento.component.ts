@@ -31,6 +31,10 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
   cargando = signal(true);
   error = signal('');
   ultimaActualizacion = signal<string | null>(null);
+  /** El furgón está recorriendo la ruta en este momento. */
+  enRecorrido = signal(false);
+  /** Hora (ISO) en que el conductor terminó la ruta; null si no está terminada. */
+  terminadaEn = signal<string | null>(null);
 
   private map?: L.Map;
   private furgonMarker?: L.Marker;
@@ -111,6 +115,8 @@ export class MapaSeguimientoComponent implements OnInit, OnDestroy {
     this.actualizarFurgon(gps);
 
     const enRuta = ruta.estado === 'en_ruta';
+    this.enRecorrido.set(enRuta);
+    this.terminadaEn.set(ruta.estado === 'finalizada' ? ruta.finalizada_en ?? null : null);
     // En curso: lo que le falta al furgón. Antes de partir: el recorrido completo como vista previa.
     const destinos: PuntoTrazado[] = enRuta
       ? (ruta.puntos_trazado || [])

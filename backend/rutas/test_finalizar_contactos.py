@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework.test import APITestCase
 
+from usuarios.pruebas import asignar_sede
 from usuarios.models import (
     Colegio,
     Estudiante,
@@ -26,9 +27,9 @@ class FinalizarYContactosTests(APITestCase):
             usuario=apoderado_user, colegio=self.colegio, rut='22.222.222-2',
         )
         self.inspector_user = self._usuario('natalia-paradas@example.com', 'delegado', 'Natalia')
-        PerfilDelegado.objects.create(
+        asignar_sede(PerfilDelegado.objects.create(
             usuario=self.inspector_user, colegio=self.colegio, rut='15603923-3', tipo_delegado='inspector',
-        )
+        ))
         self.seba = self._estudiante('Seba', '33.333.333-3')
         self.otro = self._estudiante('Otro', '44.444.444-4')
         self.ruta = Ruta.objects.create(

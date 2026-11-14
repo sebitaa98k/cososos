@@ -3,7 +3,9 @@
 
     <div class="modal-header">
       <div class="header-info">
-        <span class="live-badge"><span class="badge-dot"></span> EN VIVO</span>
+        @if (enRecorrido()) {
+          <span class="live-badge"><span class="badge-dot"></span> EN VIVO</span>
+        }
         <h3>Seguimiento de Ruta</h3>
         <p class="subtitle">
           {{ rutaNombre || 'Ruta Escolar' }}
@@ -19,6 +21,15 @@
 
     @if (error()) {
       <p class="map-error">{{ error() }}</p>
+    }
+
+    @if (terminadaEn()) {
+      <p class="map-aviso">
+        <strong>Ruta terminada</strong> a las {{ terminadaEn() | date: 'HH:mm' }}. El furgón ya no está en recorrido;
+        el detalle de quién subió y quién fue entregado está en Auditoría.
+      </p>
+    } @else if (!cargando() && !enRecorrido()) {
+      <p class="map-aviso">Esta ruta no está en recorrido. El mapa muestra sus paradas.</p>
     }
 
     <div class="map-wrapper">
