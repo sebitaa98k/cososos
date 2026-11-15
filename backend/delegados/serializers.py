@@ -1,3 +1,4 @@
+from usuarios.rut import validar_rut
 """Delegados (inspectores y personas autorizadas) y su registro."""
 from rest_framework import serializers
 
@@ -30,7 +31,7 @@ class RegistroDelegadoSerializer(serializers.Serializer):
         return normalized_email
 
     def validate_rut(self, value):
-        cleaned_rut = value.strip()
+        cleaned_rut = validar_rut(value)
         if PerfilDelegado.objects.filter(rut=cleaned_rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado como delegado.')
 

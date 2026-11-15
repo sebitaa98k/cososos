@@ -1,3 +1,6 @@
+from rest_framework.exceptions import ValidationError
+from usuarios.models import PerfilConductor
+from usuarios.rut import validar_rut
 from usuarios.papelera import desactivar_conductor
 from usuarios.papelera_views import respuesta_desactivar
 from usuarios.password_inicial import aplicar_password_inicial, password_provisoria
@@ -259,7 +262,13 @@ class ConductorDetailView(APIView):
         if hasattr(conductor, 'perfil_conductor'):
             perfil = conductor.perfil_conductor
             if 'rut' in request.data:
-                perfil.rut = request.data['rut'].strip()
+                try:
+                    rut = validar_rut(request.data['rut'])
+                except ValidationError as exc:
+                    return Response({'message': exc.detail[0]}, status=status.HTTP_400_BAD_REQUEST)
+                if PerfilConductor.objects.filter(rut=rut).exclude(pk=perfil.pk).exists():
+                    return Response({'message': 'Este RUT ya está registrado como conductor.'}, status=400)
+                perfil.rut = rut
             if 'telefono' in request.data:
                 perfil.telefono = request.data['telefono'].strip()
             if 'licencia_conducir' in request.data:

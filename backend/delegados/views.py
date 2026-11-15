@@ -1,3 +1,6 @@
+from rest_framework.exceptions import ValidationError
+from usuarios.models import PerfilDelegado
+from usuarios.rut import validar_rut
 from usuarios.papelera import desactivar_delegado
 from usuarios.papelera_views import respuesta_desactivar
 from usuarios.autorizaciones import estudiantes_autorizados_de, estudiantes_del_inspector, normalizar_rut
@@ -211,7 +214,13 @@ class DelegadoAdminDetailView(APIView):
         if hasattr(delegado, 'perfil_delegado'):
             perfil = delegado.perfil_delegado
             if 'rut' in request.data:
-                perfil.rut = request.data['rut'].strip()
+                try:
+                    rut = validar_rut(request.data['rut'])
+                except ValidationError as exc:
+                    return Response({'message': exc.detail[0]}, status=status.HTTP_400_BAD_REQUEST)
+                if PerfilDelegado.objects.filter(rut=rut).exclude(pk=perfil.pk).exists():
+                    return Response({'message': 'Este RUT ya está registrado como delegado.'}, status=400)
+                perfil.rut = rut
             if 'telefono' in request.data:
                 perfil.telefono = request.data['telefono'].strip()
             if delegado.colegio_id:

@@ -1,4 +1,4 @@
-"""RUT de apoderados: formato único y lista de RUT que cada colegio habilita."""
+"""RUT: formato único (12345678-9), validación del dígito verificador y RUT que cada colegio habilita."""
 import re
 
 from django.utils import timezone
@@ -18,6 +18,35 @@ def formatear_rut(valor):
 
 def rut_tiene_formato(rut):
     return bool(_FORMATO_RUT.match(rut or ''))
+
+
+MENSAJE_RUT_INVALIDO = 'El RUT no es válido. Revisa los números y el dígito verificador (ejemplo: 12345678-5).'
+
+
+def digito_verificador(cuerpo):
+    """Dígito verificador chileno (módulo 11) del número del RUT."""
+    suma, factor = 0, 2
+    for digito in reversed(str(cuerpo)):
+        suma += int(digito) * factor
+        factor = 2 if factor == 7 else factor + 1
+    resto = 11 - suma % 11
+    return {11: '0', 10: 'K'}.get(resto, str(resto))
+
+
+def rut_valido(rut):
+    """El RUT ya formateado tiene forma 12345678-9 y su dígito verificador es correcto."""
+    if not rut_tiene_formato(rut):
+        return False
+    cuerpo, dv = rut.split('-')
+    return digito_verificador(cuerpo) == dv
+
+
+def validar_rut(valor):
+    """Para formularios: devuelve el RUT como 12345678-9 o un error si no es un RUT real."""
+    rut = formatear_rut(valor)
+    if not rut_valido(rut):
+        raise serializers.ValidationError(MENSAJE_RUT_INVALIDO)
+    return rut
 
 
 def reservar_rut_habilitado(perfil, colegio, exigir_disponible=False, creado_por=None):

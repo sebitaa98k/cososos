@@ -1,3 +1,4 @@
+from usuarios.rut import MENSAJE_RUT_INVALIDO, formatear_rut, rut_valido
 from usuarios.papelera import desactivar_estudiante
 from usuarios.papelera_views import respuesta_desactivar
 from django.http import FileResponse, Http404
@@ -76,6 +77,9 @@ class PersonasAutorizadasEstudianteView(APIView):
         rut = (request.data.get('rut') or '').strip()
         if not nombre or not rut:
             return Response({'message': 'Nombre y RUT son obligatorios.'}, status=400)
+        if not rut_valido(formatear_rut(rut)):
+            return Response({'message': MENSAJE_RUT_INVALIDO}, status=400)
+        rut = formatear_rut(rut)
         anterior = next((p for p in estudiante.personas_autorizadas.all()
                          if normalizar_rut(p.rut) == normalizar_rut(rut)), None)
         if anterior and anterior.activa:

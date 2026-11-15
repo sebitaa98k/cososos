@@ -5,7 +5,7 @@ from django.db.models import Q
 from uuid import uuid4
 
 from .almacenamiento import almacenamiento_fotos_estudiantes
-from .campos import EmbeddingCifradoField
+from .campos import EmbeddingCifradoField, RutField
 
 
 def foto_estudiante_upload_to(instance, filename):
@@ -154,7 +154,7 @@ class PerfilApoderado(models.Model):
         blank=True,
         related_name='apoderados'
     )
-    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    rut = RutField(unique=True, null=True, blank=True)
     telefono = models.CharField(max_length=20, null=True, blank=True)
     foto = models.ImageField(
         upload_to=foto_apoderado_upload_to,
@@ -181,7 +181,7 @@ class PerfilConductor(models.Model):
         blank=True,
         related_name='conductores'
     )
-    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    rut = RutField(unique=True, null=True, blank=True)
     telefono = models.CharField(max_length=20, null=True, blank=True)
     licencia_conducir = models.CharField(max_length=50, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -209,7 +209,7 @@ class PerfilDelegado(models.Model):
         blank=True,
         related_name='delegados'
     )
-    rut = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    rut = RutField(unique=True, null=True, blank=True)
     telefono = models.CharField(max_length=20, null=True, blank=True)
     tipo_delegado = models.CharField(max_length=20, choices=TIPOS, default='autorizado')
     foto = models.ImageField(
@@ -259,7 +259,7 @@ class Estudiante(models.Model):
     )
     nombre = models.CharField(max_length=150)
     apellido = models.CharField(max_length=150)
-    rut = models.CharField(max_length=12, unique=True)
+    rut = RutField(unique=True)
     fecha_nacimiento = models.DateField()
     colegio_texto_legacy = models.CharField(max_length=200, null=True, blank=True)
     colegio = models.ForeignKey(
@@ -285,7 +285,7 @@ class Estudiante(models.Model):
     ubicacion_confirmada = models.BooleanField(default=False)
     direccion_alternativa = models.CharField(max_length=255, null=True, blank=True)
     persona_autorizada = models.CharField(max_length=200, null=True, blank=True)
-    rut_persona_autorizada = models.CharField(max_length=12, null=True, blank=True)
+    rut_persona_autorizada = RutField(null=True, blank=True)
     foto = models.ImageField(
         upload_to=foto_estudiante_upload_to,
         # Se guarda cifrada en el disco con la misma clave de los vectores faciales.
@@ -368,7 +368,7 @@ class PersonaAutorizada(models.Model):
         related_name='autorizaciones_estudiantes',
     )
     nombre = models.CharField(max_length=200)
-    rut = models.CharField(max_length=12)
+    rut = RutField()
     telefono = models.CharField(max_length=20, blank=True, default='')
     activa = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -755,7 +755,7 @@ class RegistroEntrega(models.Model):
     )
     tipo_receptor = models.CharField(max_length=30, choices=TIPOS_RECEPTOR)
     receptor_nombre = models.CharField(max_length=200)
-    receptor_rut = models.CharField(max_length=12, blank=True, default='')
+    receptor_rut = RutField(blank=True, default='')
     metodo_validacion = models.CharField(max_length=20, choices=METODOS)
     destino = models.CharField(max_length=255)
     entregado_en = models.DateTimeField(auto_now_add=True)
@@ -815,7 +815,7 @@ class EventoRecorrido(models.Model):
     metodo = models.CharField(max_length=60, blank=True, default='')
     persona_nombre = models.CharField(max_length=200, blank=True, default='')
     persona_rol = models.CharField(max_length=60, blank=True, default='')
-    persona_rut = models.CharField(max_length=12, blank=True, default='')
+    persona_rut = RutField(blank=True, default='')
     detalle = models.TextField(blank=True, default='')
     creado_en = models.DateTimeField(auto_now_add=True)
 
@@ -856,7 +856,7 @@ class RutHabilitado(models.Model):
     """RUT que un colegio autorizó para crear una cuenta de apoderado."""
 
     colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='ruts_habilitados')
-    rut = models.CharField(max_length=12)
+    rut = RutField()
     # Vacío mientras esté disponible.
     apoderado = models.ForeignKey(
         PerfilApoderado, on_delete=models.SET_NULL, null=True, blank=True, related_name='ruts_habilitados',
@@ -902,7 +902,7 @@ class AceptacionTerminos(models.Model):
         Colegio, on_delete=models.SET_NULL, null=True, blank=True, related_name='aceptaciones_terminos',
     )
     colegio_nombre = models.CharField(max_length=200, blank=True, default='')
-    rut = models.CharField(max_length=12, blank=True, default='')
+    rut = RutField(blank=True, default='')
     nombre = models.CharField(max_length=300, blank=True, default='')
     email = models.EmailField(blank=True, default='')
     version = models.CharField(max_length=20)

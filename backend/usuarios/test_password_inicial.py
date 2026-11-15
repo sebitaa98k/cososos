@@ -7,12 +7,12 @@ from usuarios.password_inicial import generar_password_inicial
 
 class ReglaPasswordInicialTests(SimpleTestCase):
     def test_iniciales_en_mayuscula_y_cuatro_digitos_del_rut(self):
-        self.assertEqual(generar_password_inicial('Sebastián', 'Delso', '20.123.456-7'), 'SD2012')
+        self.assertEqual(generar_password_inicial('Sebastián', 'Delso', '20.123.456-5'), 'SD2012')
 
     def test_quita_tildes_pero_conserva_la_enie(self):
-        self.assertEqual(generar_password_inicial('Ñandú', 'Pérez', '12.345.678-9'), 'ÑP1234')
-        self.assertEqual(generar_password_inicial('ángela', 'ñuñoa', '9876543-2'), 'AÑ9876')
-        self.assertEqual(generar_password_inicial('Úrsula', 'Öhler', '11111111-K'), 'UO1111')
+        self.assertEqual(generar_password_inicial('Ñandú', 'Pérez', '12.345.678-5'), 'ÑP1234')
+        self.assertEqual(generar_password_inicial('ángela', 'ñuñoa', '9876543-3'), 'AÑ9876')
+        self.assertEqual(generar_password_inicial('Úrsula', 'Öhler', '11111111-1'), 'UO1111')
 
 
 class CambioObligatorioTests(APITestCase):
@@ -106,7 +106,7 @@ class ApoderadoSinHijosEnListaTests(APITestCase):
     def test_apoderado_recien_creado_aparece_solo_en_su_colegio(self):
         self.client.force_authenticate(self.admin)
         creado = self.client.post('/api/apoderados/', {
-            'nombre_completo': 'Fran Muñoz', 'rut': '16.111.222-3',
+            'nombre_completo': 'Fran Muñoz', 'rut': '16.111.222-4',
             'usuario': 'fran@test.cl', 'telefono': '912345678',
         }, format='json')
         self.assertEqual(creado.status_code, 201, creado.data)
@@ -131,7 +131,7 @@ class NombresSeparadosTests(APITestCase):
 
     def test_dos_nombres_y_dos_apellidos_no_se_mezclan(self):
         creado = self.client.post('/api/conductores/', {
-            'nombre': 'Juan Carlos', 'apellido': 'Pérez Soto', 'rut': '14.222.333-4',
+            'nombre': 'Juan Carlos', 'apellido': 'Pérez Soto', 'rut': '14.222.333-3',
             'email': 'jc@test.cl',
         }, format='json')
         self.assertEqual(creado.status_code, 201, creado.data)
@@ -147,7 +147,7 @@ class NombresSeparadosTests(APITestCase):
 
     def test_apoderado_con_nombres_separados(self):
         creado = self.client.post('/api/apoderados/', {
-            'nombre': 'Ana María', 'apellido': 'Ñuñez Rojas', 'rut': '13.111.222-3',
+            'nombre': 'Ana María', 'apellido': 'Ñuñez Rojas', 'rut': '13.111.222-K',
             'usuario': 'ana@test.cl', 'telefono': '912345678',
         }, format='json')
         self.assertEqual(creado.status_code, 201, creado.data)

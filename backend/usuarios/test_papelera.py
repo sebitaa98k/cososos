@@ -28,7 +28,7 @@ class PapeleraTests(APITestCase):
         self.conductor = PerfilConductor.objects.create(usuario=self.conductor_user, colegio=self.colegio, rut='11111111-1')
         self.estudiante = Estudiante.objects.create(
             apoderado=self.apoderado, colegio=self.colegio, sede=self.sede, nombre='Seba', apellido='Test',
-            rut='30000001-1', fecha_nacimiento=date(2015, 1, 1), curso='5', direccion_principal='Calle 1',
+            rut='30000001-0', fecha_nacimiento=date(2015, 1, 1), curso='5', direccion_principal='Calle 1',
         )
         self.furgon = Furgon.objects.create(colegio=self.colegio, sede=self.sede, patente='PAPE01', marca_modelo='Van')
         self.ruta = Ruta.objects.create(
@@ -123,7 +123,7 @@ class PapeleraTests(APITestCase):
     def test_el_rut_de_un_estudiante_desactivado_sigue_ocupado(self):
         self.client.delete(f'/api/estudiantes/{self.estudiante.id}/')
         datos = {
-            'nombre': 'Otro', 'apellido': 'Test', 'rut': '30000001-1', 'fecha_nacimiento': '2015-01-01',
+            'nombre': 'Otro', 'apellido': 'Test', 'rut': '30000001-0', 'fecha_nacimiento': '2015-01-01',
             'curso': '5', 'direccion_principal': 'Calle 1', 'apoderado': self.apoderado.id,
         }
         respuesta = self.client.post('/api/estudiantes/', datos, format='json')
@@ -148,13 +148,13 @@ class PapeleraTests(APITestCase):
 
     def test_persona_autorizada_quitada_se_reactiva_al_agregarla_otra_vez(self):
         persona = PersonaAutorizada.objects.create(
-            estudiante=self.estudiante, apoderado=self.apoderado, colegio=self.colegio, nombre='Tía', rut='14444444-4',
+            estudiante=self.estudiante, apoderado=self.apoderado, colegio=self.colegio, nombre='Tía', rut='14444444-2',
         )
         self.client.force_authenticate(self.apoderado_user)
         base = f'/api/estudiantes/{self.estudiante.id}/personas-autorizadas/'
         self.assertEqual(self.client.delete(f'{base}{persona.id}/').status_code, 204)
         self.assertEqual(self.client.get(base).data, [])
-        respuesta = self.client.post(base, {'nombre': 'Tía Ana', 'rut': '14444444-4'}, format='json')
+        respuesta = self.client.post(base, {'nombre': 'Tía Ana', 'rut': '14444444-2'}, format='json')
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
         persona.refresh_from_db()
         self.assertTrue(persona.activa)

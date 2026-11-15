@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from usuarios.models import FCMToken, RutHabilitado
 from usuarios.permissions import IsAdministrador, colegio_administrado
-from usuarios.rut import formatear_rut, rut_tiene_formato
+from usuarios.rut import formatear_rut, rut_valido
 from usuarios.view_common import get_colegio_id_for_request
 
 LIMITE_POR_CARGA = 2000
@@ -90,7 +90,7 @@ class RutsHabilitadosView(APIView):
         formato_invalido, candidatos = [], []
         for valor in valores:
             rut = formatear_rut(valor)
-            if not rut_tiene_formato(rut):
+            if not rut_valido(rut):
                 formato_invalido.append(valor)
             elif rut not in candidatos:
                 candidatos.append(rut)

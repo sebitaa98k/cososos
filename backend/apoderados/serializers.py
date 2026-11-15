@@ -5,9 +5,8 @@ from rest_framework import serializers
 from usuarios.models import Colegio, Contrato, Estudiante, PerfilApoderado, RutHabilitado, Usuario
 from usuarios.rut import (
     MENSAJE_RUT_NO_HABILITADO,
-    formatear_rut,
+    validar_rut,
     reservar_rut_habilitado,
-    rut_tiene_formato,
 )
 from usuarios.terminos import VERSION_VIGENTE, registrar_aceptacion
 
@@ -93,9 +92,7 @@ class RegistroApoderadoSerializer(serializers.Serializer):
         return normalized_email
 
     def validate_rut(self, value):
-        rut = formatear_rut(value)
-        if not rut_tiene_formato(rut):
-            raise serializers.ValidationError('Ingresa el RUT con el formato 12345678-9.')
+        rut = validar_rut(value)
         if PerfilApoderado.objects.filter(rut=rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado.')
         return rut

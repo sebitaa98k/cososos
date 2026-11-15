@@ -69,7 +69,7 @@ export class RutsHabilitadosComponent implements OnInit {
           partes.push(`Ya estaban cargados: ${respuesta.repetidos.join(', ')}.`);
         }
         if (respuesta.formato_invalido.length) {
-          partes.push(`Formato inválido: ${respuesta.formato_invalido.join(', ')}.`);
+          partes.push(`No son RUT válidos (revisa el dígito verificador): ${respuesta.formato_invalido.join(', ')}.`);
         }
         this.resultadoCarga = partes.join(' ');
         // Lo que tuvo mal formato queda escrito para poder corregirlo.

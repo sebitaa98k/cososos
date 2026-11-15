@@ -1,3 +1,4 @@
+from usuarios.rut import validar_rut
 """Estudiantes."""
 from io import BytesIO
 
@@ -168,8 +169,11 @@ class EstudianteSerializer(serializers.ModelSerializer):
     def get_tiene_foto(self, obj):
         return bool(obj.foto)
 
+    def validate_rut_persona_autorizada(self, value):
+        return validar_rut(value) if value and value.strip() else value
+
     def validate_rut(self, value):
-        cleaned_rut = value.strip()
+        cleaned_rut = validar_rut(value)
         # `todos`: también revisa la papelera, porque el RUT sigue ocupado.
         existentes = Estudiante.todos.filter(rut=cleaned_rut)
         if self.instance:

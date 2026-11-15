@@ -31,6 +31,9 @@ DEFAULT_FROM_EMAIL = f'Rutas Seguras <{CORREO_USUARIO}>' if CORREO_USUARIO else 
 # Cifra los vectores faciales. Cada instalación define la suya en backend/.env.
 BIOMETRIA_CLAVE_CIFRADO = os.getenv('BIOMETRIA_CLAVE_CIFRADO', '')
 
+# La página de error (DEBUG=True) oculta todo lo que viene de backend/.env, no solo lo que Django reconoce.
+DEFAULT_EXCEPTION_REPORTER_FILTER = 'config.reporte_errores.FiltroErroresSinSecretos'
+
 # Solo para la presentación: habilita el simulador de ruta. En uso real no se define.
 MODO_DEMOSTRACION = os.getenv('MODO_DEMOSTRACION', 'False').lower() == 'true'
 if 'test' in sys.argv and not BIOMETRIA_CLAVE_CIFRADO:

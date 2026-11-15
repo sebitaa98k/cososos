@@ -39,14 +39,14 @@ class BaseRegistro(APITestCase):
 
     def datos(self, **cambios):
         datos = {
-            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-9',
+            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5',
             'email': 'ana@example.com', 'password': 'Clave12345', 'colegio_id': self.colegio.id,
             'acepta_terminos': True, 'acepta_biometria': True, 'version_terminos': VERSION_VIGENTE,
         }
         datos.update(cambios)
         return datos
 
-    def habilitar(self, rut='12345678-9', colegio=None):
+    def habilitar(self, rut='12345678-5', colegio=None):
         return RutHabilitado.objects.create(colegio=colegio or self.colegio, rut=rut)
 
     def registrar(self, **cambios):
@@ -72,9 +72,9 @@ class BaseRegistro(APITestCase):
 
 class FormatoRutTests(APITestCase):
     def test_deja_sin_puntos_y_con_guion(self):
-        self.assertEqual(formatear_rut('12.345.678-9'), '12345678-9')
-        self.assertEqual(formatear_rut('123456789'), '12345678-9')
-        self.assertEqual(formatear_rut(' 1.234.567-k '), '1234567-K')
+        self.assertEqual(formatear_rut('12.345.678-5'), '12345678-5')
+        self.assertEqual(formatear_rut('123456785'), '12345678-5')
+        self.assertEqual(formatear_rut(' 1.234.567-4 '), '1234567-4')
 
 
 class RegistroConRutHabilitadoTests(BaseRegistro):
@@ -83,7 +83,7 @@ class RegistroConRutHabilitadoTests(BaseRegistro):
         respuesta = self.registrar()
 
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
-        perfil = PerfilApoderado.objects.get(rut='12345678-9')
+        perfil = PerfilApoderado.objects.get(rut='12345678-5')
         self.assertEqual(perfil.colegio, self.colegio)
         self.assertEqual(perfil.usuario.colegio, self.colegio)
         entrada.refresh_from_db()
@@ -111,18 +111,18 @@ class RegistroConRutHabilitadoTests(BaseRegistro):
     def test_un_rut_solo_se_puede_usar_una_vez(self):
         self.habilitar()
         self.assertEqual(self.registrar().status_code, 201)
-        respuesta = self.registrar(email='otra@example.com', rut='12345678-9')
+        respuesta = self.registrar(email='otra@example.com', rut='12345678-5')
         self.assertEqual(respuesta.status_code, 400)
         self.assertEqual(Usuario.objects.filter(rol='apoderado').count(), 1)
 
     def test_formatos_distintos_cuentan_como_el_mismo_rut(self):
         self.habilitar()
-        self.assertEqual(self.registrar(rut='123456789').status_code, 201)
-        self.assertEqual(PerfilApoderado.objects.get().rut, '12345678-9')
+        self.assertEqual(self.registrar(rut='123456785').status_code, 201)
+        self.assertEqual(PerfilApoderado.objects.get().rut, '12345678-5')
 
-    def test_acepta_digito_verificador_inventado(self):
-        self.habilitar(rut='99999999-1')
-        self.assertEqual(self.registrar(rut='99999999-1').status_code, 201)
+    def test_rechaza_digito_verificador_inventado(self):
+        self.habilitar(rut='99999999-9')
+        self.assertEqual(self.registrar(rut='99999999-1').status_code, 400)
 
     def test_colegios_de_registro_son_publicos_y_solo_activos(self):
         Colegio.objects.create(nombre='Colegio C', activo=False)
@@ -136,11 +136,11 @@ class RegistroConRutHabilitadoTests(BaseRegistro):
     def test_admin_crea_cuenta_sin_carga_previa_y_queda_usado(self):
         self.autenticar(self.admin)
         respuesta = self.client.post('/api/apoderados/', {
-            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-9', 'email': 'ana@example.com',
+            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5', 'email': 'ana@example.com',
         }, format='json')
 
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
-        entrada = RutHabilitado.objects.get(colegio=self.colegio, rut='12345678-9')
+        entrada = RutHabilitado.objects.get(colegio=self.colegio, rut='12345678-5')
         self.assertIsNotNone(entrada.apoderado_id)
         self.assertEqual(entrada.creado_por, self.admin)
         self.assertEqual(AceptacionTerminos.objects.count(), 0)
@@ -153,7 +153,7 @@ class AdministracionRutsTests(BaseRegistro):
         self.habilitar(rut='11111111-1')
         self.autenticar(self.admin)
         respuesta = self.client.post(self.url, {
-            'ruts': '12.345.678-9\n11111111-1, 22222222-2; abc 12345678-9',
+            'ruts': '12.345.678-5\n11111111-1, 22222222-2; abc 12345678-5',
         }, format='json')
 
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
@@ -185,7 +185,7 @@ class AdministracionRutsTests(BaseRegistro):
     def test_liberar_desactiva_cuenta_y_permite_registrarse_de_nuevo(self):
         self.habilitar()
         self.assertEqual(self.registrar().status_code, 201)
-        entrada = RutHabilitado.objects.get(rut='12345678-9')
+        entrada = RutHabilitado.objects.get(rut='12345678-5')
         usuario = entrada.apoderado.usuario
         token_antiguo = Token.objects.get(user=usuario).key
 
@@ -247,7 +247,7 @@ class ColegioFijoTests(BaseRegistro):
 
 class MigracionApoderadosActualesTests(BaseRegistro):
     def test_normaliza_rut_vincula_colegio_y_marca_usado(self):
-        _, con_hijos = self.crear_apoderado(rut='12.345.678-9')
+        _, con_hijos = self.crear_apoderado(rut='12.345.678-5')
         con_hijos.colegio = None
         con_hijos.save(update_fields=['colegio'])
         Usuario.objects.filter(pk=con_hijos.usuario_id).update(colegio=None)
@@ -258,11 +258,11 @@ class MigracionApoderadosActualesTests(BaseRegistro):
 
         con_hijos.refresh_from_db()
         con_hijos.usuario.refresh_from_db()
-        self.assertEqual(con_hijos.rut, '12345678-9')
+        self.assertEqual(con_hijos.rut, '12345678-5')
         self.assertEqual(con_hijos.colegio, self.otro_colegio)
         self.assertEqual(con_hijos.usuario.colegio, self.otro_colegio)
         self.assertEqual(
-            RutHabilitado.objects.get(colegio=self.otro_colegio, rut='12345678-9').apoderado, con_hijos,
+            RutHabilitado.objects.get(colegio=self.otro_colegio, rut='12345678-5').apoderado, con_hijos,
         )
 
 
@@ -300,7 +300,7 @@ class TerminosTests(BaseRegistro):
 
         constancia = AceptacionTerminos.objects.get()
         self.assertEqual(constancia.origen, 'registro')
-        self.assertEqual(constancia.rut, '12345678-9')
+        self.assertEqual(constancia.rut, '12345678-5')
         self.assertEqual(constancia.colegio, self.colegio)
         self.assertEqual(constancia.version, VERSION_VIGENTE)
         self.assertEqual(len(constancia.huella_texto), 64)

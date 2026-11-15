@@ -1,4 +1,4 @@
-"""Campo que guarda cifrado el vector facial y lo entrega al código ya descifrado."""
+"""Campos propios: vector facial cifrado y RUT con formato único."""
 import json
 from functools import lru_cache
 
@@ -47,3 +47,23 @@ class EmbeddingCifradoField(models.TextField):
 
     def value_to_string(self, obj):
         return self.get_prep_value(self.value_from_object(obj))
+
+
+class RutField(models.CharField):
+    """
+    Guarda el RUT siempre como 12345678-9 (sin puntos, con guion y K mayúscula), venga como venga.
+    La validación del dígito verificador se hace en los formularios (usuarios.rut.validar_rut).
+    """
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('max_length', 12)
+        super().__init__(*args, **kwargs)
+
+    def pre_save(self, model_instance, add):
+        from .rut import formatear_rut
+        valor = getattr(model_instance, self.attname)
+        if valor:
+            valor = formatear_rut(valor)
+            setattr(model_instance, self.attname, valor)
+        return valor
+

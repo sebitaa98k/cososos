@@ -82,7 +82,7 @@ class DashboardAlertasTests(TestCase):
 
     def test_cinco_conteos_usan_relaciones_actuales_y_no_textos_legacy(self):
         completo = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '10.000.001-9',
+            self.colegio_a, self.apoderado_a, '10.000.001-6',
             conductor=None,
             persona_autorizada='',
             rut_persona_autorizada='',
@@ -90,7 +90,7 @@ class DashboardAlertasTests(TestCase):
         self._crear_persona_autorizada(completo, '55.555.555-5')
 
         incompleto = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '10.000.002-7',
+            self.colegio_a, self.apoderado_a, '10.000.002-4',
             conductor=self.conductor_a,
             embedding_facial=None,
             direccion_principal='',
@@ -136,7 +136,7 @@ class DashboardAlertasTests(TestCase):
 
     def test_cinco_conteos_quedan_aislados_por_colegio(self):
         estudiante_b = self._crear_estudiante(
-            self.colegio_b, self.apoderado_b, '20.000.001-8',
+            self.colegio_b, self.apoderado_b, '20.000.001-3',
             embedding_facial=None,
             direccion_principal='',
             latitud=None,
@@ -203,9 +203,9 @@ class DashboardAlertasTests(TestCase):
 
     def test_alertas_desaparecen_al_crear_asignacion_operacional(self):
         estudiante = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '31.000.001-1'
+            self.colegio_a, self.apoderado_a, '31.000.001-9'
         )
-        self._crear_persona_autorizada(estudiante, '41.000.001-1')
+        self._crear_persona_autorizada(estudiante, '41.000.001-6')
         furgon = Furgon.objects.create(
             colegio=self.colegio_a, patente='ALRS01', marca_modelo='Resolución',
         )
@@ -226,9 +226,9 @@ class DashboardAlertasTests(TestCase):
 
     def test_eliminar_conductor_reactiva_alertas_operacionales(self):
         estudiante = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '32.000.001-1'
+            self.colegio_a, self.apoderado_a, '32.000.001-7'
         )
-        self._crear_persona_autorizada(estudiante, '42.000.001-1')
+        self._crear_persona_autorizada(estudiante, '42.000.001-4')
         furgon = Furgon.objects.create(
             colegio=self.colegio_a, patente='ALED01', marca_modelo='Eliminación',
         )
@@ -261,9 +261,9 @@ class DashboardAlertasTests(TestCase):
 
     def test_relaciones_cross_colegio_no_alteran_contadores(self):
         estudiante_a = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '34.000.001-1'
+            self.colegio_a, self.apoderado_a, '34.000.001-3'
         )
-        self._crear_persona_autorizada(estudiante_a, '44.000.001-1')
+        self._crear_persona_autorizada(estudiante_a, '44.000.001-0')
         furgon_a = Furgon.objects.create(
             colegio=self.colegio_a, patente='ALCC01', marca_modelo='Colegio A',
         )
@@ -280,7 +280,7 @@ class DashboardAlertasTests(TestCase):
 
     def test_persona_autorizada_no_es_obligatoria_en_datos_de_entrega(self):
         sin_autorizada = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '36.000.001-1',
+            self.colegio_a, self.apoderado_a, '36.000.001-K',
             persona_autorizada='', rut_persona_autorizada='',
         )
         ruta = Ruta.objects.create(
@@ -295,35 +295,35 @@ class DashboardAlertasTests(TestCase):
         self.assertTrue(listado[sin_autorizada.id]['datos_entrega_completos'])
 
     def test_detalle_muestra_personas_autorizadas_reales_sin_inspector(self):
-        estudiante = self._crear_estudiante(self.colegio_a, self.apoderado_a, '36.000.002-2')
-        self._crear_persona_autorizada(estudiante, '46.000.001-1')
+        estudiante = self._crear_estudiante(self.colegio_a, self.apoderado_a, '36.000.002-8')
+        self._crear_persona_autorizada(estudiante, '46.000.001-7')
         usuario = Usuario.objects.create_user(
             username='inspector-alertas@example.com', email='inspector-alertas@example.com',
             password='Password123!', rol='delegado', colegio=self.colegio_a,
         )
         PerfilDelegado.objects.create(
-            usuario=usuario, colegio=self.colegio_a, rut='46.000.002-2', tipo_delegado='inspector',
+            usuario=usuario, colegio=self.colegio_a, rut='46.000.002-5', tipo_delegado='inspector',
         )
         estudiante.persona_autorizada = 'Inspector'
-        estudiante.rut_persona_autorizada = '46.000.002-2'
+        estudiante.rut_persona_autorizada = '46.000.002-5'
         estudiante.save(update_fields=['persona_autorizada', 'rut_persona_autorizada'])
 
         listado = {item['id']: item for item in self.client.get('/api/estudiantes/').data}
         self.assertEqual(
             listado[estudiante.id]['personas_autorizadas'],
-            [{'nombre': 'Persona autorizada vigente', 'rut': '46.000.001-1'}],
+            [{'nombre': 'Persona autorizada vigente', 'rut': '46000001-7'}],
         )
 
     def test_listado_expone_las_mismas_condiciones_de_alerta(self):
         completo = self._crear_estudiante(
             self.colegio_a, self.apoderado_a, '35.000.001-1'
         )
-        self._crear_persona_autorizada(completo, '45.000.001-1')
+        self._crear_persona_autorizada(completo, '45.000.001-9')
         incompleto = self._crear_estudiante(
-            self.colegio_a, self.apoderado_a, '35.000.002-2',
+            self.colegio_a, self.apoderado_a, '35.000.002-K',
             embedding_facial={'tipo': 'incorrecto'}, direccion_principal='',
             ubicacion_confirmada=False, latitud=None, longitud=None,
-            persona_autorizada='Texto legacy', rut_persona_autorizada='55.000.002-2',
+            persona_autorizada='Texto legacy', rut_persona_autorizada='55.000.002-4',
         )
         ruta = Ruta.objects.create(
             nombre='Ruta listado', colegio=self.colegio_a,

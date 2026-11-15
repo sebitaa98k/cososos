@@ -16,7 +16,8 @@ class ColegioSerializer(serializers.ModelSerializer):
             'email_contacto', 'activo', 'total_estudiantes',
             'total_conductores', 'total_sedes', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        # `activo` solo cambia con Desactivar y la Papelera, que revisan que el colegio esté vacío.
+        read_only_fields = ['id', 'activo', 'created_at', 'updated_at']
 
     def validate(self, attrs):
         instance = self.instance
