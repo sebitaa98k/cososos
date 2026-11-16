@@ -91,15 +91,16 @@
 
         <!-- Sede -->
         <div class="form-group">
-          <label for="sede">Sede Institucional</label>
+          <label for="sede">Sede Institucional *</label>
           <select
             id="sede"
             formControlName="sede"
             [attr.aria-busy]="cargandoSedes()"
+            [class.invalid]="isFieldInvalid('sede')"
             [disabled]="cargandoSedes() || (esAdminPlataforma() && !estudianteForm.get('colegio')?.value)"
           >
             <option [ngValue]="null">
-              {{ cargandoSedes() ? 'Cargando sedes...' : '-- Sede Principal / Sin especificar --' }}
+              {{ cargandoSedes() ? 'Cargando sedes...' : '-- Seleccione una sede --' }}
             </option>
             @for (s of sedes(); track s.id) {
               <option [ngValue]="s.id">{{ s.nombre }}</option>
@@ -108,20 +109,21 @@
           @if (errorSedes()) {
             <span class="error-text">{{ errorSedes() }}</span>
           } @else if (!cargandoSedes() && estudianteForm.get('colegio')?.value && sedes().length === 0) {
-            <span class="helper-text">Este colegio no tiene sedes activas; puedes dejar “Sin especificar”.</span>
+            <span class="error-text">Este colegio no tiene sedes activas. Crea una sede antes de registrar estudiantes.</span>
+          } @else if (isFieldInvalid('sede')) {
+            <span class="error-text">La sede es obligatoria.</span>
           }
         </div>
 
         <!-- Curso -->
         <div class="form-group">
           <label for="curso">Curso / Nivel *</label>
-          <input
-            id="curso"
-            type="text"
-            formControlName="curso"
-            [class.invalid]="isFieldInvalid('curso')"
-            placeholder="ej: 4° Básico A"
-          />
+          <select id="curso" formControlName="curso" [class.invalid]="isFieldInvalid('curso')">
+            <option value="">Seleccione un curso</option>
+            @for (curso of cursos; track curso) {
+              <option [value]="curso">{{ curso }}</option>
+            }
+          </select>
           @if (isFieldInvalid('curso')) {
             <span class="error-text">El curso o nivel es obligatorio.</span>
           }
@@ -161,17 +163,6 @@
           @if (isFieldInvalid('direccion_principal') || isFieldInvalid('comuna') || isFieldInvalid('region')) {
             <span class="error-text">La región, la comuna y la dirección (calle y número) son obligatorias.</span>
           }
-        </div>
-
-        <!-- Dirección Alternativa -->
-        <div class="form-group full-width">
-          <label for="direccion_alternativa">Dirección Alternativa / Retiro</label>
-          <input
-            id="direccion_alternativa"
-            type="text"
-            formControlName="direccion_alternativa"
-            placeholder="Casa de los abuelos / Otra dirección"
-          />
         </div>
 
         <!-- Quién puede recibirlo (solo lectura) -->

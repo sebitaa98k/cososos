@@ -158,7 +158,16 @@ export class ColegioService {
     return this.http.get<any[]>(`${this.apiUrl}/colegios/${colegioId}/administradores/`);
   }
 
-  public createAdministradorColegio(colegioId: number, adminData: { nombre: string; apellido?: string; email: string; password: string }): Observable<any> {
+  public createAdministradorColegio(colegioId: number, adminData: { nombre: string; apellido: string; email: string; password: string }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/colegios/${colegioId}/administradores/`, adminData);
+  }
+
+  /** Solo el administrador de plataforma. La contraseña es opcional: si se envía, debe cambiarla al ingresar. */
+  public updateAdministradorColegio(
+    colegioId: number,
+    usuarioId: number,
+    adminData: { nombre: string; apellido: string; email: string; password?: string }
+  ): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/colegios/${colegioId}/administradores/${usuarioId}/`, adminData);
   }
 }

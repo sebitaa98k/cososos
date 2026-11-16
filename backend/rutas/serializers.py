@@ -1,3 +1,4 @@
+from usuarios.obligatorios import campos_faltantes
 """Rutas, sus paradas y el trazado del recorrido."""
 from django.conf import settings
 from rest_framework import serializers
@@ -213,7 +214,11 @@ class RutaSerializer(serializers.ModelSerializer):
             estudiantes = list(instance.estudiantes.all().order_by('id'))
         estudiantes = estudiantes or []
 
-        errors = {}
+        errors = campos_faltantes(attrs, instance, {
+            'sede': 'Selecciona la sede de la ruta.',
+            # Sin hora programada, Reportes no puede medir la puntualidad.
+            'hora_programada': 'La hora programada de la ruta es obligatoria.',
+        })
         if not colegio:
             errors['colegio'] = 'Debes seleccionar un colegio.'
         elif not colegio.activo:

@@ -72,6 +72,14 @@ export class SedesModalComponent implements OnInit {
       alert('Debe ingresar la dirección de la sede.');
       return;
     }
+    if (!data.region?.trim() || !data.comuna?.trim()) {
+      alert('Debe seleccionar la región y la comuna de la sede.');
+      return;
+    }
+    if (!data.telefono?.trim()) {
+      alert('Debe ingresar el teléfono de contacto de la sede.');
+      return;
+    }
     if (data.latitud === null || data.latitud === undefined || data.longitud === null || data.longitud === undefined) {
       alert('Debe ingresar latitud y longitud para la sede.');
       return;

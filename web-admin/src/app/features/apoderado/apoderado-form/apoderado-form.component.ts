@@ -3,7 +3,10 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { ApoderadoService, Estudiante } from '../../../core/services/apoderado.service';
+import { ColegioService, Sede } from '../../../core/services/colegio.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
+import { CURSOS } from '../../../shared/cursos';
 import { SelectorUbicacionComponent, UbicacionSeleccionada } from '../../../shared/selector-ubicacion/selector-ubicacion.component';
 
 import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
@@ -16,6 +19,7 @@ import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
   styleUrl: './apoderado-form.component.scss'
 })
 export class ApoderadoFormComponent implements OnInit {
+  readonly cursos = CURSOS;
   apoderadoForm!: FormGroup;
   estudianteForm!: FormGroup;
   
@@ -26,16 +30,20 @@ export class ApoderadoFormComponent implements OnInit {
   // Lista temporal de estudiantes asociados al apoderado
   estudiantesList: Estudiante[] = [];
   showEstudianteModal = false;
+  sedes: Sede[] = [];
 
   constructor(
     private fb: FormBuilder,
     private router: Router,
     private route: ActivatedRoute,
-    private apoderadoService: ApoderadoService
+    private apoderadoService: ApoderadoService,
+    private colegioService: ColegioService,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
     this.initApoderadoForm();
+    this.cargarSedes();
     this.initEstudianteForm();
 
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -85,14 +93,15 @@ initApoderadoForm(): void {
   initEstudianteForm(): void {
     this.estudianteForm = this.fb.group({
       rut: ['', [Validators.required, Validators.pattern('^[0-9]{7,8}-[0-9kK]{1}$')]],
-      nombre_completo: ['', [Validators.required, Validators.minLength(3)]],
+      nombre: ['', [Validators.required, Validators.minLength(2)]],
+      apellido: ['', [Validators.required, Validators.minLength(2)]],
       fecha_nacimiento: ['', [Validators.required]],
       curso: ['', [Validators.required]],
-      colegio: ['', [Validators.required]],
+      sede: [null, [Validators.required]],
       direccion_retiro: ['', [Validators.required]],
       comuna: ['', [Validators.required]],
       region: ['', [Validators.required]],
-      latitud: [null],
+      latitud: [null, [Validators.required]],
       longitud: [null],
       estado_matricula: ['pendiente', [Validators.required]],
       activo: [true]
@@ -127,6 +136,20 @@ initApoderadoForm(): void {
 
   closeEstudianteModal(): void {
     this.showEstudianteModal = false;
+  }
+
+  /** Sedes del colegio que se administra: cada hijo queda en una. */
+  cargarSedes(): void {
+    const colegioId = this.authService.currentUser()?.colegioId || this.colegioService.selectedColegioId();
+    if (!colegioId) return;
+    this.colegioService.getSedes(colegioId).subscribe({
+      next: (sedes) => (this.sedes = sedes || []),
+      error: (err) => console.error('Error al cargar las sedes:', err)
+    });
+  }
+
+  nombreSede(id: number | null | undefined): string {
+    return this.sedes.find(sede => sede.id === id)?.nombre || '';
   }
 
   addEstudiante(): void {

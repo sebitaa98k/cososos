@@ -1,3 +1,4 @@
+from usuarios.obligatorios import campos_faltantes
 """Colegios y sedes."""
 from rest_framework import serializers
 
@@ -24,7 +25,25 @@ class ColegioSerializer(serializers.ModelSerializer):
         lat = attrs.get('latitud', getattr(instance, 'latitud', None))
         lon = attrs.get('longitud', getattr(instance, 'longitud', None))
         direccion = attrs.get('direccion', getattr(instance, 'direccion', None))
-        errors = {}
+        errors = campos_faltantes(attrs, instance, {
+            'rbd': 'El RBD del colegio es obligatorio.',
+            'direccion': 'La dirección del colegio es obligatoria.',
+            'region': 'La región del colegio es obligatoria.',
+            'comuna': 'La comuna del colegio es obligatoria.',
+            'latitud': 'Marca la ubicación del colegio en el mapa.',
+            'longitud': 'Marca la ubicación del colegio en el mapa.',
+            'telefono': 'El teléfono del colegio es obligatorio.',
+            'email_contacto': 'El correo de contacto del colegio es obligatorio.',
+        })
+        rbd = (attrs.get('rbd') or '').strip()
+        if rbd:
+            # El RBD es el identificador oficial del Mineduc: no puede haber dos colegios con el mismo.
+            repetidos = Colegio.objects.filter(rbd__iexact=rbd)
+            if instance:
+                repetidos = repetidos.exclude(pk=instance.pk)
+            if repetidos.exists():
+                errors['rbd'] = 'Ya existe un colegio con este RBD.'
+            attrs['rbd'] = rbd
         if (lat is None) != (lon is None):
             errors['ubicacion'] = 'La latitud y la longitud del colegio deben registrarse juntas.'
         if lat is not None and not -90 <= lat <= 90:
@@ -81,7 +100,15 @@ class SedeSerializer(serializers.ModelSerializer):
         latitud = attrs.get('latitud', getattr(instance, 'latitud', None))
         longitud = attrs.get('longitud', getattr(instance, 'longitud', None))
         direccion = attrs.get('direccion', getattr(instance, 'direccion', None))
-        errors = {}
+        errors = campos_faltantes(attrs, instance, {
+            'nombre': 'El nombre de la sede es obligatorio.',
+            'direccion': 'La dirección de la sede es obligatoria.',
+            'region': 'La región de la sede es obligatoria.',
+            'comuna': 'La comuna de la sede es obligatoria.',
+            'latitud': 'Marca la ubicación de la sede en el mapa.',
+            'longitud': 'Marca la ubicación de la sede en el mapa.',
+            'telefono': 'El teléfono de la sede es obligatorio.',
+        })
         if (latitud is None) != (longitud is None):
             errors['ubicacion'] = 'La latitud y longitud deben registrarse juntas.'
         if latitud is not None and not -90 <= latitud <= 90:

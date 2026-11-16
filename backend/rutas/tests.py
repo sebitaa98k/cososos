@@ -95,6 +95,7 @@ class GestionRutasTests(APITestCase):
             'destino_latitud': '-33.440000',
             'destino_longitud': '-70.650000',
             'estado': 'activa',
+            'hora_programada': '07:30',
         }
         data.update(overrides)
         return data
@@ -150,19 +151,14 @@ class GestionRutasTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('ubicación', str(response.data['estudiantes']).lower())
 
-    def test_crea_ruta_sin_sede_usando_ubicacion_del_colegio(self):
-        self.furgon.sede = None
-        self.furgon.save(update_fields=['sede'])
+    def test_la_ruta_exige_sede_y_hora_programada(self):
+        # Toda ruta tiene sede, y sin hora programada Reportes no puede medir la puntualidad.
         response = self.client.post(
-            reverse('rutas-admin-list-create'),
-            self.payload(sede=None),
-            format='json',
+            reverse('rutas-admin-list-create'), self.payload(sede=None, hora_programada=None), format='json',
         )
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        ruta = Ruta.objects.get(pk=response.data['id'])
-        self.assertIsNone(ruta.sede_id)
-        self.assertEqual(ruta.destino_direccion, self.colegio_a.direccion)
-        self.assertEqual(str(ruta.destino_latitud), str(self.colegio_a.latitud))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('sede', response.data)
+        self.assertIn('hora_programada', response.data)
 
     def test_usa_sede_como_destino_hacia_colegio(self):
         response = self.client.post(
@@ -224,6 +220,9 @@ class GestionRutasTests(APITestCase):
             {
                 'nombre': 'Anexo Norte',
                 'direccion': 'Norte 200',
+                'comuna': 'Santiago',
+                'region': 'Región Metropolitana de Santiago',
+                'telefono': '+56222222222',
                 'latitud': '-33.410000',
                 'longitud': '-70.610000',
                 'activa': True,

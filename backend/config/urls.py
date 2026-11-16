@@ -8,6 +8,7 @@ from apoderados.views import ApoderadoPerfilView, ActivarContratoView, Apoderado
 from colegios.views import (
     ColegioListCreateView,
     ColegioDetailView,
+    ColegioAdministradorDetailView,
     ColegioAdministradoresView,
     SedeListCreateView,
     SedeDetailView,
@@ -77,7 +78,7 @@ from rutas.gestion_views import (
     RutaSimulacionView,
 )
 from usuarios.views import DashboardStatsView
-from usuarios.papelera_views import PapeleraReactivarView, PapeleraView
+from usuarios.papelera_views import PapeleraEliminarView, PapeleraReactivarView, PapeleraView
 from vehiculos.views import FurgonDetailView, FurgonListCreateView
 
 urlpatterns = [
@@ -92,6 +93,7 @@ urlpatterns = [
     path('api/colegios/', ColegioListCreateView.as_view(), name='colegios-list-create'),
     path('api/colegios/<int:pk>/', ColegioDetailView.as_view(), name='colegio-detail'),
     path('api/colegios/<int:colegio_id>/administradores/', ColegioAdministradoresView.as_view(), name='colegio-administradores'),
+    path('api/colegios/<int:colegio_id>/administradores/<int:usuario_id>/', ColegioAdministradorDetailView.as_view(), name='colegio-administrador-detalle'),
     path('api/colegios/<int:colegio_id>/sedes/', SedeListCreateView.as_view(), name='sedes-list-create'),
     path('api/sedes/<int:pk>/', SedeDetailView.as_view(), name='sede-detail'),
     path('api/estudiantes/', EstudianteListCreateView.as_view(), name='estudiantes-list-create'),
@@ -124,6 +126,7 @@ urlpatterns = [
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
     path('api/papelera/', PapeleraView.as_view(), name='papelera'),
     path('api/papelera/<str:tipo>/<int:pk>/reactivar/', PapeleraReactivarView.as_view(), name='papelera-reactivar'),
+    path('api/papelera/<str:tipo>/<int:pk>/', PapeleraEliminarView.as_view(), name='papelera-eliminar'),
     path('api/auditoria/recorridos/', AuditoriaRecorridosView.as_view(), name='auditoria-recorridos'),
     path('api/reportes/recorridos/', ReporteRecorridosView.as_view(), name='reportes-recorridos'),
     path('api/auditoria/terminos/', AuditoriaTerminosView.as_view(), name='auditoria-terminos'),

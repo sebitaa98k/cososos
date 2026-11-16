@@ -102,7 +102,7 @@ export class RegistroPage implements OnInit {
       return;
     }
 
-    if (!this.nombre.trim() || !this.apellido.trim() || !this.rut.trim() || !this.email.trim() || !this.password) {
+    if (!this.nombre.trim() || !this.apellido.trim() || !this.rut.trim() || !this.telefono.trim() || !this.email.trim() || !this.password) {
       this.errorMensaje = 'Por favor completa todos los campos obligatorios.';
       await this.mostrarToast(this.errorMensaje, 'warning');
       return;

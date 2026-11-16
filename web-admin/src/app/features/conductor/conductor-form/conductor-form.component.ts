@@ -25,7 +25,8 @@ export class ConductorFormComponent implements OnInit {
   colegios: Colegio[] = [];
   cargandoColegios = false;
 
-  licenciasDisponibles = ['Clase A1', 'Clase A2', 'Clase A3', 'Clase B'];
+  // Solo las clases que habilitan para conducir transporte escolar.
+  licenciasDisponibles = ['Clase A1 (antigua)', 'Clase A3'];
 
   constructor(
     private fb: FormBuilder,
@@ -68,7 +69,6 @@ export class ConductorFormComponent implements OnInit {
       telefono: ['', [Validators.required]],
       licencia_conducir: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.minLength(6)]],
       colegio_id: [null, this.esAdminPlataforma ? [Validators.required] : []]
     });
   }
@@ -95,6 +95,10 @@ export class ConductorFormComponent implements OnInit {
     this.conductorService.getConductorById(id).subscribe({
       next: (conductor) => {
         if (conductor) {
+          // Un conductor antiguo puede tener otra clase guardada: se muestra igual para no perderla.
+          if (conductor.licencia_conducir && !this.licenciasDisponibles.includes(conductor.licencia_conducir)) {
+            this.licenciasDisponibles = [...this.licenciasDisponibles, conductor.licencia_conducir];
+          }
           this.conductorForm.patchValue({
             nombre: conductor.first_name || '',
             apellido: conductor.last_name || '',
@@ -144,9 +148,6 @@ export class ConductorFormComponent implements OnInit {
         ...(this.esAdminPlataforma ? { colegio_id: Number(val.colegio_id) } : {})
       };
 
-      if (val.password && val.password.trim()) {
-        updatePayload.password = val.password.trim();
-      }
 
       this.conductorService.actualizarConductor(this.conductorId, updatePayload).subscribe({
         next: () => {

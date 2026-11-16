@@ -1,3 +1,4 @@
+from usuarios.obligatorios import campos_faltantes
 from usuarios.rut import validar_rut
 """Estudiantes."""
 from io import BytesIO
@@ -71,7 +72,11 @@ class EstudianteSerializer(serializers.ModelSerializer):
             getattr(instance, 'ubicacion_confirmada', False),
         )
 
-        errors = {}
+        errors = campos_faltantes(attrs, instance, {
+            'sede': 'Selecciona la sede del estudiante.',
+            'latitud': 'Marca la ubicación de la casa del estudiante en el mapa.',
+            'longitud': 'Marca la ubicación de la casa del estudiante en el mapa.',
+        })
         if sede and colegio and sede.colegio_id != colegio.id:
             errors['sede'] = 'La sede debe pertenecer al mismo colegio del estudiante.'
         if conductor and colegio and conductor.colegio_id != colegio.id:

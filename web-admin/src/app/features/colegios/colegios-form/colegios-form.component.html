@@ -1,10 +1,14 @@
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1>{{ esEdicion() ? 'Editar Colegio' : 'Nuevo Colegio' }}</h1>
-      <p class="subtitle">{{ esEdicion() ? 'Modifica los datos del establecimiento' : 'Registra una nueva institución educativa en la plataforma' }}</p>
+      <h1>{{ soloContacto ? 'Mi colegio' : (esEdicion() ? 'Editar Colegio' : 'Nuevo Colegio') }}</h1>
+      <p class="subtitle">
+        {{ soloContacto
+          ? 'Puedes actualizar el teléfono y el correo de contacto. Los demás datos los administra la plataforma.'
+          : (esEdicion() ? 'Modifica los datos del establecimiento' : 'Registra una nueva institución educativa en la plataforma') }}
+      </p>
     </div>
-    <a routerLink="/colegios" class="btn btn-secondary rs-btn rs-btn--secondary">← Volver al listado</a>
+    <a [routerLink]="rutaVolver" class="btn btn-secondary rs-btn rs-btn--secondary">← Volver</a>
   </div>
 
   <div class="form-card">
@@ -16,6 +20,7 @@
             type="text"
             placeholder="ej: Colegio San Agustín"
             required
+            [disabled]="soloContacto"
             [ngModel]="formData().nombre"
             (ngModelChange)="formData.update(f => ({ ...f, nombre: $event }))"
             name="nombre"
@@ -23,10 +28,12 @@
         </div>
 
         <div class="form-group">
-          <label>RBD / Registro Oficial</label>
+          <label>RBD / Registro Oficial *</label>
           <input
             type="text"
             placeholder="ej: 12345-6"
+            required
+            [disabled]="soloContacto"
             [ngModel]="formData().rbd"
             (ngModelChange)="formData.update(f => ({ ...f, rbd: $event }))"
             name="rbd"
@@ -34,7 +41,7 @@
         </div>
 
         <div class="form-group">
-          <label>Teléfono Institucional</label>
+          <label>Teléfono Institucional *</label>
           <input
             type="text"
             placeholder="+56 2 2233 4455"
@@ -44,9 +51,15 @@
           />
         </div>
 
+        @if (soloContacto) {
+          <div class="form-group full-width">
+            <label>Dirección</label>
+            <input type="text" disabled [value]="formData().direccion + ', ' + formData().comuna + ', ' + formData().region" />
+          </div>
+        } @else {
         <div class="form-group full-width">
           <app-selector-ubicacion
-            etiqueta="Dirección"
+            etiqueta="Dirección *"
             placeholder="Av. Providencia 1234"
             textoMarcador="Acceso vehicular del colegio"
             [direccion]="formData().direccion"
@@ -57,9 +70,10 @@
             (ubicacionCambio)="ubicacionCambio($event)"
           />
         </div>
+        }
 
         <div class="form-group full-width">
-          <label>Correo Electrónico de Contacto</label>
+          <label>Correo Electrónico de Contacto *</label>
           <input
             type="email"
             placeholder="contacto@colegiosanagustin.cl"
@@ -76,7 +90,7 @@
         <button type="submit" class="btn btn-primary rs-btn rs-btn--primary" [disabled]="guardando()">
           {{ guardando() ? 'Guardando...' : (esEdicion() ? 'Guardar Cambios' : 'Crear Colegio') }}
         </button>
-        <a routerLink="/colegios" class="btn btn-secondary rs-btn rs-btn--secondary">Cancelar</a>
+        <a [routerLink]="rutaVolver" class="btn btn-secondary rs-btn rs-btn--secondary">Cancelar</a>
       </div>
     </form>
   </div>

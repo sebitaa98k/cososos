@@ -8,7 +8,6 @@ import {
   IonInput,
   IonItem,
   IonButton,
-  IonTextarea,
   IonSpinner,
   IonIcon,
   IonSelect,
@@ -63,7 +62,6 @@ addIcons({
     IonInput,
     IonItem,
     IonButton,
-    IonTextarea,
     IonSpinner,
     IonIcon,
     IonSelect,
@@ -103,12 +101,12 @@ export class AgregarHijoPage implements OnInit {
   direccionPrincipal = '';
   comunaPrincipal = '';
   regionPrincipal = REGION_METROPOLITANA;
-  direccionAlternativa = '';
   latitud?: number;
   longitud?: number;
   ubicacionConfirmada = false;
 
   personaAutorizada = '';
+  apellidoPersonaAutorizada = '';
   rutPersonaAutorizada = '';
 
   cargando = false;
@@ -218,6 +216,7 @@ export class AgregarHijoPage implements OnInit {
       !this.rut.trim() ||
       !this.fechaNacimiento ||
       !this.colegioId ||
+      !this.sedeId ||
       !this.curso.trim() ||
       !this.direccionPrincipal.trim() ||
       !this.comunaPrincipal.trim() ||
@@ -228,7 +227,7 @@ export class AgregarHijoPage implements OnInit {
     ) {
 
       this.errorMensaje =
-        'Completa los campos obligatorios (incluida región y comuna) y confirma la ubicación exacta de la dirección principal.';
+        'Completa los campos obligatorios (incluidas la sede, la región y la comuna) y confirma la ubicación exacta de la dirección principal.';
 
       await this.mostrarToast(
         this.errorMensaje,
@@ -283,11 +282,10 @@ export class AgregarHijoPage implements OnInit {
       longitud: Number(this.longitud.toFixed(6)),
       ubicacion_confirmada: this.ubicacionConfirmada,
 
-      direccion_alternativa:
-        this.direccionAlternativa.trim() || undefined,
 
+      // El servidor guarda el nombre completo en un solo campo.
       persona_autorizada:
-        this.personaAutorizada.trim() || undefined,
+        [this.personaAutorizada.trim(), this.apellidoPersonaAutorizada.trim()].filter(Boolean).join(' ') || undefined,
 
       rut_persona_autorizada:
         this.rutPersonaAutorizada.trim() || undefined

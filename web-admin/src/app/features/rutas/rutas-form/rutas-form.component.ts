@@ -42,12 +42,12 @@ export class RutasFormComponent implements OnInit {
     this.rutaForm = this.fb.group({
       nombre: ['', Validators.required],
       colegio: [null, Validators.required],
-      sede: [null],
+      sede: [null, Validators.required],
       conductor_id: [null, Validators.required],
       furgon: [null, Validators.required],
       estudiantes: [[]],
       sentido: ['hacia_colegio', Validators.required],
-      hora_programada: [null],
+      hora_programada: [null, Validators.required],
       estado: ['activa', Validators.required]
     });
   }

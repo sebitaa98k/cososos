@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit, signal } from '@angular
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ColegioService, Colegio } from '../../../core/services/colegio.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-admin-colegio-modal',
@@ -20,13 +21,33 @@ export class AdminColegioModalComponent implements OnInit {
   mensajeError = signal<string>('');
   mensajeExito = signal<string>('');
 
-  adminForm = signal<{ nombre: string; email: string; password: string }>({
+  adminForm = signal<{ nombre: string; apellido: string; email: string; password: string }>({
     nombre: '',
+    apellido: '',
     email: '',
     password: ''
   });
+  /** Id del administrador que se está editando; null al registrar uno nuevo. */
+  editandoId = signal<number | null>(null);
 
-  constructor(private colegioService: ColegioService) {}
+  constructor(private colegioService: ColegioService, private authService: AuthService) {}
+
+  /** Solo el administrador de plataforma edita las cuentas de los administradores de colegio. */
+  get puedeEditar(): boolean {
+    return this.authService.currentUser()?.role === 'ADMIN_PLATAFORMA';
+  }
+
+  editarAdmin(adm: any): void {
+    this.mensajeError.set('');
+    this.mensajeExito.set('');
+    this.editandoId.set(adm.id);
+    this.adminForm.set({ nombre: adm.first_name || '', apellido: adm.last_name || '', email: adm.email || '', password: '' });
+  }
+
+  cancelarEdicion(): void {
+    this.editandoId.set(null);
+    this.adminForm.set({ nombre: '', apellido: '', email: '', password: '' });
+  }
 
   ngOnInit(): void {
     if (this.colegio?.id) {
@@ -57,31 +78,38 @@ export class AdminColegioModalComponent implements OnInit {
       this.mensajeError.set('Debe ingresar el nombre del administrador.');
       return;
     }
+    if (!data.apellido || !data.apellido.trim()) {
+      this.mensajeError.set('Debe ingresar el apellido del administrador.');
+      return;
+    }
     if (!data.email || !data.email.trim()) {
       this.mensajeError.set('Debe ingresar el correo electrónico.');
       return;
     }
-    if (!data.password || data.password.length < 6) {
+    const editandoId = this.editandoId();
+    // Al editar, la contraseña es opcional; si se escribe, debe tener el largo mínimo.
+    if ((!editandoId || data.password) && (!data.password || data.password.length < 6)) {
       this.mensajeError.set('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
 
     this.guardando.set(true);
 
-    const nameParts = data.nombre.trim().split(/\s+/);
-    const nombre = nameParts[0];
-    const apellido = nameParts.slice(1).join(' ');
-
-    this.colegioService.createAdministradorColegio(this.colegio.id, {
-      nombre: nombre,
-      apellido: apellido,
+    const datos = {
+      nombre: data.nombre.trim(),
+      apellido: data.apellido.trim(),
       email: data.email.trim(),
-      password: data.password
-    }).subscribe({
+      ...(data.password ? { password: data.password } : {})
+    };
+    const solicitud = editandoId
+      ? this.colegioService.updateAdministradorColegio(this.colegio.id, editandoId, datos)
+      : this.colegioService.createAdministradorColegio(this.colegio.id, { ...datos, password: data.password });
+
+    solicitud.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.mensajeExito.set('Cuenta administrativa creada exitosamente.');
-        this.adminForm.set({ nombre: '', email: '', password: '' });
+        this.mensajeExito.set(editandoId ? 'Administrador actualizado.' : 'Cuenta administrativa creada exitosamente.');
+        this.cancelarEdicion();
         this.cargarAdministradores();
       },
       error: (err) => {

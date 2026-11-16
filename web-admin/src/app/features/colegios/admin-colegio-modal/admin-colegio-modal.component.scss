@@ -191,3 +191,18 @@
   text-align: center;
   padding: 1rem 0;
 }
+
+.admin-edit-btn {
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover {
+    background: #f1f5f9;
+  }
+}

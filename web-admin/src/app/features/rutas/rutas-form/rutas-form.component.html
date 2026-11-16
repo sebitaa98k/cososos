@@ -26,9 +26,9 @@
           </select>
         </div>
         <div class="rs-form-field">
-          <label class="rs-label" for="sede">Sede (opcional)</label>
+          <label class="rs-label" for="sede">Sede *</label>
           <select class="rs-select" id="sede" formControlName="sede">
-            <option [ngValue]="null">Usar dirección del colegio</option>
+            <option [ngValue]="null">Seleccione una sede</option>
             @for (sede of sedes(); track sede.id) {
               <option [ngValue]="sede.id">{{ sede.nombre }}{{ sede.direccion ? ' - ' + sede.direccion : '' }}{{ sede.comuna ? ', ' + sede.comuna : '' }}</option>
             }
@@ -107,7 +107,7 @@
         </div>
 
         <div class="rs-form-field full-width">
-          <label class="rs-label" for="hora_programada">{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Hora de llegada al colegio' : 'Hora de salida del colegio' }} (opcional)</label>
+          <label class="rs-label" for="hora_programada">{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Hora de llegada al colegio' : 'Hora de salida del colegio' }} *</label>
           <input class="rs-input" id="hora_programada" type="time" formControlName="hora_programada" />
           <small>Se usa en Auditoría y Reportes para medir la puntualidad.</small>
         </div>

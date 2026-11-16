@@ -302,30 +302,6 @@
             </div>
 
 
-            @if (estudiante.direccion_alternativa || modoEdicion) {
-
-              <div class="info-row">
-
-                <div class="info-icon">
-                  <ion-icon name="home-outline"></ion-icon>
-                </div>
-
-                <div class="info-content">
-                  <span>Destino alternativo</span>
-
-                  @if (modoEdicion && datosEdicion) {
-                    <ion-textarea aria-label="Destino alternativo" [(ngModel)]="datosEdicion.direccion_alternativa"></ion-textarea>
-                  } @else {
-                    <strong>
-                    {{ estudiante.direccion_alternativa }}
-                    </strong>
-                  }
-                </div>
-
-              </div>
-
-            }
-
           </div>
 
         </section>
@@ -362,9 +338,9 @@
 
           <div class="authorized-form">
             <h3>Agregar persona autorizada</h3>
-            <ion-input label="Nombre completo" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.nombre"></ion-input>
+            <ion-input label="Nombre" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.nombre"></ion-input>
+            <ion-input label="Apellido" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.apellido"></ion-input>
             <ion-input label="RUT" labelPlacement="stacked" [(ngModel)]="nuevoAutorizado.rut"></ion-input>
-            <ion-input label="Teléfono (opcional)" labelPlacement="stacked" type="tel" [(ngModel)]="nuevoAutorizado.telefono"></ion-input>
             <ion-button type="button" expand="block" [disabled]="guardandoAutorizado" (click)="agregarAutorizado()">
               <ion-icon slot="start" name="add-outline"></ion-icon>
               {{ guardandoAutorizado ? 'Guardando...' : 'Agregar autorizado' }}

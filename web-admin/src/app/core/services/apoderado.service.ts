@@ -7,7 +7,10 @@ export interface Estudiante {
   id?: number;
   apoderado_id?: number;
   rut: string;
-  nombre_completo: string;
+  nombre?: string;
+  apellido?: string;
+  /** Lo arma el servidor al listar; al registrar se envían nombre y apellido por separado. */
+  nombre_completo?: string;
   fecha_nacimiento?: string;
   curso?: string;
   colegio?: string;

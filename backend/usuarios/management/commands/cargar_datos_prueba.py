@@ -199,7 +199,7 @@ class Command(BaseCommand):
             usuario = self._usuario(correo, nombre, apellido, 'conductor', colegio)
             perfil = PerfilConductor.objects.create(
                 usuario=usuario, colegio=colegio, rut=ruts.siguiente(),
-                telefono=f'+56 9 6{n + 1:03d} {4100 + n:04d}', licencia_conducir='A3',
+                telefono=f'+56 9 6{n + 1:03d} {4100 + n:04d}', licencia_conducir='Clase A3',
             )
             furgon = Furgon.objects.create(
                 colegio=colegio, sede=sede, patente=f'TST{n + 1:03d}', marca_modelo=FURGONES[n],

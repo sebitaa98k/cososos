@@ -130,7 +130,11 @@ class ColegioDetailView(APIView):
     def patch(self, request, pk):
         colegio_administrado(request, colegio_id=pk)
         colegio = self.get_object(request, pk)
-        serializer = ColegioSerializer(colegio, data=request.data, partial=True)
+        datos = request.data
+        if es_admin_colegio(request.user):
+            # El administrador de un colegio solo actualiza sus datos de contacto; el resto lo define la plataforma.
+            datos = {campo: request.data[campo] for campo in ('telefono', 'email_contacto') if campo in request.data}
+        serializer = ColegioSerializer(colegio, data=datos, partial=True)
         serializer.is_valid(raise_exception=True)
         return Response(ColegioSerializer(serializer.save()).data)
 
@@ -156,12 +160,52 @@ class ColegioAdministradoresView(APIView):
         password = request.data.get('password', '')
         nombre = request.data.get('nombre', '').strip()
         apellido = request.data.get('apellido', '').strip()
-        if not email or not password or not nombre:
-            return Response({'message': 'Debe ingresar nombre, correo electrónico y contraseña.'}, status=400)
+        if not email or not password or not nombre or not apellido:
+            return Response({'message': 'Debe ingresar nombre, apellido, correo electrónico y contraseña.'}, status=400)
         if Usuario.objects.filter(email=email).exists():
             return Response({'message': 'El correo electrónico ya se encuentra registrado.'}, status=400)
         usuario = Usuario.objects.create_user(username=email, email=email, password=password, first_name=nombre, last_name=apellido, rol='admin_colegio', colegio=colegio, debe_cambiar_password=True)
         return Response({'message': f'Administrador para {colegio.nombre} creado exitosamente.', 'usuario': UsuarioResponseSerializer(usuario).data}, status=201)
+
+
+class ColegioAdministradorDetailView(APIView):
+    """El administrador de plataforma edita la cuenta de un administrador de colegio."""
+
+    permission_classes = [IsAdminPlataforma]
+
+    def patch(self, request, colegio_id, usuario_id):
+        colegio_administrado(request, colegio_id=colegio_id)
+        admin = Usuario.objects.filter(pk=usuario_id, rol='admin_colegio', colegio_id=colegio_id).first()
+        if not admin:
+            raise Http404
+        nombre = request.data.get('nombre')
+        apellido = request.data.get('apellido')
+        if nombre is not None:
+            if not str(nombre).strip():
+                return Response({'message': 'El nombre es obligatorio.'}, status=400)
+            admin.first_name = str(nombre).strip()
+        if apellido is not None:
+            if not str(apellido).strip():
+                return Response({'message': 'El apellido es obligatorio.'}, status=400)
+            admin.last_name = str(apellido).strip()
+        email = (request.data.get('email') or '').lower().strip()
+        if email and email != admin.email:
+            if Usuario.objects.filter(email=email).exclude(pk=admin.pk).exists():
+                return Response({'message': 'El correo electrónico ya se encuentra registrado.'}, status=400)
+            admin.email = email
+            admin.username = email
+        password = request.data.get('password') or ''
+        if password:
+            if len(password) < 6:
+                return Response({'message': 'La contraseña debe tener al menos 6 caracteres.'}, status=400)
+            # Contraseña nueva elegida por otra persona: debe cambiarla al ingresar.
+            admin.set_password(password)
+            admin.debe_cambiar_password = True
+        admin.save()
+        return Response({
+            'message': 'Administrador actualizado.',
+            'usuario': UsuarioResponseSerializer(admin).data,
+        })
 
 
 class SedeListCreateView(APIView):

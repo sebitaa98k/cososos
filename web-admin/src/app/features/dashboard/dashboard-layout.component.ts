@@ -50,6 +50,10 @@ export class DashboardLayoutComponent implements OnInit {
         { label: 'Papelera', route: '/papelera', icon: 'trash' }
       );
     } else {
+      const colegioId = this.user()?.colegioId;
+      if (colegioId) {
+        baseNav.push({ label: 'Mi colegio', route: `/colegios/editar/${colegioId}`, icon: 'building' });
+      }
       baseNav.push(
         { label: 'Apoderados', route: '/apoderados', icon: 'users' },
         { label: 'Estudiantes', route: '/estudiantes', icon: 'graduation-cap' },

@@ -1,7 +1,7 @@
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from usuarios.models import Colegio, Estudiante, PerfilApoderado, Usuario
+from usuarios.models import Colegio, Estudiante, PerfilApoderado, Sede, Usuario
 
 
 class ConductorColegioTests(APITestCase):
@@ -65,6 +65,7 @@ class ConductorColegioTests(APITestCase):
 class RegistroEstudianteAdminTests(APITestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio Estudiantes', activo=True)
+        self.sede = Sede.objects.create(colegio=self.colegio, nombre='Sede Central')
         self.admin = Usuario.objects.create_user(
             username='plataforma-estudiantes@test.cl',
             email='plataforma-estudiantes@test.cl',
@@ -102,8 +103,11 @@ class RegistroEstudianteAdminTests(APITestCase):
             'rut': '23456789-6',
             'fecha_nacimiento': '2015-05-10',
             'colegio': self.colegio.id,
+            'sede': self.sede.id,
             'curso': '5 Básico',
             'direccion_principal': 'Calle de Prueba 123',
+            'latitud': -33.4489,
+            'longitud': -70.6693,
             'apoderado': self.perfil_apoderado.id,
         }, format='json')
 
@@ -130,6 +134,7 @@ class RegistroEstudianteAdminTests(APITestCase):
 class RegistroApoderadoConEstudiantesTests(APITestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio Apoderados', activo=True)
+        self.sede = Sede.objects.create(colegio=self.colegio, nombre='Sede Central')
         self.admin = Usuario.objects.create_user(
             username='admin-apoderados@test.cl',
             email='admin-apoderados@test.cl',
@@ -150,7 +155,7 @@ class RegistroApoderadoConEstudiantesTests(APITestCase):
                 'rut': '22222222-2',
                 'fecha_nacimiento': '2015-05-10',
                 'curso': '5 Básico',
-                'colegio': 'texto mostrado por el formulario',
+                'sede': self.sede.id,
                 'direccion_retiro': 'Calle de Prueba 123',
                 'comuna': 'Santiago',
                 'region': 'Metropolitana de Santiago',

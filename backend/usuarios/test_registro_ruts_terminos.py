@@ -39,7 +39,7 @@ class BaseRegistro(APITestCase):
 
     def datos(self, **cambios):
         datos = {
-            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5',
+            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5', 'telefono': '+56911111111',
             'email': 'ana@example.com', 'password': 'Clave12345', 'colegio_id': self.colegio.id,
             'acepta_terminos': True, 'acepta_biometria': True, 'version_terminos': VERSION_VIGENTE,
         }
@@ -136,7 +136,7 @@ class RegistroConRutHabilitadoTests(BaseRegistro):
     def test_admin_crea_cuenta_sin_carga_previa_y_queda_usado(self):
         self.autenticar(self.admin)
         respuesta = self.client.post('/api/apoderados/', {
-            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5', 'email': 'ana@example.com',
+            'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5', 'email': 'ana@example.com', 'telefono': '+56911111111',
         }, format='json')
 
         self.assertEqual(respuesta.status_code, 201, respuesta.data)

@@ -59,7 +59,6 @@
         <table class="data-table rs-table">
           <thead>
             <tr>
-              <th>ID</th>
               <th>Colegio</th>
               <th>RBD</th>
               <th>Sedes</th>
@@ -72,7 +71,6 @@
           <tbody>
             @for (colegio of colegiosFiltrados(); track colegio.id) {
               <tr>
-                <td class="cell-id">#{{ colegio.id }}</td>
                 <td class="cell-main">
                   <div class="colegio-name-box">
                     <span class="colegio-name">{{ colegio.nombre }}</span>

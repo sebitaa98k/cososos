@@ -7,6 +7,7 @@ import { ApoderadoService } from '../../../core/services/apoderado.service';
 import { ColegioService, Colegio, Sede } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
+import { CURSOS, cursosCon } from '../../../shared/cursos';
 import { SelectorUbicacionComponent, UbicacionSeleccionada } from '../../../shared/selector-ubicacion/selector-ubicacion.component';
 
 @Component({
@@ -17,6 +18,7 @@ import { SelectorUbicacionComponent, UbicacionSeleccionada } from '../../../shar
   styleUrl: './estudiantes-form.component.scss'
 })
 export class EstudiantesFormComponent implements OnInit {
+  cursos: string[] = CURSOS;
   private fb = inject(FormBuilder);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -70,15 +72,15 @@ export class EstudiantesFormComponent implements OnInit {
       rut: ['', [Validators.required]],
       fecha_nacimiento: ['', Validators.required],
       colegio: [null, this.esAdminPlataforma() ? Validators.required : []],
-      sede: [null],
+      sede: [null, Validators.required],
       curso: ['', Validators.required],
       direccion_principal: ['', Validators.required],
       comuna: ['', Validators.required],
       region: [REGION_METROPOLITANA, Validators.required],
-      latitud: [null],
+      // La casa debe quedar marcada en el mapa: el conductor la usa como parada.
+      latitud: [null, Validators.required],
       longitud: [null],
       ubicacion_confirmada: [false],
-      direccion_alternativa: [''],
       apoderado: [null, Validators.required]
     });
   }
@@ -131,6 +133,7 @@ export class EstudiantesFormComponent implements OnInit {
     this.estudianteService.getEstudianteById(id).subscribe({
       next: (est) => {
         if (est) {
+          this.cursos = cursosCon(est.curso);
           this.estudianteForm.patchValue({
             nombre: est.nombre,
             apellido: est.apellido,

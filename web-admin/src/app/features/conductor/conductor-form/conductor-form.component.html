@@ -136,24 +136,6 @@
           }
         </div>
 
-        <!-- Campo: Contraseña de Acceso (al crear la genera el sistema) -->
-        @if (isEditMode) {
-        <div class="form-group">
-          <label for="password">Nueva contraseña (opcional, deberá cambiarla al ingresar)</label>
-          <div class="input-wrapper">
-            <input
-              id="password" 
-              type="password" 
-              formControlName="password" 
-              placeholder="Contraseña (mínimo 6 caracteres)"
-              [class.invalid]="isFieldInvalid('password')"
-            />
-          </div>
-          @if (isFieldInvalid('password')) {
-            <span class="error-message">La contraseña debe tener al menos 6 caracteres.</span>
-          }
-        </div>
-        }
 
       </div>
 

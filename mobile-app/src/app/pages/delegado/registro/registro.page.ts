@@ -70,7 +70,7 @@ export class RegistroDelegadoPage {
   async onSubmit() {
     this.errorMensaje = '';
 
-    if (!this.nombre.trim() || !this.rut.trim() || !this.email.trim() || !this.password) {
+    if (!this.nombre.trim() || !this.apellido.trim() || !this.rut.trim() || !this.telefono.trim() || !this.email.trim() || !this.password) {
       this.errorMensaje = 'Por favor completa todos los campos obligatorios (*).';
       await this.mostrarToast(this.errorMensaje, 'warning');
       return;

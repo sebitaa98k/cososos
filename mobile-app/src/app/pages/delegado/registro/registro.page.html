@@ -40,8 +40,8 @@
         <div class="input-wrapper rs-field">
           <ion-item lines="none" class="rs-control">
             <ion-icon slot="start" name="person-outline"></ion-icon>
-            <ion-input label="Apellido" labelPlacement="stacked" type="text" name="apellido" [(ngModel)]="apellido"
-              placeholder="Tu apellido">
+            <ion-input label="Apellido *" labelPlacement="stacked" type="text" name="apellido" [(ngModel)]="apellido"
+              placeholder="Tu apellido" required>
             </ion-input>
           </ion-item>
         </div>
@@ -60,8 +60,8 @@
         <div class="input-wrapper rs-field">
           <ion-item lines="none" class="rs-control">
             <ion-icon slot="start" name="call-outline"></ion-icon>
-            <ion-input label="Teléfono de contacto" labelPlacement="stacked" type="tel" name="telefono" [(ngModel)]="telefono"
-              placeholder="+56 9 1234 5678">
+            <ion-input label="Teléfono de contacto *" labelPlacement="stacked" type="tel" name="telefono" [(ngModel)]="telefono"
+              placeholder="+56 9 1234 5678" required>
             </ion-input>
           </ion-item>
         </div>

@@ -11,7 +11,8 @@ class RegistroDelegadoSerializer(serializers.Serializer):
     apellido = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
     rut = serializers.CharField(max_length=12)
     email = serializers.EmailField()
-    telefono = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    # Aparece en los contactos que el conductor puede llamar.
+    telefono = serializers.CharField(max_length=20, error_messages={'required': 'El teléfono es obligatorio.', 'blank': 'El teléfono es obligatorio.'})
     password = serializers.CharField(write_only=True, min_length=6)
     colegio_id = serializers.IntegerField(required=False, allow_null=True)
 

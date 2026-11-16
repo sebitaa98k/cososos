@@ -159,3 +159,38 @@ class PapeleraTests(APITestCase):
         persona.refresh_from_db()
         self.assertTrue(persona.activa)
         self.assertEqual(PersonaAutorizada.objects.filter(estudiante=self.estudiante).count(), 1)
+
+
+class EliminarDefinitivoTests(PapeleraTests):
+    """Borrar de verdad desde la papelera: solo lo desactivado, y nunca lo que tiene historial."""
+
+    def _eliminar(self, tipo, pk):
+        return self.client.delete(f'/api/papelera/{tipo}/{pk}/')
+
+    def test_lo_activo_no_se_puede_eliminar_definitivamente(self):
+        self.assertEqual(self._eliminar('estudiante', self.estudiante.id).status_code, 404)
+        self.assertTrue(Estudiante.objects.filter(pk=self.estudiante.pk).exists())
+
+    def test_elimina_definitivamente_lo_que_esta_en_la_papelera(self):
+        self.client.delete(f'/api/estudiantes/{self.estudiante.id}/')
+        respuesta = self._eliminar('estudiante', self.estudiante.id)
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertFalse(Estudiante.todos.filter(pk=self.estudiante.pk).exists())
+        self.assertEqual(self._papelera()['estudiante'], [])
+
+    def test_no_elimina_lo_que_tiene_historial_de_recorridos(self):
+        from rutas.abordaje import registrar_abordaje
+        Ruta.objects.filter(pk=self.ruta.pk).update(estado='en_ruta')
+        self.ruta.refresh_from_db()
+        registrar_abordaje(self.ruta, self.estudiante, metodo='facial')
+        Ruta.objects.filter(pk=self.ruta.pk).update(estado='finalizada')
+        self.client.delete(f'/api/estudiantes/{self.estudiante.id}/')
+        respuesta = self._eliminar('estudiante', self.estudiante.id)
+        self.assertEqual(respuesta.status_code, 409, respuesta.data)
+        self.assertIn('historial', respuesta.data['message'])
+        self.assertTrue(Estudiante.todos.filter(pk=self.estudiante.pk).exists())
+
+    def test_no_elimina_lo_de_otro_colegio(self):
+        ajeno = Furgon.objects.create(colegio=self.otro_colegio, patente='AJEN02', marca_modelo='Van', activo=False)
+        self.assertEqual(self._eliminar('furgon', ajeno.id).status_code, 404)
+        self.assertTrue(Furgon.todos.filter(pk=ajeno.pk).exists())

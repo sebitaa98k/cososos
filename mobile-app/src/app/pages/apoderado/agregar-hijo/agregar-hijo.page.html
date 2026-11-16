@@ -222,7 +222,7 @@
       @if (colegioId && !cargandoSedes && sedesList.length > 1) {
         <ion-item lines="none" class="input-item">
           <ion-select
-            label="Sede"
+            label="Sede *"
             labelPlacement="floating"
             placeholder="Selecciona una sede"
             [(ngModel)]="sedeId">
@@ -242,8 +242,8 @@
 
       @if (colegioId && !cargandoSedes && sedesList.length === 0) {
         <p class="section-description">
-          Este colegio no tiene sedes activas registradas. Un administrador deberá
-          registrar una sede con dirección y coordenadas para usarla como destino de las rutas.
+          Este colegio no tiene sedes activas registradas, así que todavía no puedes agregar a tu hijo.
+          Contacta al colegio para que registre su sede.
         </p>
       }
 
@@ -315,53 +315,6 @@
     </section>
 
 
-    <!-- =========================
-         DESTINO ALTERNATIVO
-    ========================== -->
-
-    <section class="form-section">
-
-      <div class="section-title">
-
-        <span class="section-number optional-number">
-          03
-        </span>
-
-        <div>
-
-          <span class="section-label">
-            OPCIONAL
-          </span>
-
-          <h2>Destino alternativo</h2>
-
-        </div>
-
-      </div>
-
-
-      <p class="section-description">
-
-        Puedes agregar una segunda dirección para
-        situaciones especiales.
-
-      </p>
-
-
-      <ion-item
-        lines="none"
-        class="input-item textarea-item">
-
-        <ion-textarea
-          label="Dirección alternativa"
-          labelPlacement="floating"
-          placeholder="Dirección de familiar u otro destino"
-          [(ngModel)]="direccionAlternativa">
-        </ion-textarea>
-
-      </ion-item>
-
-    </section>
 
 
     <!-- =========================
@@ -373,7 +326,7 @@
       <div class="section-title">
 
         <span class="section-number optional-number">
-          04
+          03
         </span>
 
         <div>
@@ -407,6 +360,21 @@
           type="text"
           placeholder="Nombre de la persona"
           [(ngModel)]="personaAutorizada">
+        </ion-input>
+
+      </ion-item>
+
+
+      <ion-item
+        lines="none"
+        class="input-item">
+
+        <ion-input
+          label="Apellido"
+          labelPlacement="floating"
+          type="text"
+          placeholder="Apellido de la persona"
+          [(ngModel)]="apellidoPersonaAutorizada">
         </ion-input>
 
       </ion-item>

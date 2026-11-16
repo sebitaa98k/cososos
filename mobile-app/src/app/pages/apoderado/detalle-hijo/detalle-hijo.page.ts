@@ -8,7 +8,7 @@ import {
   IonIcon,
   IonSpinner,
   IonMenuToggle,
-  IonButton, IonInput, IonTextarea } from '@ionic/angular/standalone';
+  IonButton, IonInput } from '@ionic/angular/standalone';
 
 import { addIcons } from 'ionicons';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
@@ -73,7 +73,7 @@ addIcons({
 
   standalone: true,
 
-  imports: [IonButton, IonInput, IonTextarea,
+  imports: [IonButton, IonInput,
     CommonModule,
     FormsModule,
     IonContent,
@@ -95,7 +95,7 @@ export class DetalleHijoPage implements OnInit {
   guardando = false;
   datosEdicion?: Estudiante;
   personasAutorizadas: PersonaAutorizada[] = [];
-  nuevoAutorizado = { nombre: '', rut: '', telefono: '' };
+  nuevoAutorizado = { nombre: '', apellido: '', rut: '' };
   guardandoAutorizado = false;
   fotoBiometrica?: File;
   vistaPreviaBiometrica = '';
@@ -188,15 +188,18 @@ export class DetalleHijoPage implements OnInit {
   }
 
   async agregarAutorizado(): Promise<void> {
-    if (!this.estudiante?.id || !this.nuevoAutorizado.nombre.trim() || !this.nuevoAutorizado.rut.trim()) {
-      await this.mostrarToast('Ingresa nombre y RUT de la persona autorizada.', 'warning');
+    const { nombre, apellido, rut } = this.nuevoAutorizado;
+    if (!this.estudiante?.id || !nombre.trim() || !apellido.trim() || !rut.trim()) {
+      await this.mostrarToast('Ingresa nombre, apellido y RUT de la persona autorizada.', 'warning');
       return;
     }
     this.guardandoAutorizado = true;
-    this.estudianteService.agregarPersonaAutorizada(this.estudiante.id, this.nuevoAutorizado).subscribe({
+    // El servidor guarda el nombre completo de la persona autorizada en un solo campo.
+    const datos = { nombre: `${nombre.trim()} ${apellido.trim()}`, rut };
+    this.estudianteService.agregarPersonaAutorizada(this.estudiante.id, datos).subscribe({
       next: async persona => {
         this.personasAutorizadas.push(persona);
-        this.nuevoAutorizado = { nombre: '', rut: '', telefono: '' };
+        this.nuevoAutorizado = { nombre: '', apellido: '', rut: '' };
         this.guardandoAutorizado = false;
         await this.mostrarToast('Persona autorizada agregada.', 'success');
       },

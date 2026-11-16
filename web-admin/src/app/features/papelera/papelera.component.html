@@ -63,6 +63,9 @@
                   >
                     {{ reactivando.has(clave(item)) ? 'Reactivando…' : 'Reactivar' }}
                   </button>
+                  <button type="button" class="rs-btn btn-eliminar" (click)="pedirEliminar(item)">
+                    Eliminar definitivamente
+                  </button>
                 </td>
               </tr>
             }
@@ -74,5 +77,27 @@
     @if (!total) {
       <p class="vacio">La papelera está vacía.</p>
     }
+  }
+
+  @if (porEliminar) {
+    <div class="confirmar-fondo" (click)="cancelarEliminar()">
+      <div class="confirmar-caja" role="dialog" aria-modal="true" aria-labelledby="titulo-eliminar" (click)="$event.stopPropagation()">
+        <h3 id="titulo-eliminar">Eliminar definitivamente</h3>
+        <p>
+          Vas a eliminar <strong>{{ porEliminar.nombre }}</strong> para siempre. Ya no se podrá reactivar.
+        </p>
+        <p class="nota">Si tiene historial de recorridos, el sistema no lo eliminará para no perder la evidencia de Auditoría.</p>
+        <label class="seguro">
+          <input type="checkbox" [checked]="confirmaEliminar" (change)="confirmaEliminar = $any($event.target).checked" />
+          Entiendo que esto no se puede deshacer
+        </label>
+        <div class="confirmar-acciones">
+          <button type="button" class="rs-btn rs-btn--secondary" [disabled]="eliminando" (click)="cancelarEliminar()">Cancelar</button>
+          <button type="button" class="rs-btn btn-eliminar" [disabled]="!confirmaEliminar || eliminando" (click)="aceptarEliminar()">
+            {{ eliminando ? 'Eliminando…' : 'Aceptar' }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

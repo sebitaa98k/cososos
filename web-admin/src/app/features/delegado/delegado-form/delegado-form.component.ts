@@ -75,8 +75,7 @@ export class DelegadoFormComponent implements OnInit {
       rut: ['', [Validators.required]],
       correo: ['', [Validators.required, Validators.email]],
       telefono: ['', [Validators.required]],
-      password: ['']
-      ,tipo_delegado: ['autorizado', Validators.required]
+      tipo_delegado: ['autorizado', Validators.required]
       ,sede_id: [null]
     });
   }

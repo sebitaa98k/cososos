@@ -62,7 +62,8 @@ class RegistroApoderadoSerializer(serializers.Serializer):
     apellido = serializers.CharField(max_length=150)
     rut = serializers.CharField(max_length=12)
     email = serializers.EmailField()
-    telefono = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    # El conductor lo usa para llamar en la vuelta cuando nadie recibe al estudiante.
+    telefono = serializers.CharField(max_length=20, error_messages={'required': 'El teléfono es obligatorio.', 'blank': 'El teléfono es obligatorio.'})
     password = serializers.CharField(write_only=True, min_length=6)
     colegio_id = serializers.IntegerField(required=False, allow_null=True)
     acepta_terminos = serializers.BooleanField(required=False, default=False)

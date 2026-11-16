@@ -75,7 +75,7 @@
                 <th>RUT</th>
                 <th>Nombre</th>
                 <th>Curso</th>
-                <th>Colegio</th>
+                <th>Sede</th>
                 <th>Estado</th>
                 <th>Acción</th>
               </tr>
@@ -84,9 +84,9 @@
               @for (est of estudiantesList; track $index) {
                 <tr>
                   <td><strong>{{ est.rut }}</strong></td>
-                  <td>{{ est.nombre_completo }}</td>
+                  <td>{{ est.nombre }} {{ est.apellido }}</td>
                   <td>{{ est.curso }}</td>
-                  <td>{{ est.colegio }}</td>
+                  <td>{{ nombreSede($any(est).sede) }}</td>
                   <td><span class="badge-status">{{ est.estado_matricula }}</span></td>
                   <td>
                     <button type="button" class="btn-delete-small" (click)="removeEstudiante($index)">Quitar</button>
@@ -124,8 +124,13 @@
           </div>
 
           <div class="form-group">
-            <label>Nombre Completo *</label>
-            <input type="text" formControlName="nombre_completo" placeholder="Ej: Lucas Pérez" [class.invalid]="isFieldInvalid(estudianteForm, 'nombre_completo')" />
+            <label>Nombre *</label>
+            <input type="text" formControlName="nombre" placeholder="Ej: Lucas" [class.invalid]="isFieldInvalid(estudianteForm, 'nombre')" />
+          </div>
+
+          <div class="form-group">
+            <label>Apellido *</label>
+            <input type="text" formControlName="apellido" placeholder="Ej: Pérez Soto" [class.invalid]="isFieldInvalid(estudianteForm, 'apellido')" />
           </div>
 
           <div class="form-group">
@@ -135,12 +140,25 @@
 
           <div class="form-group">
             <label>Curso *</label>
-            <input type="text" formControlName="curso" placeholder="Ej: 4to Básico A" [class.invalid]="isFieldInvalid(estudianteForm, 'curso')" />
+            <select formControlName="curso" [class.invalid]="isFieldInvalid(estudianteForm, 'curso')">
+              <option value="">Seleccione un curso</option>
+              @for (curso of cursos; track curso) {
+                <option [value]="curso">{{ curso }}</option>
+              }
+            </select>
           </div>
 
           <div class="form-group full-width">
-            <label>Colegio *</label>
-            <input type="text" formControlName="colegio" placeholder="Ej: Colegio San Agustín" [class.invalid]="isFieldInvalid(estudianteForm, 'colegio')" />
+            <label>Sede *</label>
+            <select formControlName="sede" [class.invalid]="isFieldInvalid(estudianteForm, 'sede')">
+              <option [ngValue]="null">Seleccione una sede</option>
+              @for (sede of sedes; track sede.id) {
+                <option [ngValue]="sede.id">{{ sede.nombre }}</option>
+              }
+            </select>
+            @if (!sedes.length) {
+              <span class="error-text">El colegio no tiene sedes activas. Crea una sede antes de registrar estudiantes.</span>
+            }
           </div>
 
           <div class="form-group full-width">
@@ -149,7 +167,7 @@
               placeholder="Ej: Av. Providencia 1234"
               textoMarcador="Punto de retiro"
               [requerido]="true"
-              [invalido]="isFieldInvalid(estudianteForm, 'direccion_retiro') || isFieldInvalid(estudianteForm, 'comuna') || isFieldInvalid(estudianteForm, 'region')"
+              [invalido]="isFieldInvalid(estudianteForm, 'direccion_retiro') || isFieldInvalid(estudianteForm, 'comuna') || isFieldInvalid(estudianteForm, 'region') || isFieldInvalid(estudianteForm, 'latitud')"
               [direccion]="estudianteForm.get('direccion_retiro')?.value"
               [comuna]="estudianteForm.get('comuna')?.value"
               [region]="estudianteForm.get('region')?.value"

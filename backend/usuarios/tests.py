@@ -78,16 +78,44 @@ class AdminMulticolegioApiTests(TestCase):
 
     def test_admin_plataforma_puede_crear_colegio_y_sede(self):
         self.autenticar(self.plataforma)
-        colegio_res = self.client.post('/api/colegios/', {'nombre': 'Colegio C'}, format='json')
-        self.assertEqual(colegio_res.status_code, 201)
+        ubicacion = {
+            'direccion': 'Calle 1', 'comuna': 'Santiago', 'region': 'Región Metropolitana de Santiago',
+            'latitud': '-33.450000', 'longitud': '-70.660000', 'telefono': '+56222222222',
+        }
+        colegio_res = self.client.post('/api/colegios/', {
+            'nombre': 'Colegio C', 'rbd': '99999', 'email_contacto': 'c@example.com', **ubicacion,
+        }, format='json')
+        self.assertEqual(colegio_res.status_code, 201, colegio_res.data)
         colegio_id = colegio_res.json()['id']
         sede_res = self.client.post(
             f'/api/colegios/{colegio_id}/sedes/',
-            {'nombre': 'Sede C'},
+            {'nombre': 'Sede C', **ubicacion},
             format='json',
         )
-        self.assertEqual(sede_res.status_code, 201)
+        self.assertEqual(sede_res.status_code, 201, sede_res.data)
         self.assertEqual(sede_res.json()['colegio'], colegio_id)
+
+    def test_el_colegio_exige_todos_sus_datos_y_un_rbd_unico(self):
+        self.autenticar(self.plataforma)
+        incompleto = self.client.post('/api/colegios/', {'nombre': 'Colegio D'}, format='json')
+        self.assertEqual(incompleto.status_code, 400)
+        for campo in ('rbd', 'direccion', 'comuna', 'telefono', 'email_contacto', 'latitud'):
+            self.assertIn(campo, incompleto.data)
+
+    def test_admin_de_colegio_solo_cambia_telefono_y_correo(self):
+        Colegio.objects.filter(pk=self.colegio_a.pk).update(
+            rbd='11111', direccion='Calle 1', comuna='Santiago', region='Región Metropolitana de Santiago',
+            latitud='-33.45', longitud='-70.66', telefono='+56211111111', email_contacto='a@example.com',
+        )
+        self.autenticar(self.admin_a)
+        respuesta = self.client.patch(f'/api/colegios/{self.colegio_a.id}/', {
+            'nombre': 'Nombre cambiado', 'telefono': '+56299999999', 'email_contacto': 'nuevo@example.com',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.colegio_a.refresh_from_db()
+        self.assertEqual(self.colegio_a.telefono, '+56299999999')
+        self.assertEqual(self.colegio_a.email_contacto, 'nuevo@example.com')
+        self.assertNotEqual(self.colegio_a.nombre, 'Nombre cambiado')
 
     def test_usuario_no_admin_no_puede_mutar_colegios(self):
         self.autenticar(self.apoderado)

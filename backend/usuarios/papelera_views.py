@@ -3,7 +3,7 @@ from django.http import Http404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .papelera import PapeleraError, contenido_papelera, reactivar
+from .papelera import PapeleraError, contenido_papelera, eliminar_definitivo, reactivar
 from .permissions import IsAdministrador, es_admin_plataforma
 from .view_common import get_colegio_id_for_request
 
@@ -31,6 +31,24 @@ class PapeleraReactivarView(APIView):
     def post(self, request, tipo, pk):
         try:
             mensaje = reactivar(
+                tipo, pk, get_colegio_id_for_request(request),
+                admin_plataforma=es_admin_plataforma(request.user),
+            )
+        except LookupError:
+            raise Http404
+        except PapeleraError as exc:
+            return Response({'message': str(exc)}, status=409)
+        return Response({'message': mensaje})
+
+
+class PapeleraEliminarView(APIView):
+    """Elimina definitivamente un registro de la papelera. El panel pide confirmarlo antes."""
+
+    permission_classes = [IsAdministrador]
+
+    def delete(self, request, tipo, pk):
+        try:
+            mensaje = eliminar_definitivo(
                 tipo, pk, get_colegio_id_for_request(request),
                 admin_plataforma=es_admin_plataforma(request.user),
             )

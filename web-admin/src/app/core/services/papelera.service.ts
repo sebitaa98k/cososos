@@ -28,6 +28,11 @@ export class PapeleraService {
     return this.http.get<GrupoPapelera[]>(this.apiUrl);
   }
 
+  /** Borra de verdad. Lo que tiene historial de recorridos no se borra (responde 409). */
+  eliminarDefinitivo(item: ItemPapelera): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.apiUrl}${item.tipo}/${item.id}/`);
+  }
+
   reactivar(item: ItemPapelera): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.apiUrl}${item.tipo}/${item.id}/reactivar/`, {});
   }

@@ -18,6 +18,11 @@ export class PapeleraComponent implements OnInit {
   error = '';
   aviso = '';
   reactivando = new Set<string>();
+  /** Elemento que se va a eliminar definitivamente; abre la ventana de confirmación. */
+  porEliminar: ItemPapelera | null = null;
+  /** El seguro: hay que marcar que se entiende que no se puede deshacer. */
+  confirmaEliminar = false;
+  eliminando = false;
 
   constructor(private papeleraService: PapeleraService, private cdr: ChangeDetectorRef) {
     alCambiarColegio(() => this.cargar());
@@ -58,6 +63,40 @@ export class PapeleraComponent implements OnInit {
 
   clave(item: ItemPapelera): string {
     return `${item.tipo}-${item.id}`;
+  }
+
+  pedirEliminar(item: ItemPapelera): void {
+    this.porEliminar = item;
+    this.confirmaEliminar = false;
+    this.aviso = '';
+    this.error = '';
+  }
+
+  cancelarEliminar(): void {
+    if (this.eliminando) return;
+    this.porEliminar = null;
+    this.confirmaEliminar = false;
+  }
+
+  aceptarEliminar(): void {
+    const item = this.porEliminar;
+    if (!item || !this.confirmaEliminar || this.eliminando) return;
+    this.eliminando = true;
+    this.papeleraService.eliminarDefinitivo(item).subscribe({
+      next: res => {
+        this.eliminando = false;
+        this.porEliminar = null;
+        this.aviso = res?.message || 'Se eliminó definitivamente.';
+        this.cargar();
+      },
+      error: err => {
+        this.eliminando = false;
+        this.porEliminar = null;
+        // 409: tiene historial de recorridos u otros registros que dependen de él.
+        this.error = err?.error?.message || 'No se pudo eliminar.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   reactivar(item: ItemPapelera): void {

@@ -380,3 +380,48 @@ def reactivar(tipo, pk, colegio_id=None, admin_plataforma=False):
         raise LookupError
     cfg['reactivar'](obj)
     return f'"{cfg["nombre"](obj)}" se reactivó.'
+
+
+MENSAJE_CON_HISTORIAL = (
+    'No se puede eliminar definitivamente porque tiene historial de recorridos (subidas o entregas registradas). '
+    'Ese historial es la evidencia de Auditoría y Reportes, así que queda en la papelera.'
+)
+
+
+def _en_papelera(tipo, cfg, pk, colegio_id):
+    """El registro debe estar desactivado y ser del colegio de quien lo pide."""
+    try:
+        obj = cfg['buscar'](pk)
+    except Exception as exc:
+        raise LookupError from exc
+    queryset = _del_colegio(tipo, cfg, cfg['papelera'](colegio_id), colegio_id)
+    if not queryset.filter(pk=obj.pk).exists():
+        raise LookupError
+    return obj
+
+
+def eliminar_definitivo(tipo, pk, colegio_id=None, admin_plataforma=False):
+    """Borra de verdad algo que está en la papelera. No se puede deshacer."""
+    from django.db.models import ProtectedError
+
+    cfg = TIPOS.get(tipo)
+    if not cfg or (cfg.get('solo_plataforma') and not admin_plataforma):
+        raise LookupError
+    obj = _en_papelera(tipo, cfg, pk, colegio_id)
+    nombre = cfg['nombre'](obj)
+    foto = getattr(obj, 'foto', None) if tipo == 'estudiante' else None
+    try:
+        with transaction.atomic():
+            obj.delete()
+    except ProtectedError as exc:
+        modelos = {type(bloqueo).__name__ for bloqueo in exc.protected_objects}
+        if modelos & {'RegistroAbordaje', 'RegistroEntrega'}:
+            raise PapeleraError(MENSAJE_CON_HISTORIAL) from exc
+        raise PapeleraError(
+            'No se puede eliminar definitivamente porque otros registros dependen de él '
+            '(por ejemplo, inspectores de esta sede). Elimina o mueve esos registros primero.'
+        ) from exc
+    # La foto (cifrada) también se borra del disco: no debe quedar la imagen de un menor sin registro.
+    if foto:
+        foto.storage.delete(foto.name)
+    return f'"{nombre}" se eliminó definitivamente.'
