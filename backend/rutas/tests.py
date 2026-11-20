@@ -10,6 +10,7 @@ from usuarios.models import (
     Colegio,
     Estudiante,
     Furgon,
+    InasistenciaEstudiante,
     Notificacion,
     PerfilApoderado,
     PerfilConductor,
@@ -250,6 +251,59 @@ class GestionRutasTests(APITestCase):
         self.client.force_authenticate(self.apoderado_user)
         response = self.client.get(reverse('rutas-admin-list-create'))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def iniciar_ruta_de_ida(self, *estudiantes):
+        self.furgon.capacidad = 10
+        self.furgon.save(update_fields=['capacidad'])
+        ruta = Ruta.objects.create(
+            nombre='Ruta aviso inicio', colegio=self.colegio_a, sede=self.sede_a,
+            conductor_perfil=self.conductor, furgon=self.furgon, sentido='hacia_colegio',
+            origen_direccion='Origen', destino_direccion='Destino',
+            origen_latitud=-33.45, origen_longitud=-70.66,
+            destino_latitud=-33.44, destino_longitud=-70.65,
+            estado='activa',
+        )
+        ruta.estudiantes.add(*estudiantes)
+        self.client.force_authenticate(self.conductor_user)
+        response = self.client.post(reverse('rutas-iniciar'), {'ruta_id': ruta.id}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response
+
+    def test_al_iniciar_la_ida_se_avisa_a_todos_los_apoderados_de_la_ruta(self):
+        # Nadie va a bordo al partir: igual se avisa que el furgón va a buscarlos.
+        otro_usuario = Usuario.objects.create_user(
+            username='apoderado-dos', email='apoderado-dos@example.com', password='test1234',
+            rol='apoderado', colegio=self.colegio_a,
+        )
+        otro_apoderado = PerfilApoderado.objects.create(
+            usuario=otro_usuario, colegio=self.colegio_a, rut='88.888.888-8'
+        )
+        otro_estudiante = self.estudiante_dos
+        otro_estudiante.apoderado = otro_apoderado
+        otro_estudiante.save(update_fields=['apoderado'])
+
+        response = self.iniciar_ruta_de_ida(self.estudiante, otro_estudiante)
+
+        self.assertEqual(response.data['notificados'], 2)
+        avisos = Notificacion.objects.filter(tipo='ruta_iniciada')
+        self.assertEqual(set(avisos.values_list('apoderado_id', flat=True)), {self.apoderado.id, otro_apoderado.id})
+        self.assertIn('va a buscar a Estudiante Uno Prueba', avisos.get(apoderado=self.apoderado).mensaje)
+
+    def test_apoderado_con_dos_hijos_en_la_ruta_recibe_un_solo_aviso_de_inicio(self):
+        self.iniciar_ruta_de_ida(self.estudiante, self.estudiante_dos)
+
+        avisos = Notificacion.objects.filter(tipo='ruta_iniciada', apoderado=self.apoderado)
+        self.assertEqual(avisos.count(), 1)
+        self.assertIn('Estudiante Uno Prueba y Estudiante Dos Prueba', avisos.get().mensaje)
+
+    def test_no_se_avisa_el_inicio_por_un_hijo_que_no_asiste_hoy(self):
+        from usuarios.inasistencias import hoy_chile
+        InasistenciaEstudiante.objects.create(estudiante=self.estudiante, fecha=hoy_chile(), ida=True)
+
+        response = self.iniciar_ruta_de_ida(self.estudiante)
+
+        self.assertEqual(response.data['notificados'], 0)
+        self.assertFalse(Notificacion.objects.filter(tipo='ruta_iniciada').exists())
 
     def test_inicio_finalizacion_y_notificaciones_limitadas_a_la_ruta(self):
         ruta = Ruta.objects.create(

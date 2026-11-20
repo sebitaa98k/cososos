@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -38,24 +38,48 @@ export class FurgonesFormComponent implements OnInit {
       sede: [null, Validators.required],
       estado: ['disponible', Validators.required]
     });
+
+    // Furgón nuevo: si el admin de plataforma cambia el colegio de arriba, se recargan las sedes al tiro.
+    effect(() => {
+      const colegioId = this.colegioService.selectedColegioId();
+      untracked(() => this.alCambiarColegioDelFiltro(colegioId));
+    });
+  }
+
+  private alCambiarColegioDelFiltro(colegioId: number | null): void {
+    const editando = Boolean(this.route.snapshot.paramMap.get('id'));
+    if (editando || this.authService.currentUser()?.colegioId) return;
+    if ((colegioId ?? undefined) === this.colegioFurgon()) return;
+    this.furgonForm.patchValue({ sede: null });
+    this.cargarSedes();
   }
 
   ngOnInit(): void {
-    this.cargarSedes();
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
+      // Al editar, las sedes se cargan con el colegio del propio furgón (ver cargarFurgon).
       this.isEditMode.set(true);
       this.furgonId.set(id);
       this.cargarFurgon(id);
+    } else {
+      this.cargarSedes();
     }
   }
 
-  /** Sedes del colegio que se administra: el furgón queda en una. */
-  cargarSedes(): void {
-    const colegioId = this.authService.currentUser()?.colegioId || this.colegioService.selectedColegioId();
+  /**
+   * Sedes donde puede quedar el furgón. Al editar se usan las de SU colegio: el admin de
+   * plataforma puede tener otro colegio (o ninguno) elegido en el filtro de arriba.
+   */
+  cargarSedes(colegioDelFurgon?: number): void {
+    const colegioId = colegioDelFurgon
+      || this.authService.currentUser()?.colegioId
+      || this.colegioService.selectedColegioId();
+    this.errorMensaje.set('');
     if (!colegioId) {
+      this.colegioFurgon.set(undefined);
+      this.sedes.set([]);
       this.cargandoSedes.set(false);
-      this.errorMensaje.set('Selecciona un colegio para registrar el furgón.');
+      this.errorMensaje.set('Elige un colegio en el selector de arriba a la derecha para registrar el furgón.');
       return;
     }
     this.colegioFurgon.set(colegioId);
@@ -79,6 +103,7 @@ export class FurgonesFormComponent implements OnInit {
       next: (furgon) => {
         if (furgon) {
           this.colegioFurgon.set(furgon.colegio);
+          this.cargarSedes(furgon.colegio);
           this.furgonForm.patchValue({
             patente: furgon.patente,
             marcaModelo: furgon.marcaModelo || furgon.marca_modelo || '',

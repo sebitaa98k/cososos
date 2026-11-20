@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -35,7 +35,19 @@ export class ConductorFormComponent implements OnInit {
     private conductorService: ConductorService,
     private authService: AuthService,
     private colegioService: ColegioService
-  ) {}
+  ) {
+    // Conductor nuevo: el colegio del formulario sigue al de arriba.
+    effect(() => {
+      const colegioId = this.colegioService.selectedColegioId();
+      untracked(() => {
+        const editando = Boolean(this.route.snapshot.paramMap.get('id'));
+        if (editando || !this.conductorForm || !colegioId) return;
+        if (this.colegios.some(colegio => colegio.id === colegioId)) {
+          this.conductorForm.patchValue({ colegio_id: colegioId });
+        }
+      });
+    });
+  }
 
   ngOnInit(): void {
     const usuario = this.authService.currentUser();

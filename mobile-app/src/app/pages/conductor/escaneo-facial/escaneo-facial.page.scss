@@ -163,7 +163,10 @@ ion-content { --background: var(--fondo); }
   }
 }
 
-.retry-cam-btn,
+/* "Reintentar Cámara" es un botón secundario de la app (_module.scss le pone texto y borde verdes
+   con !important): fondo blanco para que el texto se lea. Antes quedaba verde sobre verde. */
+.retry-cam-btn { min-height: 44px; padding: 10px 18px; border: 1.5px solid; border-radius: 12px; background: var(--blanco); font-size: 14px; font-weight: 750; cursor: pointer; }
+
 .finish-btn { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--verde-rutas); color: var(--blanco); font-size: 14px; font-weight: 750; cursor: pointer; }
 
 @keyframes scanAnimation { 0% { top: 19%; } 100% { top: 78%; } }

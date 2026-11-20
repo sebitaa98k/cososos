@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -39,7 +39,18 @@ export class ApoderadoFormComponent implements OnInit {
     private apoderadoService: ApoderadoService,
     private colegioService: ColegioService,
     private authService: AuthService
-  ) {}
+  ) {
+    // Apoderado nuevo: al cambiar el colegio de arriba se recargan las sedes para sus hijos.
+    effect(() => {
+      const colegioId = this.colegioService.selectedColegioId();
+      untracked(() => {
+        const editando = Boolean(this.route.snapshot.paramMap.get('id'));
+        if (editando || this.authService.currentUser()?.colegioId) return;
+        if (colegioId === this.colegioDeLasSedes) return;
+        this.cargarSedes();
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.initApoderadoForm();
@@ -139,8 +150,13 @@ initApoderadoForm(): void {
   }
 
   /** Sedes del colegio que se administra: cada hijo queda en una. */
+  /** Colegio cuyas sedes están cargadas (para no recargar lo mismo). */
+  private colegioDeLasSedes: number | null = null;
+
   cargarSedes(): void {
     const colegioId = this.authService.currentUser()?.colegioId || this.colegioService.selectedColegioId();
+    this.colegioDeLasSedes = colegioId ?? null;
+    this.sedes = [];
     if (!colegioId) return;
     this.colegioService.getSedes(colegioId).subscribe({
       next: (sedes) => (this.sedes = sedes || []),
@@ -224,11 +240,13 @@ initApoderadoForm(): void {
 
         this.isSubmitting = false;
 
+        // Primero el mensaje claro del servidor (ej. "Elige un colegio…"); el detalle técnico solo si no hay.
         alert(
-          err.error?.errors
-            ? JSON.stringify(err.error.errors)
-            : err.error?.message ||
-              'Error al crear el apoderado.'
+          err.error?.message && err.error.message !== 'Error al registrar el apoderado.'
+            ? err.error.message
+            : err.error?.errors
+              ? JSON.stringify(err.error.errors)
+              : err.error?.message || 'Error al crear el apoderado.'
         );
       }
     });

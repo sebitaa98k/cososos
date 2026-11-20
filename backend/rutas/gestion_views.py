@@ -419,11 +419,16 @@ class RutaIniciarView(APIView):
         ruta.furgon.save(update_fields=['estado', 'updated_at'])
         registrar_inicio(ruta)
 
-        estudiantes_abordados = list(
-            ruta.estudiantes_abordados.filter(id__in=[est.id for est in estudiantes])
-            .select_related('apoderado__usuario')
-        )
-        notificados = notificar_inicio_ruta_agrupado(ruta, estudiantes_abordados)
+        if ruta.sentido == 'hacia_colegio':
+            # Ida: todos los apoderados de la ruta, salvo los hijos con aviso "no asiste hoy".
+            no_asisten = ids_no_asisten(ruta)
+            a_notificar = [est for est in estudiantes if est.id not in no_asisten]
+        else:
+            a_notificar = list(
+                ruta.estudiantes_abordados.filter(id__in=[est.id for est in estudiantes])
+                .select_related('apoderado__usuario')
+            )
+        notificados = notificar_inicio_ruta_agrupado(ruta, a_notificar)
         return Response({
             'message': 'Ruta iniciada exitosamente.',
             'ruta': RutaSerializer(ruta).data,

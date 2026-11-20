@@ -46,7 +46,8 @@ export class SeguimientoDelegadoPage implements OnDestroy {
   ionViewWillEnter(): void {
     this.detenerActualizacion();
     this.cargarSeguimiento();
-    this.actualizacionTimer = setInterval(() => this.cargarSeguimiento(false), 10000);
+    // Cada 3 s (antes 10 s), igual que el apoderado: el furgón se veía con mucho atraso.
+    this.actualizacionTimer = setInterval(() => this.cargarSeguimiento(false), 3000);
   }
 
   ionViewWillLeave(): void {

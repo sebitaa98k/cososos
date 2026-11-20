@@ -68,8 +68,8 @@ const LLEGADA_PARADA_METROS = 5;
 const ENVIO_SIMULACION_MS = 3000;
 /** Precisión con que se informa la posición simulada: es exacta. */
 const PRECISION_SIMULADA_METROS = 5;
-/** Cada cuánto se envía la posición al servidor, aunque el furgón no se mueva. */
-const INTERVALO_ENVIO_POSICION_MS = 10000;
+/** Cada cuánto se envía la posición al servidor, aunque el furgón no se mueva (antes 10 s: el apoderado lo veía atrasado). */
+const INTERVALO_ENVIO_POSICION_MS = 5000;
 
 addIcons({
   menuOutline,

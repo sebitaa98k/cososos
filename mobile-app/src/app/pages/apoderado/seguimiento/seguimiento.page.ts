@@ -10,6 +10,26 @@ import { GeocodingService } from '../../../services/geocoding.service';
 import { PosicionFurgon, PuntoTrazado, SeguidorTrazado } from '../../../utils/seguidor-trazado';
 import { Estudiante, EstudianteService } from '../../../services/estudiante.service';
 
+/** Cada cuánto se pide la posición del furgón (antes 10 s: se veía con mucho atraso). */
+const CONSULTA_SEGUIMIENTO_MS = 3000;
+/** Duración del deslizamiento del furgón entre una posición y la siguiente. */
+const DURACION_MOVIMIENTO_MS = 1500;
+
+/** Desliza el marcador hasta la nueva posición en vez de saltar. */
+function moverSuave(marcador: L.Marker, destino: [number, number]): void {
+  const origen = marcador.getLatLng();
+  const inicio = performance.now();
+  const paso = (ahora: number) => {
+    const t = Math.min(1, (ahora - inicio) / DURACION_MOVIMIENTO_MS);
+    marcador.setLatLng([
+      origen.lat + (destino[0] - origen.lat) * t,
+      origen.lng + (destino[1] - origen.lng) * t
+    ]);
+    if (t < 1) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
 @Component({
   selector: 'app-seguimiento',
   templateUrl: './seguimiento.page.html',
@@ -230,7 +250,7 @@ export class SeguimientoPage implements OnDestroy {
       this.seguimiento!.ubicacion.longitud!
     ];
     if (this.marcadorFurgon) {
-      this.marcadorFurgon.setLatLng(posicion);
+      moverSuave(this.marcadorFurgon, posicion as [number, number]);
       return;
     }
     const icono = L.divIcon({
@@ -274,7 +294,7 @@ export class SeguimientoPage implements OnDestroy {
           this.estudianteSeleccionadoId = null;
         }
         this.cargarSeguimiento();
-        this.actualizacionTimer = setInterval(() => this.cargarSeguimiento(false), 10000);
+        this.actualizacionTimer = setInterval(() => this.cargarSeguimiento(false), CONSULTA_SEGUIMIENTO_MS);
       },
       error: err => {
         console.error('Error al cargar estudiantes:', err);

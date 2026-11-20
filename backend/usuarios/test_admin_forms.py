@@ -182,3 +182,40 @@ class RegistroApoderadoConEstudiantesTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Usuario.objects.filter(email='rollback@test.cl').exists())
+
+
+class AdminPlataformaCreaApoderadoTests(APITestCase):
+    """El admin de plataforma debe elegir el colegio (selector de arriba) para crear un apoderado."""
+
+    def setUp(self):
+        self.colegio = Colegio.objects.create(nombre='Colegio Plataforma Apoderados', activo=True)
+        self.admin = Usuario.objects.create_user(
+            username='plataforma-apoderados@test.cl', email='plataforma-apoderados@test.cl',
+            password='clave-segura', rol='admin_plataforma',
+        )
+        self.client.force_authenticate(self.admin)
+        self.datos = {
+            'nombre': 'Rosa', 'apellido': 'Apoderada', 'rut': '11111111-1',
+            'usuario': 'rosa-apoderada@test.cl', 'telefono': '912345678',
+        }
+
+    def test_sin_colegio_elegido_no_crea_al_apoderado(self):
+        response = self.client.post('/api/apoderados/', self.datos, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('Elige un colegio', response.data['message'])
+        self.assertFalse(Usuario.objects.filter(email='rosa-apoderada@test.cl').exists())
+
+    def test_con_colegio_elegido_crea_al_apoderado_y_habilita_su_rut(self):
+        from usuarios.models import RutHabilitado
+
+        response = self.client.post(
+            '/api/apoderados/', self.datos, format='json', HTTP_X_COLEGIO_ID=str(self.colegio.id),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        perfil = PerfilApoderado.objects.get(usuario__email='rosa-apoderada@test.cl')
+        self.assertEqual(perfil.colegio_id, self.colegio.id)
+        entrada = RutHabilitado.objects.get(colegio=self.colegio, rut=perfil.rut)
+        self.assertEqual(entrada.apoderado, perfil)
+        self.assertTrue(entrada.activo)

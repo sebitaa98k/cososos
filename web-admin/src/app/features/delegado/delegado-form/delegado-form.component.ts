@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -38,7 +38,19 @@ export class DelegadoFormComponent implements OnInit {
     private delegadoService: DelegadoService,
     private colegioService: ColegioService,
     private authService: AuthService
-  ) {}
+  ) {
+    // Delegado nuevo: al cambiar el colegio de arriba se recargan las sedes al tiro.
+    effect(() => {
+      const colegioId = this.colegioService.selectedColegioId();
+      untracked(() => {
+        const editando = Boolean(this.route.snapshot.paramMap.get('id'));
+        if (editando || this.authService.currentUser()?.colegioId || !this.delegadoForm) return;
+        if (colegioId === this.colegioDeLasSedes) return;
+        this.delegadoForm.patchValue({ sede_id: null });
+        this.cargarSedes();
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.initForm();
@@ -51,6 +63,10 @@ export class DelegadoFormComponent implements OnInit {
       this.delegadoService.getDelegadoById(this.delegadoId).subscribe({
         next: (delegado) => {
           if (delegado) {
+            const colegioDelDelegado = delegado.sedes_responsable?.[0]?.colegio_id;
+            if (colegioDelDelegado && colegioDelDelegado !== this.colegioDeLasSedes) {
+              this.cargarSedes(colegioDelDelegado);
+            }
             this.delegadoForm.patchValue({
               nombre: delegado.first_name || '',
               apellido: delegado.last_name || '',
@@ -80,9 +96,15 @@ export class DelegadoFormComponent implements OnInit {
     });
   }
 
-  cargarSedes(): void {
+  /** Colegio cuyas sedes están cargadas (para no recargar lo mismo). */
+  private colegioDeLasSedes: number | null = null;
+
+  /** Al editar se pasan las sedes del colegio del propio delegado, no las del filtro de arriba. */
+  cargarSedes(colegioDelDelegado?: number | null): void {
     const usuario = this.authService.currentUser();
-    const colegioId = usuario?.colegioId || this.colegioService.selectedColegioId();
+    const colegioId = colegioDelDelegado || usuario?.colegioId || this.colegioService.selectedColegioId();
+    this.colegioDeLasSedes = colegioId ?? null;
+    this.sedes = [];
     if (!colegioId) {
       this.sedesCargadas = true;
       return;

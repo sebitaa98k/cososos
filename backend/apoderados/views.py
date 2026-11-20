@@ -214,8 +214,13 @@ class ApoderadoListCreateView(APIView):
         data = request.data.copy()
         estudiantes_data = data.pop('estudiantes', [])
         target_colegio_id = get_colegio_id_for_request(request) or data.get('colegio_id')
-        if target_colegio_id:
-            data['colegio_id'] = target_colegio_id
+        if not target_colegio_id:
+            # Sin colegio la cuenta quedaba huérfana y sin su RUT habilitado en ningún colegio.
+            return Response({
+                'message': 'Elige un colegio en el selector de arriba a la derecha para registrar al apoderado.',
+                'errors': {'colegio_id': ['El colegio es obligatorio.']},
+            }, status=status.HTTP_400_BAD_REQUEST)
+        data['colegio_id'] = target_colegio_id
 
         if 'nombre_completo' in data and not data.get('nombre'):
             parts = data['nombre_completo'].strip().split(' ', 1)

@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -50,6 +50,19 @@ export class RutasFormComponent implements OnInit {
       sentido: ['hacia_colegio', Validators.required],
       hora_programada: [null, Validators.required],
       estado: ['activa', Validators.required]
+    });
+
+    // Ruta nueva: el colegio del formulario sigue al de arriba y se recargan sus sedes al tiro.
+    effect(() => {
+      const colegioId = this.colegioService.selectedColegioId();
+      untracked(() => {
+        const editando = Boolean(this.route.snapshot.paramMap.get('id'));
+        if (editando || this.cargando() || !colegioId) return;
+        if (Number(this.rutaForm.value.colegio) === colegioId) return;
+        if (!this.colegios().some(colegio => colegio.id === colegioId)) return;
+        this.rutaForm.patchValue({ colegio: colegioId });
+        void this.onColegioChange();
+      });
     });
   }
 
