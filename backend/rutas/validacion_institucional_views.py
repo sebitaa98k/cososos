@@ -1,6 +1,5 @@
 """Subida validada por un inspector con su QR."""
 from django.db import transaction
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,12 +8,12 @@ from rest_framework.views import APIView
 from notificaciones.serializers import NotificacionSerializer
 
 from usuarios.autorizaciones import inspector_atiende
-from usuarios.models import CodigoQREntrega, RegistroAbordaje, Ruta
+from usuarios.models import RegistroAbordaje, Ruta
 
 from .abordaje import registrar_abordaje
 from .comun import obtener_conductor_autenticado
 from .ubicacion import lugar_de_subida, verificar_en_el_punto
-from .qr_views import obtener_codigo_qr_firmado
+from .qr_views import consumir_codigo, obtener_codigo_qr_firmado
 
 
 def _contexto_validacion_institucional(request, bloquear=False):
@@ -135,12 +134,7 @@ class RutaConfirmarAbordajeInstitucionalView(APIView):
             verificar_en_el_punto(contexto['ruta'], lugar_de_subida(contexto['ruta'], contexto['estudiante']))
         except ValueError as exc:
             return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        consumido = CodigoQREntrega.objects.filter(
-            pk=codigo.pk,
-            usado_en__isnull=True,
-            expira_en__gt=timezone.now(),
-        ).update(usado_en=timezone.now())
-        if consumido != 1:
+        if not consumir_codigo(codigo):
             return Response(
                 {'message': 'El codigo QR ya fue utilizado o ha expirado.'},
                 status=status.HTTP_400_BAD_REQUEST,

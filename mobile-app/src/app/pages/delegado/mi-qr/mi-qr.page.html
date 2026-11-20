@@ -43,7 +43,9 @@
       <!-- TIMER VIGENCIA -->
       <div class="timer-box" [class.expired]="!esValido">
         <ion-icon name="time-outline"></ion-icon>
-        @if (esValido) {
+        @if (qrFijo) {
+        <span><strong>QR fijo de demostración</strong>: no vence y se puede imprimir</span>
+        } @else if (esValido) {
         <span>Código válido por: <strong>{{ tiempoRestanteTexto }}</strong></span>
         } @else {
         <span>Código expirado. Genera uno nuevo.</span>
@@ -55,11 +57,13 @@
         <div class="qr-wrapper" [innerHTML]="qrSvgSafe"></div>
       </div>
 
-      <!-- BOTÓN REGENERAR -->
+      <!-- BOTÓN REGENERAR (el QR fijo de demostración no se renueva) -->
+      @if (!qrFijo) {
       <ion-button expand="block" class="refresh-button" (click)="regenerarQR()">
         <ion-icon slot="start" name="refresh-outline"></ion-icon>
         Actualizar Código QR
       </ion-button>
+      }
     </div>
 
     <!-- INSTRUCCIONES -->

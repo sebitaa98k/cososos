@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FurgonesService, Furgon } from '../../../core/services/furgones.service';
-import { Conductor, ConductorService } from '../../../core/services/conductor.service';
+import { ColegioService, Sede } from '../../../core/services/colegio.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-furgones-form',
@@ -18,8 +19,8 @@ export class FurgonesFormComponent implements OnInit {
   furgonId = signal<string | null>(null);
   colegioFurgon = signal<number | undefined>(undefined);
   guardando = signal(false);
-  cargandoConductores = signal(true);
-  conductores = signal<Conductor[]>([]);
+  cargandoSedes = signal(true);
+  sedes = signal<Sede[]>([]);
   errorMensaje = signal('');
 
   constructor(
@@ -27,19 +28,20 @@ export class FurgonesFormComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private furgonesService: FurgonesService,
-    private conductorService: ConductorService
+    private colegioService: ColegioService,
+    private authService: AuthService
   ) {
     this.furgonForm = this.fb.group({
       patente: ['', [Validators.required, Validators.pattern(/^[A-Z0-9-]{6,8}$/i)]],
       marcaModelo: ['', Validators.required],
       capacidad: ['', [Validators.required, Validators.min(1)]],
-      conductorAsignado: ['', Validators.required],
+      sede: [null, Validators.required],
       estado: ['disponible', Validators.required]
     });
   }
 
   ngOnInit(): void {
-    this.cargarConductores();
+    this.cargarSedes();
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEditMode.set(true);
@@ -48,26 +50,28 @@ export class FurgonesFormComponent implements OnInit {
     }
   }
 
-  cargarConductores(): void {
-    this.cargandoConductores.set(true);
-    this.conductorService.getConductores().subscribe({
-      next: conductores => {
-        this.conductores.set(conductores || []);
-        this.cargandoConductores.set(false);
+  /** Sedes del colegio que se administra: el furgón queda en una. */
+  cargarSedes(): void {
+    const colegioId = this.authService.currentUser()?.colegioId || this.colegioService.selectedColegioId();
+    if (!colegioId) {
+      this.cargandoSedes.set(false);
+      this.errorMensaje.set('Selecciona un colegio para registrar el furgón.');
+      return;
+    }
+    this.colegioFurgon.set(colegioId);
+    this.cargandoSedes.set(true);
+    this.colegioService.getSedes(colegioId).subscribe({
+      next: sedes => {
+        this.sedes.set(sedes || []);
+        this.cargandoSedes.set(false);
       },
       error: error => {
-        console.error('Error al cargar conductores:', error);
-        this.conductores.set([]);
-        this.cargandoConductores.set(false);
-        this.errorMensaje.set('No fue posible cargar los conductores disponibles.');
+        console.error('Error al cargar sedes:', error);
+        this.sedes.set([]);
+        this.cargandoSedes.set(false);
+        this.errorMensaje.set('No fue posible cargar las sedes del colegio.');
       }
     });
-  }
-
-  nombreConductor(conductor: Conductor): string {
-    const nombre = conductor.nombre_completo
-      || `${conductor.first_name || conductor.nombre || ''} ${conductor.last_name || conductor.apellido || ''}`.trim();
-    return nombre || conductor.email;
   }
 
   cargarFurgon(id: string): void {
@@ -79,7 +83,7 @@ export class FurgonesFormComponent implements OnInit {
             patente: furgon.patente,
             marcaModelo: furgon.marcaModelo || furgon.marca_modelo || '',
             capacidad: furgon.capacidad,
-            conductorAsignado: furgon.conductorAsignado || furgon.conductor_asignado || '',
+            sede: furgon.sede ?? null,
             estado: furgon.estado
           });
         }
@@ -100,14 +104,13 @@ export class FurgonesFormComponent implements OnInit {
     this.guardando.set(true);
     this.errorMensaje.set('');
     const formVal = this.furgonForm.value;
-    const conductor = this.conductores().find(item => this.nombreConductor(item) === formVal.conductorAsignado);
     const furgonData: Furgon = {
       patente: formVal.patente,
       marcaModelo: formVal.marcaModelo,
       capacidad: Number(formVal.capacidad),
-      conductorAsignado: formVal.conductorAsignado,
       estado: formVal.estado,
-      colegio: conductor?.colegio_id ?? this.colegioFurgon()
+      sede: formVal.sede,
+      colegio: this.sedes().find(sede => sede.id === formVal.sede)?.colegio ?? this.colegioFurgon()
     };
 
     if (this.isEditMode() && this.furgonId()) {

@@ -166,7 +166,16 @@ export class LoginPage implements OnInit {
         let mensaje =
           'Correo electrónico o contraseña incorrectos.';
 
+        // Sin respuesta del servidor (sin internet, servidor apagado o IP equivocada) no es un
+        // problema de la contraseña: se dice qué pasó para que la persona no la cambie sin motivo.
+        if (!err?.status) {
+          mensaje = 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.';
+        } else if (err.status >= 500) {
+          mensaje = 'El servidor tuvo un problema. Intenta de nuevo en unos minutos.';
+        }
+
         if (
+          err?.status &&
           err.error &&
           err.error.errors
         ) {

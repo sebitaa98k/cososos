@@ -1,0 +1,19 @@
+# PERMISOS C · Se quita el permiso de ubicación con la ruta en curso.
+# Esperado: la app no se cae y avisa que falta la ubicación.
+# Después, a mano: marca la subida de un estudiante y revisa en Auditoría la nota "Sin ubicación verificada".
+appId: cl.capstone.rutas
+---
+- launchApp:
+    permissions:
+      location: deny
+- runFlow: _login_conductor.yaml
+- tapOn: "Iniciar ruta"              # abre la ruta en curso
+# Si el teléfono pregunta por la ubicación, se responde "No permitir" (el texto cambia según la marca).
+- tapOn:
+    text: "No permitir|No permitir nunca|Don.t allow|Deny|Rechazar"
+    optional: true
+- extendedWaitUntil:
+    visible: "Ubicación desactivada.*"
+    timeout: 25000
+- assertVisible: "RUTA ACTIVA"       # sigue en la pantalla de la ruta: no se cayó
+- takeScreenshot: C_permiso_quitado_en_ruta

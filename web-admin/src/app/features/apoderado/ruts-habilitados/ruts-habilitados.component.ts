@@ -65,6 +65,9 @@ export class RutsHabilitadosComponent implements OnInit {
     this.apoderadoService.agregarRutsHabilitados(this.textoCarga).subscribe({
       next: (respuesta) => {
         const partes = [`Agregados: ${respuesta.agregados}.`];
+        if (respuesta.cuentas_vinculadas) {
+          partes.push(`Cuentas existentes vinculadas a este colegio: ${respuesta.cuentas_vinculadas}.`);
+        }
         if (respuesta.repetidos.length) {
           partes.push(`Ya estaban cargados: ${respuesta.repetidos.join(', ')}.`);
         }

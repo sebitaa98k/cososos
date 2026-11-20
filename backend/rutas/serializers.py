@@ -19,6 +19,9 @@ class RutaSerializer(serializers.ModelSerializer):
     conductor_id = serializers.PrimaryKeyRelatedField(
         source='conductor_perfil',
         queryset=PerfilConductor.objects.select_related('usuario', 'colegio').all(),
+        # Puede quedar en blanco: la ruta no se puede iniciar hasta tener conductor y furgón.
+        required=False,
+        allow_null=True,
     )
     conductor_nombre = serializers.SerializerMethodField()
     furgon_patente = serializers.ReadOnlyField(source='furgon.patente')
@@ -239,19 +242,34 @@ class RutaSerializer(serializers.ModelSerializer):
             elif not (colegio.direccion or '').strip():
                 errors['colegio'] = 'El colegio debe tener una dirección para rutas sin sede.'
 
-        if not conductor:
-            errors['conductor_id'] = 'Debes seleccionar un conductor.'
-        elif colegio and conductor.colegio_id != colegio.id:
+        # Conductor y furgón pueden quedar en blanco (por ejemplo, para intercambiar furgones entre
+        # conductores); la ruta no se puede iniciar hasta tener ambos.
+        if conductor and colegio and conductor.colegio_id != colegio.id:
             errors['conductor_id'] = 'El conductor debe pertenecer al mismo colegio de la ruta.'
 
         if not furgon:
-            errors['furgon'] = 'Debes seleccionar un furgón.'
+            pass
         elif colegio and furgon.colegio_id != colegio.id:
             errors['furgon'] = 'El furgón debe pertenecer al mismo colegio de la ruta.'
         elif sede and furgon.sede_id and furgon.sede_id != sede.id:
             errors['furgon'] = 'El furgón debe pertenecer a la sede seleccionada.'
         elif furgon.estado == 'mantenimiento':
             errors['furgon'] = 'No se puede asignar un furgón en mantenimiento.'
+        elif conductor:
+            # Un furgón tiene un solo conductor: todas sus rutas deben ser del mismo.
+            otras = Ruta.objects.filter(furgon=furgon).exclude(conductor_perfil__isnull=True).exclude(
+                conductor_perfil=conductor,
+            )
+            if instance:
+                otras = otras.exclude(pk=instance.pk)
+            otra = otras.select_related('conductor_perfil__usuario').first()
+            if otra:
+                otro = otra.conductor_perfil.usuario
+                errors['furgon'] = (
+                    f'El furgón {furgon.patente} ya lo maneja {otro.get_full_name() or otro.email} '
+                    f'en la ruta "{otra.nombre}". Un furgón solo puede tener un conductor: '
+                    'deja esa ruta sin furgón o elige otro.'
+                )
 
         invalid_students = [
             student.id for student in estudiantes
@@ -307,6 +325,8 @@ class RutaSerializer(serializers.ModelSerializer):
         if ruta.conductor_perfil:
             usuario = ruta.conductor_perfil.usuario
             ruta.conductor = usuario.get_full_name() or usuario.email
+        else:
+            ruta.conductor = ''
         ruta.save(update_fields=['conductor', 'estudiantes_count', 'updated_at'])
         # Incluye a los estudiantes quitados para liberar su conductor anterior.
         sincronizar_conductor_de_estudiantes({e.id for e in estudiantes} | set(anteriores_ids))

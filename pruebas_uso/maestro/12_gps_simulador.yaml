@@ -1,0 +1,59 @@
+# GPS · Seguimiento del furgón con el simulador de ruta.
+# correr.ps1 deja la ruta lista (sin iniciar y con el simulador activo) y, en paralelo, vigila en el
+# servidor la posición del furgón (la misma que ve el mapa web y el apoderado).
+# Esperado: el furgón avanza por las calles, se detiene en cada casa y el servidor recibe posiciones nuevas.
+appId: cl.capstone.rutas
+---
+- launchApp:
+    permissions:
+      location: allow
+- runFlow: _login_conductor.yaml
+- tapOn: "Iniciar ruta"                  # abre la ruta
+- tapOn: "Iniciar ruta"                  # la inicia
+- extendedWaitUntil:
+    visible: "Simulación"
+    timeout: 20000
+- tapOn: "x10"                           # velocidad máxima del simulador
+- takeScreenshot: G1_ruta_iniciada
+
+# --- Primera casa ---
+- tapOn: "Avanzar simulación"            # botón ▶
+# Espera (hasta 3 s) a que el texto cambie a "Avanzando…"; a x10 puede llegar antes, por eso es opcional.
+- extendedWaitUntil:
+    notVisible: "Presiona ▶ para avanzar"
+    timeout: 3000
+    optional: true
+- extendedWaitUntil:
+    visible: "Presiona ▶ para avanzar"   # el simulador se detiene solo al llegar a la casa
+    timeout: 180000
+- takeScreenshot: G2_llego_casa_1
+- runFlow: _marcar_ausente.yaml
+
+# --- Segunda casa ---
+- tapOn: "Avanzar simulación"
+# Espera (hasta 3 s) a que el texto cambie a "Avanzando…"; a x10 puede llegar antes, por eso es opcional.
+- extendedWaitUntil:
+    notVisible: "Presiona ▶ para avanzar"
+    timeout: 3000
+    optional: true
+- extendedWaitUntil:
+    visible: "Presiona ▶ para avanzar"
+    timeout: 180000
+- takeScreenshot: G3_llego_casa_2
+- runFlow: _marcar_ausente.yaml
+
+# --- Fin: nadie subió, así que se puede finalizar sin ir al colegio ---
+- swipe:
+    start: "50%,82%"
+    end: "50%,30%"
+    duration: 700
+- swipe:
+    start: "50%,82%"
+    end: "50%,30%"
+    duration: 700
+- tapOn: "Finalizar ruta"
+- extendedWaitUntil:
+    visible: "Ruta terminada"
+    timeout: 20000
+- takeScreenshot: G4_ruta_terminada
+- tapOn: "Volver al inicio"

@@ -72,3 +72,8 @@ documentos/
 *.rar
 *.zip
 *.7z
+
+# Evidencias de las pruebas de uso (capturas y videos: pesan mucho)
+pruebas_uso/evidencias/
+pruebas_uso/maestro/*.png
+pruebas_uso/k6/resultado_*.json

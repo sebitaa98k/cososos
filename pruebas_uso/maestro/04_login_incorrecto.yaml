@@ -1,0 +1,19 @@
+# Login con contraseña incorrecta: no debe entrar.
+appId: cl.capstone.rutas
+---
+- launchApp
+- runFlow: _cerrar_sesion_si_hay.yaml   # parte siempre desde "elegir usuario"
+- tapOn: "Soy Apoderado"
+- tapOn:
+    point: "50%,40%"      # campo "Correo o Teléfono" (no expone su nombre a Maestro)
+- inputText: "apoderado1@prueba.cl"
+- hideKeyboard
+- tapOn:
+    point: "40%,50%"      # campo "Contraseña"
+- inputText: "contrasena-mala"
+- hideKeyboard
+- tapOn: "Iniciar Sesión"
+# Sigue en el login (no entró) y no aparece la pantalla de inicio.
+- assertVisible: "Iniciar Sesión"
+- assertNotVisible: "Mis hijos"
+- takeScreenshot: 04_login_incorrecto

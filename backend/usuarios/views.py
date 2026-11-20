@@ -118,6 +118,11 @@ class DashboardStatsView(APIView):
                 estado__in=ESTADOS_RUTA_OPERACIONAL,
                 conductor_perfil__isnull=True,
             ).count()
+            # Sin furgón la ruta no se puede iniciar.
+            rutas_sin_furgon = rutas_qs.filter(
+                estado__in=ESTADOS_RUTA_OPERACIONAL,
+                furgon__isnull=True,
+            ).count()
 
             # Sin inspector, nadie puede recibir a los estudiantes de la sede en el colegio.
             sedes_sin_inspector = Sede.objects.filter(colegio_id=colegio_id, activa=True).exclude(
@@ -130,6 +135,7 @@ class DashboardStatsView(APIView):
                 'estudiantes_datos_incompletos': datos_incompletos,
                 'furgones_sin_conductor': furgones_sin_conductor,
                 'rutas_sin_conductor': rutas_sin_conductor,
+                'rutas_sin_furgon': rutas_sin_furgon,
                 'sedes_sin_inspector': sedes_sin_inspector,
             }
 

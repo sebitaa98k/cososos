@@ -695,6 +695,9 @@ class CodigoQREntrega(models.Model):
     )
     expira_en = models.DateTimeField()
     usado_en = models.DateTimeField(null=True, blank=True)
+    # QR fijo del delegado: solo existe y solo sirve con MODO_DEMOSTRACION=True (presentación).
+    # No vence en minutos ni se gasta al usarlo; las reglas de la ruta se siguen aplicando.
+    estatico = models.BooleanField(default=False)
     creado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:

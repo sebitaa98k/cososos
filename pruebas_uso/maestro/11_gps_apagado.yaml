@@ -1,0 +1,15 @@
+# PERMISOS D · GPS del teléfono apagado (con permiso de ubicación dado).
+# El GPS lo apaga correr.ps1 con adb antes de la prueba y lo vuelve a encender después.
+# Esperado: aviso fijo "No se puede obtener tu ubicación: revisa que el GPS del teléfono esté encendido".
+appId: cl.capstone.rutas
+---
+- launchApp:
+    permissions:
+      location: allow
+- runFlow: _login_conductor.yaml
+- tapOn: "Iniciar ruta"              # abre la ruta en curso
+- extendedWaitUntil:
+    visible: "No se puede obtener tu ubicación.*"
+    timeout: 30000                   # el teléfono tarda en darse cuenta de que no hay GPS
+- assertVisible: "RUTA ACTIVA"
+- takeScreenshot: D_gps_apagado

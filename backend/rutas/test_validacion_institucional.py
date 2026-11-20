@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase, APIClient
 
@@ -19,6 +20,8 @@ from usuarios.models import (
 )
 
 
+# Modo normal: el QR del inspector es de un solo uso (el QR fijo de demostración se prueba en test_qr_demo.py).
+@override_settings(MODO_DEMOSTRACION=False)
 class ValidacionInstitucionalAbordajeTests(APITestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio Institucional')

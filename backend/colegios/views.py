@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from usuarios.models import Colegio, Sede, Usuario
+from usuarios.models import Colegio, RutHabilitado, Sede, Usuario
 from usuarios.permissions import IsAdministrador, IsAdminPlataforma, colegio_administrado, es_admin_colegio, es_admin_plataforma
 from autenticacion.serializers import UsuarioResponseSerializer
 from colegios.serializers import ColegioSerializer, SedeSerializer
@@ -90,7 +90,13 @@ class ColegioListCreateView(APIView):
         elif request.user.rol == 'apoderado':
             # Solo el colegio en que se validó su RUT.
             perfil = getattr(request.user, 'perfil_apoderado', None)
-            colegios = Colegio.objects.filter(activo=True, id=perfil.colegio_id if perfil else None)
+            ids_autorizados = RutHabilitado.objects.filter(
+                activo=True, apoderado=perfil,
+            ).values_list('colegio_id', flat=True) if perfil else []
+            ids = set(ids_autorizados)
+            if perfil and perfil.colegio_id:
+                ids.add(perfil.colegio_id)
+            colegios = Colegio.objects.filter(activo=True, id__in=ids).order_by('nombre')
         elif request.user.rol in ['conductor', 'delegado']:
             colegios = Colegio.objects.filter(activo=True).order_by('nombre')
         else:

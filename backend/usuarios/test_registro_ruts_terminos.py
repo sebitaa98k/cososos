@@ -161,6 +161,53 @@ class AdministracionRutsTests(BaseRegistro):
         self.assertEqual(respuesta.data['repetidos'], ['11111111-1'])
         self.assertEqual(respuesta.data['formato_invalido'], ['abc'])
 
+    def test_otro_colegio_vincula_una_cuenta_existente_por_rut(self):
+        usuario, perfil = self.crear_apoderado(
+            rut='12345678-5', terminos_version_aceptada=VERSION_VIGENTE,
+        )
+        self.autenticar(self.admin_otro)
+
+        respuesta = self.client.post(self.url, {'ruts': '12345678-5'}, format='json')
+
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        self.assertEqual(respuesta.data['cuentas_vinculadas'], 1)
+        entrada = RutHabilitado.objects.get(colegio=self.otro_colegio, rut='12345678-5')
+        self.assertEqual(entrada.apoderado, perfil)
+        self.assertIsNotNone(entrada.usado_en)
+        self.assertEqual(Usuario.objects.filter(rol='apoderado').count(), 1)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.colegio, self.colegio)
+
+    def test_apoderado_ve_colegio_principal_y_colegio_adicional(self):
+        usuario, perfil = self.crear_apoderado(
+            rut='12345678-5', terminos_version_aceptada=VERSION_VIGENTE,
+        )
+        RutHabilitado.objects.create(
+            colegio=self.otro_colegio, rut=perfil.rut, apoderado=perfil,
+        )
+        self.autenticar(usuario)
+
+        respuesta = self.client.get('/api/colegios/')
+
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertEqual(
+            {item['id'] for item in respuesta.data},
+            {self.colegio.id, self.otro_colegio.id},
+        )
+
+    def test_apoderado_no_puede_usar_un_colegio_no_autorizado(self):
+        usuario, _ = self.crear_apoderado(rut='12345678-5')
+        tercer_colegio = Colegio.objects.create(nombre='Colegio C')
+        self.autenticar(usuario)
+
+        respuesta = self.client.post('/api/estudiantes/', {
+            'nombre': 'Luz', 'apellido': 'Pérez', 'rut': '22222222-2',
+            'colegio_id': tercer_colegio.id,
+        }, format='json')
+
+        self.assertEqual(respuesta.status_code, 403, respuesta.data)
+        self.assertFalse(Estudiante.objects.filter(apoderado__usuario=usuario).exists())
+
     def test_admin_solo_ve_y_borra_los_de_su_colegio(self):
         ajeno = self.habilitar(rut='11111111-1', colegio=self.otro_colegio)
         propio = self.habilitar(rut='22222222-2')

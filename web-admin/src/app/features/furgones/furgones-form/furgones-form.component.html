@@ -34,21 +34,20 @@
     </div>
 
     <div class="rs-form-field">
-      <label class="rs-label" for="conductorAsignado">Conductor Asignado</label>
-      <select class="rs-select" id="conductorAsignado" formControlName="conductorAsignado" [disabled]="cargandoConductores()">
-        <option value="">{{ cargandoConductores() ? 'Cargando conductores...' : '-- Seleccionar conductor --' }}</option>
-        @for (conductor of conductores(); track conductor.id) {
-          <option [value]="nombreConductor(conductor)">
-            {{ nombreConductor(conductor) }}{{ conductor.colegio_nombre ? ' · ' + conductor.colegio_nombre : '' }}
-          </option>
+      <label class="rs-label" for="sede">Sede *</label>
+      <select class="rs-select" id="sede" formControlName="sede">
+        <option [ngValue]="null">{{ cargandoSedes() ? 'Cargando sedes...' : '-- Seleccionar sede --' }}</option>
+        @for (sede of sedes(); track sede.id) {
+          <option [ngValue]="sede.id">{{ sede.nombre }}</option>
         }
       </select>
-      @if (!cargandoConductores() && conductores().length === 0) {
-        <span class="rs-field-error">No hay conductores creados para el colegio seleccionado.</span>
+      @if (!cargandoSedes() && sedes().length === 0) {
+        <span class="rs-field-error">El colegio no tiene sedes activas. Crea una sede antes de registrar furgones.</span>
       }
-      @if (furgonForm.get('conductorAsignado')?.invalid && furgonForm.get('conductorAsignado')?.touched) {
-        <span class="rs-field-error">El conductor asignado es obligatorio</span>
+      @if (furgonForm.get('sede')?.invalid && furgonForm.get('sede')?.touched) {
+        <span class="rs-field-error">La sede es obligatoria</span>
       }
+      <small class="rs-help">El conductor se asigna al crear o editar una ruta, eligiendo este furgón.</small>
     </div>
 
     <div class="rs-form-field">
@@ -62,7 +61,7 @@
 
     <div class="form-actions">
       <button type="button" class="btn-secondary rs-btn rs-btn--secondary" (click)="cancelar()">Cancelar</button>
-      <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="guardando() || cargandoConductores()">
+      <button type="submit" class="btn-primary rs-btn rs-btn--primary" [disabled]="guardando() || cargandoSedes()">
         {{ guardando() ? 'Guardando...' : (isEditMode() ? 'Actualizar' : 'Guardar') }}
       </button>
     </div>

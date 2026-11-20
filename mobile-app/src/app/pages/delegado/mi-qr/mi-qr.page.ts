@@ -64,6 +64,8 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
   expiracionTs: number = 0;
   tiempoRestanteTexto: string = '05:00';
   esValido: boolean = true;
+  /** QR fijo de demostración (solo con MODO_DEMOSTRACION en el servidor): no vence ni se gasta. */
+  qrFijo = false;
   private timerInterval: any = null;
 
   constructor(
@@ -136,7 +138,7 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
 
   regenerarQR() {
     this.generarQR();
-    this.mostrarToast('Código QR actualizado por 5 minutos', 'success');
+    this.mostrarToast(this.qrFijo ? 'Código QR de demostración' : 'Código QR actualizado por 5 minutos', 'success');
   }
 
   async generarQR() {
@@ -147,6 +149,7 @@ export class MiQrDelegadoPage implements OnInit, OnDestroy {
       this.timestampHash = Date.now();
       this.expiracionTs = respuesta.valido_hasta;
       this.esValido = true;
+      this.qrFijo = !!respuesta.estatico;
       this.qrPayload = respuesta.qr_payload;
       const svgMarkup = await QRCode.toString(this.qrPayload, {
         type: 'svg', margin: 2, color: { dark: '#3f7d73', light: '#ffffff' }

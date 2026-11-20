@@ -8,6 +8,8 @@ from firebase_admin import messaging
 from .models import PerfilApoderado, Estudiante, Notificacion, FCMToken
 
 logger = logging.getLogger(__name__)
+# Canal de Android que crea la app con importancia alta (ver push-notification.service.ts).
+CANAL_ANDROID_AVISOS = 'avisos_rutas'
 
 
 def obtener_firebase_app():
@@ -199,6 +201,12 @@ def despachar_fcm_push(
                 'tipo': tipo,
                 'click_action': 'FLUTTER_NOTIFICATION_CLICK'
             },
+            # Prioridad alta y canal "avisos_rutas" (lo crea la app con importancia alta):
+            # el aviso aparece flotando arriba de la pantalla aunque la app esté cerrada.
+            android=messaging.AndroidConfig(
+                priority='high',
+                notification=messaging.AndroidNotification(channel_id=CANAL_ANDROID_AVISOS),
+            ),
             token=token_obj.token,
         )
         messaging.send(message, app=firebase_app)

@@ -1,0 +1,24 @@
+# Subflujo: inicia sesión como apoderado1 (Claudia Morales, mamá de Tomás) solo si hace falta.
+appId: cl.capstone.rutas
+---
+- runFlow:
+    when:
+      visible: "Soy Apoderado"
+    commands:
+      - tapOn: "Soy Apoderado"
+- runFlow:
+    when:
+      visible: "Iniciar Sesión"
+    commands:
+      - tapOn:
+          point: "50%,40%"      # campo "Correo o Teléfono"
+      - inputText: "apoderado1@prueba.cl"
+      - hideKeyboard
+      - tapOn:
+          point: "40%,50%"      # campo "Contraseña"
+      - inputText: "Prueba1234"
+      - hideKeyboard
+      - tapOn: "Iniciar Sesión"
+- extendedWaitUntil:
+    visible: "Mis hijos"
+    timeout: 15000

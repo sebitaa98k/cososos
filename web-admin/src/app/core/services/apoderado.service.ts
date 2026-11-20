@@ -56,6 +56,7 @@ export interface RutHabilitado {
 export interface ResultadoCargaRuts {
   message: string;
   agregados: number;
+  cuentas_vinculadas: number;
   repetidos: string[];
   formato_invalido: string[];
 }

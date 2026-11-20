@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from usuarios.models import Estudiante, PerfilDelegado, Usuario
+from usuarios.models import Estudiante, PerfilDelegado, RutHabilitado, Usuario
 from usuarios.permissions import IsAdministrador
 from estudiantes.serializers import EstudianteSerializer, EstudianteUpdateSerializer
 from usuarios.view_common import get_colegio_id_for_request
@@ -199,14 +199,28 @@ class EstudianteListCreateView(APIView):
             }, status=status.HTTP_403_FORBIDDEN)
 
         # El colegio lo define la cuenta del apoderado, validada al registrarse.
-        colegio_del_apoderado = request.user.perfil_apoderado.colegio_id
-        if not colegio_del_apoderado:
+        perfil_apoderado = request.user.perfil_apoderado
+        colegio_principal_id = perfil_apoderado.colegio_id
+        colegio_solicitado = request.data.get('colegio_id') or request.data.get('colegio')
+        try:
+            colegio_solicitado = int(colegio_solicitado) if colegio_solicitado else colegio_principal_id
+        except (TypeError, ValueError):
+            colegio_solicitado = None
+        if not colegio_solicitado:
             return Response({
                 'message': 'Tu cuenta no está vinculada a un colegio. Contacta al establecimiento.',
                 'errors': {'colegio': ['Tu cuenta no está vinculada a un colegio.']},
             }, status=status.HTTP_400_BAD_REQUEST)
+        autorizado = colegio_solicitado == colegio_principal_id or RutHabilitado.objects.filter(
+            colegio_id=colegio_solicitado, apoderado=perfil_apoderado, activo=True,
+        ).exists()
+        if not autorizado:
+            return Response({
+                'message': 'No estás autorizado para registrar estudiantes en este colegio.',
+                'errors': {'colegio': ['El colegio seleccionado no está autorizado para tu cuenta.']},
+            }, status=status.HTTP_403_FORBIDDEN)
         data = request.data.copy()
-        data['colegio'] = colegio_del_apoderado
+        data['colegio'] = colegio_solicitado
 
         selected_sede = data.get('sede') or data.get('sede_id')
         if selected_sede:

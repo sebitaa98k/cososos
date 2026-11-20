@@ -176,6 +176,11 @@ export class RutaActivaPage implements OnDestroy {
   rutaIniciada = false;
   iniciandoRuta = false;
   finalizandoRuta = false;
+  /**
+   * Aviso fijo cuando el teléfono no entrega la ubicación (permiso denegado o GPS apagado).
+   * Antes era un mensaje flotante de 2 segundos que el conductor podía no ver (prueba de uso PERM-A).
+   */
+  avisoUbicacion: string | null = null;
   avisandoLlegada = false;
   marcandoAusente = false;
   iniciandoReparto = false;
@@ -998,6 +1003,7 @@ export class RutaActivaPage implements OnDestroy {
     this.gpsWatchId = navigator.geolocation.watchPosition(
       posicion => {
         if (this.simulacionDisponible) return;
+        this.avisoUbicacion = null;
         this.ultimaPosicionGps = {
           latitud: posicion.coords.latitude,
           longitud: posicion.coords.longitude,
@@ -1009,7 +1015,12 @@ export class RutaActivaPage implements OnDestroy {
       },
       error => {
         console.error('No se pudo leer la ubicación GPS:', error);
-        this.lanzarToast('Activa el permiso de ubicación para compartir el recorrido.', 'warning');
+        // En el simulador la posición la entrega la app: no hace falta el GPS.
+        if (this.simulacionDisponible) return;
+        this.avisoUbicacion = error?.code === 1
+          ? 'Ubicación desactivada: el apoderado no ve el furgón. Actívala en Ajustes > Aplicaciones > Rutas Seguras > Permisos > Ubicación.'
+          : 'No se puede obtener tu ubicación: revisa que el GPS del teléfono esté encendido.';
+        this.cdr.markForCheck();
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );

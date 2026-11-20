@@ -1,0 +1,18 @@
+# PERMISOS B · Ubicación permitida con la ruta en curso.
+# Esperado: no aparece el aviso y el mapa muestra la posición. Revisa además el mapa en el panel web.
+appId: cl.capstone.rutas
+---
+- launchApp:
+    permissions:
+      location: allow
+- runFlow: _login_conductor.yaml
+- tapOn: "Iniciar ruta"              # abre la ruta (ya iniciada en la prueba A)
+# Si el teléfono pregunta por la ubicación, se responde "Mientras se usa la app".
+- tapOn:
+    text: "Mientras se usa la app|Mientras usas la app|Al usar la app|Solo mientras se usa la app|While using the app"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Ubicación desactivada.*"
+    timeout: 20000
+- assertNotVisible: "El mapa se mostrará al iniciar la ruta"
+- takeScreenshot: B_ubicacion_permitida

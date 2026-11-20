@@ -305,6 +305,38 @@
             </div>
           }
 
+          <!-- 🟡 ALERTA AMARILLA: Rutas sin furgón (no se pueden iniciar) -->
+          @if ((alertas()!.rutas_sin_furgon || 0) > 0) {
+            <div
+              class="alert-card warning clickable"
+              [routerLink]="['/rutas']"
+              title="Asignar furgón a las rutas"
+            >
+              <div class="alert-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="15" rx="3"></rect>
+                  <path d="M7 19v2"></path>
+                  <path d="M17 19v2"></path>
+                  <path d="M3 11h18"></path>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <span class="alert-card-title">Rutas sin furgón</span>
+                <span class="alert-card-desc">
+                  <strong>{{ alertas()!.rutas_sin_furgon }}</strong>
+                  {{ alertas()!.rutas_sin_furgon === 1 ? 'ruta no tiene' : 'rutas no tienen' }} furgón: no se pueden iniciar.
+                </span>
+              </div>
+              <div class="alert-action">
+                <span>Revisar</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+              </div>
+            </div>
+          }
+
           <!-- 🟡 ALERTA AMARILLA: Rutas sin conductor -->
           @if (alertas()!.rutas_sin_conductor > 0) {
             <div

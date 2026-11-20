@@ -1,0 +1,34 @@
+# Subflujo: si la app quedó con una sesión abierta (de otra prueba), la cierra.
+# Así cada prueba de login parte desde la pantalla de elegir usuario o de login.
+appId: cl.capstone.rutas
+---
+# Si quedó en otra pantalla (por ejemplo, la ruta), vuelve a la de inicio.
+- runFlow:
+    when:
+      visible: "RUTA ACTIVA"
+    commands:
+      - tapOn: "Inicio"
+# Apoderado y conductor: pestaña "Perfil" de la barra inferior.
+- runFlow:
+    when:
+      visible: "Perfil"
+    commands:
+      - tapOn: "Perfil"
+      - scrollUntilVisible:
+          element: "Cerrar Sesión"
+      - tapOn: "Cerrar Sesión"
+# Delegado: botón "Mi perfil".
+- runFlow:
+    when:
+      visible: "Mi perfil"
+    commands:
+      - tapOn: "Mi perfil"
+      - scrollUntilVisible:
+          element: "Cerrar Sesión"
+      - tapOn: "Cerrar Sesión"
+# Desde el login, vuelve a la pantalla de elegir usuario.
+- runFlow:
+    when:
+      visible: "Iniciar Sesión"
+    commands:
+      - tapOn: "Volver a elegir usuario"

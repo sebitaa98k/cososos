@@ -30,7 +30,8 @@
           <th>Patente</th>
           <th>Marca / Modelo</th>
           <th>Capacidad</th>
-          <th>Conductor Asignado</th>
+          <th>Conductor (según sus rutas)</th>
+          <th>Sede</th>
           <th>Estado</th>
           <th>Acciones</th>
         </tr>
@@ -41,7 +42,8 @@
           <td class="font-bold">{{ furgon.patente }}</td>
           <td>{{ furgon.marcaModelo }}</td>
           <td>{{ furgon.capacidad }} asientos</td>
-          <td>{{ furgon.conductorAsignado }}</td>
+          <td>{{ furgon.conductor }}</td>
+          <td>{{ furgon.sede_nombre || '—' }}</td>
           <td>
             <span class="status-badge rs-badge rs-badge--compact" [class]="furgon.estado + (furgon.estado === 'disponible' ? ' rs-badge--info' : '')">
               {{ furgon.estado === 'en_ruta' ? 'En Ruta' : (furgon.estado === 'disponible' ? 'Disponible' : 'Mantenimiento') }}

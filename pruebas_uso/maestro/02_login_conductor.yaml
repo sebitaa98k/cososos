@@ -1,0 +1,24 @@
+# Inicio y cierre de sesión del conductor.
+appId: cl.capstone.rutas
+---
+- launchApp
+- runFlow: _cerrar_sesion_si_hay.yaml   # parte siempre desde "elegir usuario"
+- tapOn: "Soy Conductor"
+- tapOn:
+    point: "50%,40%"      # campo "Correo o Teléfono" (no expone su nombre a Maestro)
+- inputText: "conductor1@prueba.cl"
+- hideKeyboard
+- tapOn:
+    point: "40%,50%"      # campo "Contraseña"
+- inputText: "Prueba1234"
+- hideKeyboard
+- tapOn: "Iniciar Sesión"
+- assertVisible: "CONDUCTOR"
+- takeScreenshot: 02_login_conductor_ok
+# Cierre de sesión: pestaña "Perfil" → "Cerrar Sesión" (si el nombre cambia, revísalo con `maestro studio`)
+- tapOn: "Perfil"
+- scrollUntilVisible:
+    element: "Cerrar Sesión"
+- tapOn: "Cerrar Sesión"
+- assertVisible: "Iniciar Sesión"     # al cerrar sesión vuelve a la pantalla de login
+- takeScreenshot: 02_logout_conductor_ok

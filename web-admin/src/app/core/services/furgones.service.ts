@@ -9,8 +9,8 @@ export interface Furgon {
   marcaModelo?: string;
   marca_modelo?: string;
   capacidad: number;
-  conductorAsignado?: string;
-  conductor_asignado?: string;
+  /** Conductor real, sacado de las rutas del furgón (no se edita aquí). */
+  conductor?: string | null;
   estado: 'disponible' | 'en_ruta' | 'mantenimiento';
   colegio?: number;
   colegio_nombre?: string;
@@ -51,7 +51,6 @@ export class FurgonesService {
       patente: furgon.patente,
       marca_modelo: furgon.marcaModelo || furgon.marca_modelo || '',
       capacidad: furgon.capacidad,
-      conductor_asignado: furgon.conductorAsignado || furgon.conductor_asignado || '',
       estado: furgon.estado
     };
     if (furgon.colegio !== undefined) payload['colegio'] = furgon.colegio;

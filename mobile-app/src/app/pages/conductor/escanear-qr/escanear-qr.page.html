@@ -61,11 +61,12 @@
 
         <div class="viewfinder-header">
 
-          <div class="badge-live">
+          <!-- Sin cámara no se muestra "activo": el conductor debe saber que no está escaneando. -->
+          <div class="badge-live" [class.sin-camara]="!!errorCamara">
 
             <span class="dot-blinking"></span>
 
-            <span>ESCANER ACTIVO</span>
+            <span>{{ errorCamara ? 'CÁMARA NO DISPONIBLE' : 'ESCÁNER ACTIVO' }}</span>
 
           </div>
 
@@ -104,10 +105,13 @@
           }
 
           <!-- Video Stream HTML5 -->
-          <video #videoElement playsinline autoplay muted class="video-preview"></video>
+          <!-- Sin cámara se oculta el video vacío (Android muestra un ▶ que parece un botón). -->
+          <video #videoElement playsinline autoplay muted class="video-preview" [hidden]="!!errorCamara"></video>
 
           <!-- Laser Scan Beam Animation -->
+          @if (!errorCamara) {
           <div class="scan-beam"></div>
+          }
 
           <!-- Scanning Target Grid -->
           <div class="scan-corners">
@@ -132,7 +136,7 @@
 
         @if (errorCamara) {
 
-          <div class="camera-fallback-msg">
+          <div class="camera-fallback-msg" role="alert">
 
             <ion-icon name="alert-circle-outline"></ion-icon>
 

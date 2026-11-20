@@ -140,7 +140,8 @@ export class AgregarHijoPage implements OnInit {
       next: (data) => {
         this.colegiosList = data || [];
         this.cargandoColegios = false;
-        // El colegio es el de la cuenta del apoderado: queda elegido y sin poder cambiarse.
+        // Con uno se elige automáticamente; con varios, el apoderado selecciona
+        // el colegio que lo autorizó presencialmente.
         if (this.colegiosList.length === 1) {
           this.onColegioChange(new CustomEvent('ionChange', {
             detail: { value: this.colegiosList[0].id }

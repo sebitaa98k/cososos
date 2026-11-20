@@ -137,8 +137,8 @@ export class AuthService {
   generarQREntrega(
     estudianteId?: number,
     proposito: 'abordaje' | 'entrega' = 'entrega'
-  ): Observable<{ qr_payload: string; valido_hasta: number }> {
-    return this.http.post<{ qr_payload: string; valido_hasta: number }>(
+  ): Observable<{ qr_payload: string; valido_hasta: number; estatico?: boolean }> {
+    return this.http.post<{ qr_payload: string; valido_hasta: number; estatico?: boolean }>(
       `${this.apiUrl}/rutas/generar-qr-entrega/`,
       { ...(estudianteId ? { estudiante_id: estudianteId } : {}), proposito },
       { headers: this.getAuthHeaders() }

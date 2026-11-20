@@ -1,22 +1,33 @@
 """Furgones."""
 from rest_framework import serializers
 
-from usuarios.models import Furgon
+from usuarios.models import Furgon, Ruta
 
 
 class FurgonSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
     sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
+    # El conductor sale de las rutas: es la única forma de asignar un furgón.
+    conductor = serializers.SerializerMethodField()
 
     class Meta:
         model = Furgon
         fields = [
             'id', 'patente', 'marca_modelo', 'capacidad',
-            'conductor_asignado', 'estado', 'colegio', 'colegio_nombre',
+            'conductor', 'estado', 'colegio', 'colegio_nombre',
             'sede', 'sede_nombre', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
 
+
+    def get_conductor(self, obj):
+        ruta = Ruta.objects.filter(furgon=obj).exclude(conductor_perfil__isnull=True).select_related(
+            'conductor_perfil__usuario',
+        ).first()
+        if not ruta:
+            return None
+        usuario = ruta.conductor_perfil.usuario
+        return usuario.get_full_name() or usuario.email
 
     def validate_patente(self, value):
         patente = value.strip().upper()
@@ -39,6 +50,8 @@ class FurgonSerializer(serializers.ModelSerializer):
         instance = self.instance
         colegio = attrs.get('colegio', getattr(instance, 'colegio', None))
         sede = attrs.get('sede', getattr(instance, 'sede', None))
+        if not sede:
+            raise serializers.ValidationError({'sede': 'Selecciona la sede del furgón.'})
         if sede and colegio and sede.colegio_id != colegio.id:
             raise serializers.ValidationError({
                 'sede': 'La sede debe pertenecer al mismo colegio del furgon.'

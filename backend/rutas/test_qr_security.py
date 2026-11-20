@@ -3,7 +3,7 @@ from datetime import date
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -23,6 +23,7 @@ from usuarios.models import (
 )
 
 
+@override_settings(MODO_DEMOSTRACION=False)
 class QRAbordajeSecurityTests(TestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio QR Abordaje')
@@ -167,6 +168,8 @@ class QRAbordajeSecurityTests(TestCase):
         ).count(), 1)
 
 
+# Modo normal: los QR son de un solo uso (el QR fijo de demostración se prueba en test_qr_demo.py).
+@override_settings(MODO_DEMOSTRACION=False)
 class QREntregaSecurityTests(TestCase):
     def setUp(self):
         self.colegio = Colegio.objects.create(nombre='Colegio QR')

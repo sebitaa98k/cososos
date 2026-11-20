@@ -11,7 +11,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from usuarios.models import FCMToken, RutHabilitado
+from usuarios.models import FCMToken, PerfilApoderado, RutHabilitado
 from usuarios.permissions import IsAdministrador, colegio_administrado
 from usuarios.rut import formatear_rut, rut_valido
 from usuarios.view_common import get_colegio_id_for_request
@@ -107,9 +107,24 @@ class RutsHabilitadosView(APIView):
         RutHabilitado.objects.bulk_create(
             [RutHabilitado(colegio=colegio, rut=rut, creado_por=request.user) for rut in nuevos]
         )
+        perfiles_por_rut = {
+            perfil.rut: perfil
+            for perfil in PerfilApoderado.objects.filter(rut__in=candidatos)
+        }
+        vinculados = 0
+        for entrada in RutHabilitado.objects.filter(
+            colegio=colegio, rut__in=candidatos, activo=True, apoderado__isnull=True,
+        ):
+            perfil = perfiles_por_rut.get(entrada.rut)
+            if perfil:
+                entrada.apoderado = perfil
+                entrada.usado_en = timezone.now()
+                entrada.save(update_fields=['apoderado', 'usado_en'])
+                vinculados += 1
         return Response({
             'message': f'RUT agregados: {len(nuevos) + len(reactivados)}.',
             'agregados': len(nuevos) + len(reactivados),
+            'cuentas_vinculadas': vinculados,
             'repetidos': sorted(existentes),
             'formato_invalido': formato_invalido,
         }, status=201)

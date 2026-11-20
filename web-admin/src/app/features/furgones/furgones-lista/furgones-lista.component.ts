@@ -36,7 +36,7 @@ export class FurgonesListaComponent implements OnInit {
         const mapped = data.map(item => ({
           ...item,
           marcaModelo: item.marcaModelo || item.marca_modelo || '',
-          conductorAsignado: item.conductorAsignado || item.conductor_asignado || 'Sin asignar'
+          conductor: item.conductor || 'Sin rutas asignadas'
         }));
         this.furgones.set(mapped);
         this.cargando.set(false);

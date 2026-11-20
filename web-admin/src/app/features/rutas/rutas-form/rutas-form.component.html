@@ -37,7 +37,7 @@
         <div class="rs-form-field">
           <label class="rs-label" for="conductor">Conductor</label>
           <select class="rs-select" id="conductor" formControlName="conductor_id">
-            <option [ngValue]="null">Seleccionar conductor</option>
+            <option [ngValue]="null">Sin conductor por ahora</option>
             @for (conductor of conductoresDisponibles(); track conductor.id) {
               <option [ngValue]="conductor.perfil_id">{{ conductor.nombre_completo || conductor.email }}</option>
             }
@@ -46,12 +46,18 @@
         <div class="rs-form-field">
           <label class="rs-label" for="furgon">Furgón</label>
           <select class="rs-select" id="furgon" formControlName="furgon">
-            <option [ngValue]="null">Seleccionar furgón</option>
+            <option [ngValue]="null">Sin furgón por ahora</option>
             @for (furgon of furgonesDisponibles(); track furgon.id) {
-              <option [ngValue]="furgon.id">{{ furgon.patente }} · {{ furgon.capacidad }} cupos</option>
+              <option [ngValue]="furgon.id">{{ furgon.patente }} · {{ furgon.capacidad }} cupos{{ furgon.conductor ? ' · ' + furgon.conductor : '' }}</option>
             }
           </select>
         </div>
+        @if (!rutaForm.value.conductor_id || !rutaForm.value.furgon) {
+          <p class="rs-help full-width">
+            Puedes guardar la ruta sin conductor o sin furgón (por ejemplo, para intercambiar furgones),
+            pero no se podrá iniciar hasta tener ambos. Un furgón solo puede tener un conductor.
+          </p>
+        }
         <div class="rs-form-field full-width">
           <label class="rs-label" id="estudiantes-label">Estudiantes asignados</label>
           <div class="students-selector" role="group" aria-labelledby="estudiantes-label">

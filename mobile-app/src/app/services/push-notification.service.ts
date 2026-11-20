@@ -13,6 +13,13 @@ import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
 /** Bandeja de avisos de cada rol; el conductor ve los suyos en su ruta activa. */
+/**
+ * Canal de Android con importancia alta: así el aviso baja desde arriba de la pantalla
+ * (heads-up) en vez de quedar solo en la barra. El servidor envía los push a este canal
+ * y AndroidManifest.xml lo declara como canal por defecto.
+ */
+export const CANAL_AVISOS = 'avisos_rutas';
+
 export function rutaNotificaciones(rol?: string | null): string {
   if (rol === 'delegado') return '/delegado/notificaciones';
   if (rol === 'conductor') return '/conductor/ruta-activa';
@@ -74,10 +81,28 @@ export class PushNotificationService {
         return;
       }
 
+      await this.crearCanalAvisos();
       await this.pushNotifications.register();
       this.inicializado = true;
     } catch (error) {
       console.error('[PushNotificationService] Error inicializando Push Notifications:', error);
+    }
+  }
+
+  private async crearCanalAvisos(): Promise<void> {
+    if (this.capacitor.getPlatform() !== 'android') return;
+    try {
+      // Si el canal ya existe, Android conserva su configuración (no se puede bajar ni subir después).
+      await this.pushNotifications.createChannel({
+        id: CANAL_AVISOS,
+        name: 'Avisos de Rutas Seguras',
+        description: 'Subidas, llegadas, ausencias y emergencias de tus estudiantes',
+        importance: 5,
+        visibility: 1,
+        vibration: true,
+      });
+    } catch (error) {
+      console.warn('[PushNotificationService] No se pudo crear el canal de avisos:', error);
     }
   }
 

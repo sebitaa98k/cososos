@@ -43,8 +43,9 @@ export class RutasFormComponent implements OnInit {
       nombre: ['', Validators.required],
       colegio: [null, Validators.required],
       sede: [null, Validators.required],
-      conductor_id: [null, Validators.required],
-      furgon: [null, Validators.required],
+      // Pueden quedar en blanco (por ejemplo, para intercambiar furgones); sin ellos la ruta no se puede iniciar.
+      conductor_id: [null],
+      furgon: [null],
       estudiantes: [[]],
       sentido: ['hacia_colegio', Validators.required],
       hora_programada: [null, Validators.required],

@@ -1,0 +1,7 @@
+# Subflujo (conductor): abre el menú lateral desde el borde izquierdo y entra a "Escanear QR".
+appId: cl.capstone.rutas
+---
+- swipe:
+    start: "2%,50%"
+    end: "80%,50%"
+- tapOn: "Escanear QR"

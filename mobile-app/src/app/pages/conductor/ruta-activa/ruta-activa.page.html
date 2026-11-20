@@ -62,6 +62,14 @@
 
     </div>
 
+    <!-- Aviso fijo mientras el teléfono no entregue la ubicación (permiso denegado o GPS apagado). -->
+    @if (rutaIniciada && avisoUbicacion) {
+      <div class="aviso-ubicacion" role="alert">
+        <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+        <span>{{ avisoUbicacion }}</span>
+      </div>
+    }
+
 
     <!-- =================================
          MAPA REAL (solo después de iniciar)

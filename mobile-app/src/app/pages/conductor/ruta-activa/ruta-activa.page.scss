@@ -1186,3 +1186,25 @@
     bottom: 26px;
   }
 }
+
+/* Aviso fijo cuando falta la ubicación (antes era un mensaje flotante que se perdía). */
+.aviso-ubicacion {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 1.3rem;
+    margin-top: 1px;
+  }
+}

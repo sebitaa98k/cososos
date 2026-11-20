@@ -46,6 +46,18 @@ class NotificacionesFCMTests(APITestCase):
         enviar.assert_called_once()
         self.assertEqual(enviar.call_args.args[0].token, 'token-activo')
 
+    @patch('usuarios.push_service.messaging.send')
+    @patch('usuarios.push_service.obtener_firebase_app', return_value=object())
+    def test_push_va_al_canal_de_avisos_con_prioridad_alta(self, _firebase_app, enviar):
+        # Canal de importancia alta en la app: el aviso aparece flotando (heads-up), no solo en la barra.
+        FCMToken.objects.create(usuario=self.usuario, token='token-activo')
+
+        self.crear_notificacion()
+
+        android = enviar.call_args.args[0].android
+        self.assertEqual(android.priority, 'high')
+        self.assertEqual(android.notification.channel_id, 'avisos_rutas')
+
     @patch('usuarios.push_service.messaging.send', side_effect=RuntimeError('FCM no disponible'))
     @patch('usuarios.push_service.obtener_firebase_app', return_value=object())
     def test_fallo_firebase_conserva_notificacion(self, _firebase_app, _enviar):

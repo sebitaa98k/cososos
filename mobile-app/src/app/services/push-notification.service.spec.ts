@@ -20,6 +20,7 @@ describe('PushNotificationService', () => {
     pushMock = {
       checkPermissions: jasmine.createSpy('checkPermissions').and.resolveTo({ receive: 'prompt' }),
       requestPermissions: jasmine.createSpy('requestPermissions').and.resolveTo({ receive: 'granted' }),
+      createChannel: jasmine.createSpy('createChannel').and.callFake(async () => { orden.push('createChannel'); }),
       register: jasmine.createSpy('register').and.callFake(async () => { orden.push('register'); }),
       addListener: jasmine.createSpy('addListener').and.callFake(
         async (evento: string, callback: (value: any) => void) => {
@@ -56,6 +57,13 @@ describe('PushNotificationService', () => {
     expect(pushMock.requestPermissions).toHaveBeenCalled();
     expect(orden.filter(item => item.startsWith('listener:')).length).toBe(4);
     expect(orden.indexOf('listener:registration')).toBeLessThan(orden.indexOf('register'));
+  });
+
+  it('crea el canal de avisos de importancia alta antes de register (aviso flotante)', async () => {
+    await service.inicializarPushNotifications();
+
+    expect(pushMock.createChannel).toHaveBeenCalledWith(jasmine.objectContaining({ id: 'avisos_rutas', importance: 5 }));
+    expect(orden.indexOf('createChannel')).toBeLessThan(orden.indexOf('register'));
   });
 
   it('es idempotente y no duplica listeners ni registros', async () => {

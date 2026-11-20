@@ -352,7 +352,11 @@ class RutaIniciarView(APIView):
         if ruta.estado == 'inactiva':
             return Response({'message': 'No se puede iniciar una ruta inactiva.'}, status=status.HTTP_400_BAD_REQUEST)
         if not ruta.conductor_perfil_id or not ruta.furgon_id:
-            return Response({'message': 'La ruta debe tener conductor y furgón asignados.'}, status=status.HTTP_400_BAD_REQUEST)
+            falta = 'furgón' if ruta.conductor_perfil_id else 'conductor'
+            return Response(
+                {'message': f'Esta ruta no tiene {falta} asignado. Pide al colegio que se lo asigne para poder iniciarla.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         establecimiento = ruta.sede if ruta.sede_id else ruta.colegio
         if (establecimiento is None
                 or establecimiento.latitud is None

@@ -1,0 +1,34 @@
+# PERMISOS C (parte 2) · Marcar "No se presentó" sin permiso de ubicación.
+# Esperado: la acción se permite (regla de los 100 m, opción A) y en Auditoría queda "Sin ubicación verificada".
+# Marca como ausente al estudiante de la parada actual (en los datos de prueba, Tomás).
+appId: cl.capstone.rutas
+---
+- launchApp:
+    permissions:
+      location: deny
+- runFlow: _login_conductor.yaml
+- tapOn: "Iniciar ruta"              # abre la ruta en curso
+- tapOn:
+    text: "No permitir|No permitir nunca|Don.t allow|Deny|Rechazar"
+    optional: true
+# Baja la página deslizando desde abajo: si se desliza desde el centro, se mueve el mapa y no la página.
+- swipe:
+    start: "50%,82%"
+    end: "50%,30%"
+    duration: 700
+- swipe:
+    start: "50%,82%"
+    end: "50%,30%"
+    duration: 700
+- takeScreenshot: C2_antes_de_marcar
+- tapOn: "No se presentó"
+# La app pide confirmar: "¿Tomás ... no se presentó? Se avisará a su apoderado..."
+- extendedWaitUntil:
+    visible: ".*Se avisará a su apoderado.*"
+    timeout: 10000
+- takeScreenshot: C2_confirmacion
+- tapOn: "OK|Aceptar"
+- extendedWaitUntil:
+    notVisible: "Marcando..."
+    timeout: 15000
+- takeScreenshot: C2_ausente_marcado

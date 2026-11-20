@@ -120,6 +120,19 @@
   letter-spacing: 0.8px;
 }
 
+/* Cámara no disponible: insignia roja y punto fijo (no parpadea como si estuviera escaneando). */
+.badge-live.sin-camara {
+  background: rgba(198, 40, 40, 0.25);
+  border-color: rgba(239, 83, 80, 0.6);
+  color: #ffcdd2;
+
+  .dot-blinking {
+    background: #ef5350;
+    box-shadow: none;
+    animation: none;
+  }
+}
+
 .dot-blinking {
   width: 8px;
   height: 8px;
@@ -267,14 +280,17 @@
   margin-top: 14px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: rgba(255, 243, 224, 0.15);
-  color: #ffe0b2;
-  font-size: 12px;
+  /* Fondo sólido y texto oscuro: antes era casi transparente y se leía mal (O-01). */
+  background: #fff3e0;
+  border: 1px solid #ffb74d;
+  color: #6d3a00;
+  font-size: 13px;
+  font-weight: 600;
 
   ion-icon {
-    font-size: 18px;
+    font-size: 20px;
     flex-shrink: 0;
-    color: #ffb74d;
+    color: #e65100;
   }
 
   p {

@@ -397,8 +397,14 @@
 .profile-actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  width: 100%;
   margin-bottom: 30px;
+
+  ion-button {
+    width: 100%;
+    min-height: 48px;
+  }
 
   .back-button {
     --border-color: var(--borde);
@@ -409,9 +415,55 @@
   }
 
   .logout-button {
+    --background: var(--rs-color-danger);
+    --background-hover: var(--rs-color-danger);
+    --background-activated: var(--rs-color-danger);
+    --border-color: var(--rs-color-danger);
+    --color: #ffffff;
+    color: #ffffff !important;
     --border-radius: 14px;
     font-weight: 800;
     margin: 0;
+
+    &::part(native) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding-inline: 16px;
+      color: #ffffff;
+    }
+
+    ion-icon,
+    .logout-button__label {
+      color: #ffffff !important;
+      opacity: 1;
+      visibility: visible;
+    }
+
+    ion-icon {
+      flex: 0 0 auto;
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .logout-button__label {
+      display: inline-block;
+      font-size: 15px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+  }
+}
+
+@media (max-width: 360px) {
+  .profile-page-container {
+    padding-inline: 14px;
+  }
+
+  .profile-actions {
+    gap: 10px;
   }
 }
 
