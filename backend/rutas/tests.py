@@ -25,9 +25,9 @@ class GestionRutasTests(APITestCase):
     def setUp(self):
         self.colegio_a = Colegio.objects.create(
             nombre='Colegio A', direccion='Colegio A 100',
-            latitud='-33.448000', longitud='-70.668000',
+            latitud='-33.448000', longitud='-70.668000', plan=Colegio.PLAN_AVANZADO,
         )
-        self.colegio_b = Colegio.objects.create(nombre='Colegio B')
+        self.colegio_b = Colegio.objects.create(nombre='Colegio B', plan=Colegio.PLAN_AVANZADO)
         self.sede_a = Sede.objects.create(
             colegio=self.colegio_a, nombre='Sede A', direccion='A 100',
             latitud='-33.448900', longitud='-70.669300',

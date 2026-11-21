@@ -85,6 +85,6 @@ class UsuarioResponseSerializer(serializers.ModelSerializer):
         if not hasattr(obj, 'perfil_delegado'):
             return []
         return [
-            {'id': item.sede_id, 'nombre': item.sede.nombre}
+            {'id': item.sede_id, 'nombre': item.sede.colegio.nombre if item.sede.oculta else item.sede.nombre}
             for item in obj.perfil_delegado.sedes_responsable.filter(activo=True).select_related('sede')
         ]

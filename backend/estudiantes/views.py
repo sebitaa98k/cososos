@@ -1,12 +1,16 @@
 from usuarios.rut import MENSAJE_RUT_INVALIDO, formatear_rut, rut_valido
+from apoderados.estudiantes_habilitados_views import MENSAJE_NO_HABILITADO, habilitacion_para
+from usuarios.vinculos import vincular_apoderado
 from usuarios.papelera import desactivar_estudiante
 from usuarios.papelera_views import respuesta_desactivar
+from django.db import transaction
 from django.http import FileResponse, Http404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from usuarios.models import Estudiante, PerfilDelegado, RutHabilitado, Usuario
+from usuarios.models import Estudiante, PerfilDelegado, Usuario
 from usuarios.permissions import IsAdministrador
 from estudiantes.serializers import EstudianteSerializer, EstudianteUpdateSerializer
 from usuarios.view_common import get_colegio_id_for_request
@@ -198,27 +202,16 @@ class EstudianteListCreateView(APIView):
                 'message': 'El usuario autenticado no tiene un perfil de apoderado asignado.'
             }, status=status.HTTP_403_FORBIDDEN)
 
-        # El colegio lo define la cuenta del apoderado, validada al registrarse.
+        # El colegio no lo elige el apoderado: sale del estudiante que su colegio habilitó con el RUT
+        # del apoderado. Así un apoderado con hijos en dos colegios no inscribe a uno en el equivocado.
         perfil_apoderado = request.user.perfil_apoderado
-        colegio_principal_id = perfil_apoderado.colegio_id
-        colegio_solicitado = request.data.get('colegio_id') or request.data.get('colegio')
-        try:
-            colegio_solicitado = int(colegio_solicitado) if colegio_solicitado else colegio_principal_id
-        except (TypeError, ValueError):
-            colegio_solicitado = None
-        if not colegio_solicitado:
+        habilitacion = habilitacion_para(perfil_apoderado, request.data.get('rut'))
+        if habilitacion is None:
             return Response({
-                'message': 'Tu cuenta no está vinculada a un colegio. Contacta al establecimiento.',
-                'errors': {'colegio': ['Tu cuenta no está vinculada a un colegio.']},
-            }, status=status.HTTP_400_BAD_REQUEST)
-        autorizado = colegio_solicitado == colegio_principal_id or RutHabilitado.objects.filter(
-            colegio_id=colegio_solicitado, apoderado=perfil_apoderado, activo=True,
-        ).exists()
-        if not autorizado:
-            return Response({
-                'message': 'No estás autorizado para registrar estudiantes en este colegio.',
-                'errors': {'colegio': ['El colegio seleccionado no está autorizado para tu cuenta.']},
+                'message': MENSAJE_NO_HABILITADO,
+                'errors': {'rut': [MENSAJE_NO_HABILITADO]},
             }, status=status.HTTP_403_FORBIDDEN)
+        colegio_solicitado = habilitacion.colegio_id
         data = request.data.copy()
         data['colegio'] = colegio_solicitado
 
@@ -248,11 +241,17 @@ class EstudianteListCreateView(APIView):
                     'requiere_captura_facial': True,
                 }, status=status.HTTP_400_BAD_REQUEST)
 
-            serializer.save(
-                apoderado=request.user.perfil_apoderado,
-                embedding_facial=resultado,
-                embedding_facial_version=BIOMETRIC_PIPELINE_VERSION,
-            )
+            with transaction.atomic():
+                estudiante = serializer.save(
+                    apoderado=request.user.perfil_apoderado,
+                    embedding_facial=resultado,
+                    embedding_facial_version=BIOMETRIC_PIPELINE_VERSION,
+                )
+                habilitacion.estudiante = estudiante
+                habilitacion.usado_en = timezone.now()
+                habilitacion.save(update_fields=['estudiante', 'usado_en'])
+                # El apoderado queda vinculado al colegio de su hijo.
+                vincular_apoderado(perfil_apoderado, habilitacion.colegio, notificar=False)
             return Response({
                 'message': 'Estudiante registrado exitosamente.',
                 'estudiante': serializer.data,

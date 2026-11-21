@@ -180,10 +180,22 @@
           labelPlacement="floating"
           type="text"
           placeholder="12.345.678-9"
-          [(ngModel)]="rut">
+          [(ngModel)]="rut"
+          (ionBlur)="verificarRut()">
         </ion-input>
 
       </ion-item>
+
+      <!-- El colegio sale del RUT del hijo: es el que lo habilitó para tu cuenta. -->
+      @if (verificandoRut) {
+        <p class="section-description">Verificando el RUT del estudiante...</p>
+      } @else if (errorRut) {
+        <p class="section-description error-text">{{ errorRut }}</p>
+      } @else if (colegioNombre) {
+        <p class="section-description">Colegio: <strong>{{ colegioNombre }}</strong></p>
+      } @else {
+        <p class="section-description">Escribe el RUT de tu hijo: el colegio se asigna según el que lo habilitó.</p>
+      }
 
 
       <ion-item
@@ -200,20 +212,7 @@
       </ion-item>
 
 
-      <ion-item lines="none" class="input-item">
-        <ion-select
-          label="Colegio *"
-          labelPlacement="floating"
-          placeholder="Selecciona un colegio"
-          [disabled]="colegiosList.length === 1"
-          [value]="colegioId !== undefined ? colegioId.toString() : null"
-          [selectedText]="nombreColegioSeleccionado || undefined"
-          (ionChange)="onColegioChange($event)">
-          @for (col of colegiosList; track col.id) {
-            <ion-select-option [value]="col.id.toString()">{{ col.nombre }}</ion-select-option>
-          }
-        </ion-select>
-      </ion-item>
+
 
       @if (colegioId && cargandoSedes) {
         <p class="section-description">Cargando sedes del colegio...</p>
@@ -233,7 +232,7 @@
         </ion-item>
       }
 
-      @if (colegioId && !cargandoSedes && sedesList.length === 1) {
+      @if (colegioId && !cargandoSedes && sedesList.length === 1 && !sedesList[0].oculta) {
         <p class="section-description">
           Sede asignada automáticamente:
           <strong>{{ sedesList[0].nombre }}</strong>

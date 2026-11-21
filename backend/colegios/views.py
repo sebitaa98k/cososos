@@ -142,7 +142,10 @@ class ColegioDetailView(APIView):
             datos = {campo: request.data[campo] for campo in ('telefono', 'email_contacto') if campo in request.data}
         serializer = ColegioSerializer(colegio, data=datos, partial=True)
         serializer.is_valid(raise_exception=True)
-        return Response(ColegioSerializer(serializer.save()).data)
+        respuesta = ColegioSerializer(serializer.save()).data
+        if serializer.mensaje_plan:
+            respuesta['message'] = serializer.mensaje_plan
+        return Response(respuesta)
 
     def delete(self, request, pk):
         # Nada se borra: se desactiva si está vacío y queda en la papelera.
@@ -227,12 +230,17 @@ class SedeListCreateView(APIView):
         sedes = Sede.objects.filter(colegio_id=colegio_id)
         if incluir_inactivas not in ['true', '1', 'True'] or not (es_admin_plataforma(request.user) or es_admin_colegio(request.user)):
             sedes = sedes.filter(activa=True)
-        return Response(SedeSerializer(sedes.order_by('nombre'), many=True).data)
+        # La principal va primero. En los colegios que no son multisede es la única (y la pantalla la oculta).
+        return Response(SedeSerializer(sedes.order_by('-es_principal', 'nombre'), many=True).data)
 
     def post(self, request, colegio_id):
         colegio = colegio_administrado(request, colegio_id=colegio_id)
         if not colegio.activo:
             return Response({'message': 'El colegio está desactivado y no admite nuevas sedes.'}, status=400)
+        if not colegio.es_multisede:
+            return Response({
+                'message': 'Solo los colegios con plan Avanzado (multisede) pueden tener más de una sede.',
+            }, status=400)
         payload_colegio = request.data.get('colegio') or request.data.get('colegio_id')
         if payload_colegio is not None and str(payload_colegio).strip() != str(colegio.id):
             return Response({'message': 'No puede especificar un colegio diferente al autorizado.'}, status=403)

@@ -15,6 +15,10 @@ from apoderados.serializers import ApoderadoSerializer, RegistroApoderadoSeriali
 from autenticacion.serializers import UsuarioResponseSerializer
 from estudiantes.serializers import EstudianteSerializer
 from usuarios.view_common import get_colegio_id_for_request, queryset_usuarios_por_colegio
+from usuarios.rut import validar_rut
+from usuarios.vinculos import (
+    colegios_del_apoderado, desvincular_apoderado, es_colegio_dueno, puede_editar_apoderado, vincular_apoderado,
+)
 from django.db import transaction
 from django.utils import timezone
 
@@ -199,6 +203,43 @@ class ColegiosRegistroView(APIView):
         return Response(list(colegios), status=status.HTTP_200_OK)
 
 
+def _crear_estudiantes_del_apoderado(perfil, estudiantes_data, target_colegio_id):
+    """Hijos que el colegio registra junto con el apoderado (o al vincularlo). No necesitan habilitación."""
+    for index, estudiante_data in enumerate(estudiantes_data):
+        estudiante_data = dict(estudiante_data)
+        nombre_completo = estudiante_data.pop('nombre_completo', '').strip()
+        if nombre_completo and not estudiante_data.get('nombre'):
+            partes = nombre_completo.split(' ', 1)
+            estudiante_data['nombre'] = partes[0]
+            estudiante_data['apellido'] = partes[1] if len(partes) > 1 else ''
+
+        direccion = estudiante_data.pop('direccion_retiro', None)
+        if direccion is not None:
+            estudiante_data['direccion_principal'] = direccion
+
+        # El formulario de apoderados mostraba el colegio como texto. La
+        # asociación real siempre debe provenir del colegio autorizado.
+        estudiante_data.pop('colegio', None)
+        # La biometría se registra después de que el apoderado acepte los términos.
+        estudiante_data.pop('foto', None)
+        if target_colegio_id:
+            estudiante_data['colegio'] = target_colegio_id
+        estudiante_data.pop('estado_matricula', None)
+        estudiante_data.pop('activo', None)
+        estudiante_data['apoderado'] = perfil.id
+        estudiante_data['ubicacion_confirmada'] = (
+            estudiante_data.get('latitud') is not None
+            and estudiante_data.get('longitud') is not None
+        )
+
+        estudiante_serializer = EstudianteSerializer(data=estudiante_data)
+        if not estudiante_serializer.is_valid():
+            raise ValidationError({
+                'estudiantes': {index: estudiante_serializer.errors}
+            })
+        estudiante_serializer.save()
+
+
 class ApoderadoListCreateView(APIView):
     permission_classes = [IsAdministrador]
 
@@ -228,6 +269,11 @@ class ApoderadoListCreateView(APIView):
             data['apellido'] = parts[1] if len(parts) > 1 else ''
         if 'usuario' in data and not data.get('email'):
             data['email'] = data['usuario']
+        # El apoderado ya tiene cuenta en otro colegio: no se crea otra, se vincula a este.
+        existente = _apoderado_con_rut(data.get('rut'))
+        if existente is not None:
+            return self._vincular_existente(request, existente, data, estudiantes_data, target_colegio_id)
+
         # El administrador no elige la contraseña: se asigna la de la regla tras crear la cuenta.
         data['password'] = password_provisoria()
 
@@ -239,39 +285,7 @@ class ApoderadoListCreateView(APIView):
                     perfil = usuario.perfil_apoderado
                     password_inicial = aplicar_password_inicial(usuario, perfil.rut)
 
-                    for index, estudiante_data in enumerate(estudiantes_data):
-                        estudiante_data = dict(estudiante_data)
-                        nombre_completo = estudiante_data.pop('nombre_completo', '').strip()
-                        if nombre_completo and not estudiante_data.get('nombre'):
-                            partes = nombre_completo.split(' ', 1)
-                            estudiante_data['nombre'] = partes[0]
-                            estudiante_data['apellido'] = partes[1] if len(partes) > 1 else ''
-
-                        direccion = estudiante_data.pop('direccion_retiro', None)
-                        if direccion is not None:
-                            estudiante_data['direccion_principal'] = direccion
-
-                        # El formulario de apoderados mostraba el colegio como texto. La
-                        # asociación real siempre debe provenir del colegio autorizado.
-                        estudiante_data.pop('colegio', None)
-                        # La biometría se registra después de que el apoderado acepte los términos.
-                        estudiante_data.pop('foto', None)
-                        if target_colegio_id:
-                            estudiante_data['colegio'] = target_colegio_id
-                        estudiante_data.pop('estado_matricula', None)
-                        estudiante_data.pop('activo', None)
-                        estudiante_data['apoderado'] = perfil.id
-                        estudiante_data['ubicacion_confirmada'] = (
-                            estudiante_data.get('latitud') is not None
-                            and estudiante_data.get('longitud') is not None
-                        )
-
-                        estudiante_serializer = EstudianteSerializer(data=estudiante_data)
-                        if not estudiante_serializer.is_valid():
-                            raise ValidationError({
-                                'estudiantes': {index: estudiante_serializer.errors}
-                            })
-                        estudiante_serializer.save()
+                    _crear_estudiantes_del_apoderado(perfil, estudiantes_data, target_colegio_id)
 
                     user_data = ApoderadoSerializer(
                         usuario,
@@ -293,6 +307,58 @@ class ApoderadoListCreateView(APIView):
             'errors': serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
 
+    def _vincular_existente(self, request, perfil, data, estudiantes_data, target_colegio_id):
+        colegio = Colegio.objects.filter(pk=target_colegio_id, activo=True).first()
+        if colegio is None:
+            return Response({'message': 'El colegio seleccionado no existe o está desactivado.'}, status=400)
+        if not perfil.usuario.is_active:
+            return Response({
+                'message': 'Ese RUT es de una cuenta desactivada. Reactívala desde la papelera antes de vincularla.',
+            }, status=status.HTTP_409_CONFLICT)
+        if colegio.id in colegios_del_apoderado(perfil):
+            return Response({'message': 'Este apoderado ya está registrado en este colegio.'}, status=400)
+        usuario = perfil.usuario
+        datos_existente = {
+            'nombre': usuario.get_full_name() or usuario.email,
+            'email': usuario.email,
+            'rut': perfil.rut,
+            'colegio_dueno': perfil.colegio.nombre if perfil.colegio_id else '',
+        }
+        if str(data.get('vincular', '')).lower() not in ('1', 'true', 'si', 'sí'):
+            # La pantalla pregunta antes de vincular, para que el colegio sepa que la cuenta ya existe.
+            return Response({
+                'message': (
+                    f'Este apoderado ya tiene cuenta en {datos_existente["colegio_dueno"] or "otro colegio"}. '
+                    'Puedes vincularlo a este colegio y agregar a sus hijos de aquí. Sus datos los administra ese colegio.'
+                ),
+                'apoderado_existente': datos_existente,
+            }, status=status.HTTP_409_CONFLICT)
+        try:
+            with transaction.atomic():
+                vincular_apoderado(perfil, colegio, creado_por=request.user)
+                _crear_estudiantes_del_apoderado(perfil, estudiantes_data, colegio.id)
+        except ValidationError as exc:
+            return Response({
+                'message': 'Error al registrar los estudiantes del apoderado.',
+                'errors': exc.detail,
+            }, status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            'message': f'Apoderado vinculado a {colegio.nombre}. Su cuenta y contraseña siguen siendo las mismas.',
+            'vinculado': True,
+            'apoderado': ApoderadoSerializer(usuario, context={'colegio_id': colegio.id}).data,
+        }, status=status.HTTP_201_CREATED)
+
+
+def _apoderado_con_rut(rut):
+    if not rut:
+        return None
+    try:
+        rut = validar_rut(rut)
+    except ValidationError:
+        return None
+    return PerfilApoderado.objects.select_related('usuario', 'colegio').filter(rut=rut).first()
+
+
 class ApoderadoDetailView(APIView):
     permission_classes = [IsAdministrador]
 
@@ -312,6 +378,13 @@ class ApoderadoDetailView(APIView):
 
     def patch(self, request, apoderado_id):
         apoderado = self.get_object(request, apoderado_id)
+        perfil = getattr(apoderado, 'perfil_apoderado', None)
+        if perfil is not None and not puede_editar_apoderado(request.user, perfil):
+            # El apoderado está en varios colegios: sus datos los edita solo el colegio que lo registró primero.
+            dueno = perfil.colegio.nombre if perfil.colegio_id else 'otro colegio'
+            return Response({
+                'message': f'Los datos de este apoderado los administra {dueno}. Solo ese colegio puede editarlos.',
+            }, status=status.HTTP_403_FORBIDDEN)
 
         first_name = request.data.get('first_name')
         last_name = request.data.get('last_name')
@@ -334,11 +407,8 @@ class ApoderadoDetailView(APIView):
             apoderado.email = new_email
             apoderado.username = new_email
 
-        password = request.data.get('password')
-        if password:
-            apoderado.set_password(password)
-            apoderado.debe_cambiar_password = True
-
+        # La contraseña la cambia solo el apoderado (desde la app o con "Recuperar contraseña"): si un
+        # colegio la cambiara, también le cambiaría el acceso en sus otros colegios.
         apoderado.save()
 
         if hasattr(apoderado, 'perfil_apoderado'):
@@ -357,7 +427,14 @@ class ApoderadoDetailView(APIView):
 
 
     def delete(self, request, apoderado_id):
-        return respuesta_desactivar(desactivar_apoderado, self.get_object(request, apoderado_id))
+        apoderado = self.get_object(request, apoderado_id)
+        perfil = getattr(apoderado, 'perfil_apoderado', None)
+        colegio_id = get_colegio_id_for_request(request)
+        if perfil is not None and colegio_id and colegios_del_apoderado(perfil) - {int(colegio_id)}:
+            # Tiene otro colegio: solo se desvincula de este y su cuenta sigue activa.
+            colegio = Colegio.objects.get(pk=colegio_id)
+            return respuesta_desactivar(lambda _: desvincular_apoderado(perfil, colegio), apoderado)
+        return respuesta_desactivar(desactivar_apoderado, apoderado)
 
 
 class CambiarPasswordView(APIView):

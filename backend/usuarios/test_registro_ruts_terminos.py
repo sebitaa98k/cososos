@@ -288,8 +288,9 @@ class ColegioFijoTests(BaseRegistro):
         self.perfil.save(update_fields=['colegio'])
         self.autenticar(self.usuario)
         respuesta = self.client.post('/api/estudiantes/', {'nombre': 'Luz'}, format='json')
-        self.assertEqual(respuesta.status_code, 400)
-        self.assertIn('colegio', respuesta.data['errors'])
+        # Sin un estudiante habilitado por su colegio, el apoderado no puede inscribir hijos.
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertIn('rut', respuesta.data['errors'])
 
 
 class MigracionApoderadosActualesTests(BaseRegistro):

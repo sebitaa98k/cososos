@@ -38,6 +38,35 @@ export interface Apoderado {
   telefono: string;
   password?: string;
   estudiantes?: Estudiante[];
+  /** Colegio dueño: el primero que lo registró y el único que edita su nombre, correo y teléfono. */
+  colegio_id?: number;
+  colegio_nombre?: string;
+  /** Todos sus colegios (puede tener hijos en más de uno). */
+  colegios_vinculados?: { id: number; nombre: string; es_dueno: boolean }[];
+}
+
+/** Estudiante que el colegio autorizó para que su apoderado lo inscriba desde la app. */
+export interface EstudianteHabilitado {
+  id: number;
+  rut: string;
+  rut_apoderado: string;
+  colegio_id: number;
+  colegio_nombre: string;
+  estado: 'disponible' | 'usado';
+  estudiante: { id: number; nombre: string } | null;
+  apoderado: { nombre: string; email: string } | null;
+  creado_en: string;
+  usado_en: string | null;
+}
+
+export interface ResultadoCargaEstudiantes {
+  message: string;
+  agregados: number;
+  cuentas_vinculadas: number;
+  repetidos: string[];
+  en_otro_colegio: string[];
+  ya_registrados: string[];
+  formato_invalido: string[];
 }
 
 export interface RutHabilitado {
@@ -95,6 +124,8 @@ export class ApoderadoService {
     telefono: string;
     password?: string;
     estudiantes?: Estudiante[];
+    /** El RUT ya tiene cuenta en otro colegio: vincularla a este en vez de crear otra. */
+    vincular?: boolean;
   }): Observable<any> {
     return this.http.post<any>(this.apiUrl, apoderadoData);
   }
@@ -128,6 +159,24 @@ export class ApoderadoService {
 
   liberarRutHabilitado(id: number): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.apiUrl}ruts-habilitados/${id}/liberar/`, {});
+  }
+
+  getEstudiantesHabilitados(buscar: string, estado: string): Observable<{ limite: number; estudiantes: EstudianteHabilitado[] }> {
+    let params = new HttpParams();
+    if (buscar.trim()) params = params.set('buscar', buscar.trim());
+    if (estado) params = params.set('estado', estado);
+    return this.http.get<{ limite: number; estudiantes: EstudianteHabilitado[] }>(
+      `${this.apiUrl}estudiantes-habilitados/`, { params }
+    );
+  }
+
+  /** Una línea por estudiante: "RUT apoderado, RUT estudiante". */
+  habilitarEstudiantes(pares: string): Observable<ResultadoCargaEstudiantes> {
+    return this.http.post<ResultadoCargaEstudiantes>(`${this.apiUrl}estudiantes-habilitados/`, { pares });
+  }
+
+  quitarEstudianteHabilitado(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.apiUrl}estudiantes-habilitados/${id}/`);
   }
 
   registrarBiometriaEstudiante(estudianteId: number, file: File): Observable<any> {

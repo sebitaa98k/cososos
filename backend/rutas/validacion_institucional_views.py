@@ -101,7 +101,7 @@ def _respuesta_contexto_institucional(contexto):
             'nombre': delegado.usuario.get_full_name() or delegado.usuario.email,
             'rut': delegado.rut or '',
             'colegio': ruta.colegio.nombre if ruta.colegio_id else '',
-            'sede': ruta.sede.nombre if ruta.sede_id else '',
+            'sede': ruta.sede.nombre if ruta.sede_id and not ruta.sede.oculta else '',
         },
         'metodo_validacion': 'validacion_institucional',
     }

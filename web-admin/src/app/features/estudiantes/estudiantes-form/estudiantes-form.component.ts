@@ -1,10 +1,10 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { EstudianteService } from '../../../core/services/estudiante.service';
 import { ApoderadoService } from '../../../core/services/apoderado.service';
-import { ColegioService, Colegio, Sede } from '../../../core/services/colegio.service';
+import { ColegioService, Colegio, Sede, sedeUnicaOculta } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
 import { CURSOS, cursosCon } from '../../../shared/cursos';
@@ -35,6 +35,8 @@ export class EstudiantesFormComponent implements OnInit {
 
   apoderados = signal<any[]>([]);
   sedes = signal<Sede[]>([]);
+  /** Colegio de una sola sede: se usa sin mostrar el selector. */
+  sedeOculta = computed(() => sedeUnicaOculta(this.sedes()));
   colegios = signal<Colegio[]>([]);
   cargandoSedes = signal(false);
   errorSedes = signal('');
@@ -108,6 +110,8 @@ export class EstudiantesFormComponent implements OnInit {
     this.colegioService.getSedes(colegioId).subscribe({
       next: (data) => {
         this.sedes.set(data || []);
+        const unica = this.sedeOculta();
+        if (unica) this.estudianteForm.patchValue({ sede: unica.id });
         this.cargandoSedes.set(false);
       },
       error: (err) => {

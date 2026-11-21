@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from django.db import transaction
 
+from usuarios.planes import nombre_establecimiento
 from usuarios.inasistencias import anular_por_abordaje, ids_no_asisten
 from django.utils import timezone
 from usuarios.autorizaciones import autorizado_para_estudiante, contactos_para_llamar
@@ -248,7 +249,7 @@ def marcar_no_recibido(ruta, estudiante):
             ruta, 'no_recibido', estudiante,
             detalle=unir_detalle('Nadie lo recibió en su casa: vuelve al colegio.', nota_ubicacion),
         )
-        destino = ruta.sede.nombre if ruta.sede_id else (ruta.colegio.nombre if ruta.colegio_id else 'el colegio')
+        destino = nombre_establecimiento(ruta)
     notificacion = crear_y_despachar_notificacion(
         apoderado=estudiante.apoderado,
         titulo='No se pudo entregar',
@@ -408,7 +409,7 @@ def resumen_siguiente(ruta, pendientes=None):
     return {
         'siguiente_parada': info_parada(siguiente),
         'todas_completadas': siguiente is None,
-        'destino': (ruta.sede.nombre if ruta.sede_id else (ruta.colegio.nombre if ruta.colegio_id else '')),
+        'destino': nombre_establecimiento(ruta, por_defecto=''),
     }
 
 

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { ApoderadoService, Estudiante } from '../../../core/services/apoderado.service';
-import { ColegioService, Sede } from '../../../core/services/colegio.service';
+import { ColegioService, Sede, sedeUnicaOculta } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
 import { CURSOS } from '../../../shared/cursos';
@@ -140,7 +140,9 @@ initApoderadoForm(): void {
     this.estudianteForm.reset({
       region: REGION_METROPOLITANA,
       estado_matricula: 'pendiente',
-      activo: true
+      activo: true,
+      // Colegio de una sola sede: el hijo queda en ella sin elegirla.
+      sede: sedeUnicaOculta(this.sedes)?.id ?? null
     });
     this.showEstudianteModal = true;
   }
@@ -166,6 +168,11 @@ initApoderadoForm(): void {
 
   nombreSede(id: number | null | undefined): string {
     return this.sedes.find(sede => sede.id === id)?.nombre || '';
+  }
+
+  /** Colegio de una sola sede: no se muestra ni se pide la sede de los hijos. */
+  get sedeOculta(): boolean {
+    return !!sedeUnicaOculta(this.sedes);
   }
 
   addEstudiante(): void {
@@ -229,14 +236,40 @@ initApoderadoForm(): void {
     });
 
   } else {
+    this.crear(formData);
+  }
+}
+
+  /** Crea al apoderado o, si su RUT ya tiene cuenta en otro colegio, ofrece vincularlo a este. */
+  private crear(formData: any): void {
     this.apoderadoService.crearApoderado(formData).subscribe({
       next: (response) => {
         this.isSubmitting = false;
-        avisarPasswordInicial(response);
+        if (response?.vinculado) {
+          alert(response.message);
+        } else {
+          avisarPasswordInicial(response);
+        }
         this.router.navigate(['/apoderados']);
       },
       error: (err) => {
         console.error('❌ ERROR AL CREAR APODERADO:', err);
+
+        const existente = err.status === 409 ? err.error?.apoderado_existente : null;
+        if (existente && !formData.vincular) {
+          const vincular = confirm(
+            `${err.error.message}
+
+${existente.nombre} · ${existente.email}
+
+` +
+            '¿Vincularlo a este colegio? No se crea otra cuenta ni se cambia su contraseña.'
+          );
+          if (vincular) {
+            this.crear({ ...formData, vincular: true });
+            return;
+          }
+        }
 
         this.isSubmitting = false;
 
@@ -251,7 +284,6 @@ initApoderadoForm(): void {
       }
     });
   }
-}
 
   onCancel(): void {
     this.router.navigate(['/apoderados']);

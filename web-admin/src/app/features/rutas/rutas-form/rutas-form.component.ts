@@ -1,10 +1,10 @@
-import { Component, OnInit, effect, signal, untracked } from '@angular/core';
+import { Component, OnInit, computed, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { RutasService, Ruta } from '../../../core/services/rutas.service';
-import { ColegioService, Colegio, Sede } from '../../../core/services/colegio.service';
+import { ColegioService, Colegio, Sede, sedeUnicaOculta } from '../../../core/services/colegio.service';
 import { ConductorService, Conductor } from '../../../core/services/conductor.service';
 import { FurgonesService, Furgon } from '../../../core/services/furgones.service';
 import { EstudianteService, Estudiante } from '../../../core/services/estudiante.service';
@@ -25,6 +25,8 @@ export class RutasFormComponent implements OnInit {
   errorMensaje = signal('');
   colegios = signal<Colegio[]>([]);
   sedes = signal<Sede[]>([]);
+  /** Colegio de una sola sede: se usa sin mostrar el selector. */
+  sedeOculta = computed(() => sedeUnicaOculta(this.sedes()));
   conductores = signal<Conductor[]>([]);
   furgones = signal<Furgon[]>([]);
   estudiantes = signal<Estudiante[]>([]);
@@ -102,6 +104,8 @@ export class RutasFormComponent implements OnInit {
 
   async cargarSedes(colegioId: number): Promise<void> {
     this.sedes.set(await firstValueFrom(this.colegioService.getSedes(colegioId)));
+    const unica = this.sedeOculta();
+    if (unica) this.rutaForm.patchValue({ sede: unica.id });
   }
 
   async onColegioChange(): Promise<void> {

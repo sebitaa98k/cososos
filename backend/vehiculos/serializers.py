@@ -2,11 +2,12 @@
 from rest_framework import serializers
 
 from usuarios.models import Furgon, Ruta
+from usuarios.planes import NombreSedeVisible, sede_del_registro
 
 
 class FurgonSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
-    sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
+    sede_nombre = NombreSedeVisible()
     # El conductor sale de las rutas: es la única forma de asignar un furgón.
     conductor = serializers.SerializerMethodField()
 
@@ -50,6 +51,8 @@ class FurgonSerializer(serializers.ModelSerializer):
         instance = self.instance
         colegio = attrs.get('colegio', getattr(instance, 'colegio', None))
         sede = attrs.get('sede', getattr(instance, 'sede', None))
+        if colegio and not colegio.es_multisede:
+            sede = attrs['sede'] = sede_del_registro(colegio, sede)
         if not sede:
             raise serializers.ValidationError({'sede': 'Selecciona la sede del furgón.'})
         if sede and colegio and sede.colegio_id != colegio.id:

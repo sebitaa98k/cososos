@@ -57,11 +57,11 @@
           </div>
 
           @if (sedesCargadas && sedes.length === 0 && delegadoForm.value.tipo_delegado === 'sede') {
-            <span class="context-note">Este colegio no tiene sedes activas. Crea una sede antes de registrar a un inspector.</span>
+            <span class="context-note">Este colegio no tiene sedes activas. Revisa sus sedes antes de registrar a un inspector.</span>
           }
         </fieldset>
 
-        @if (delegadoForm.value.tipo_delegado === 'sede' && sedes.length > 0) {
+        @if (delegadoForm.value.tipo_delegado === 'sede' && sedes.length > 0 && !sedeOculta) {
           <div class="form-group col-span-2">
             <label for="sede_id">Sede del inspector <span class="required">*</span></label>
             <select id="sede_id" formControlName="sede_id">

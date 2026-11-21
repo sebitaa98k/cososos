@@ -172,10 +172,12 @@ class Command(BaseCommand):
                 nombre=datos['nombre'], rbd=datos['rbd'], direccion=datos['direccion'],
                 comuna=datos['comuna'], region='Región Metropolitana', telefono=datos['telefono'],
                 email_contacto=f'contacto{i + 1}@{DOMINIO}',
+                # Los colegios de prueba tienen dos sedes: son multisede.
+                plan=Colegio.PLAN_AVANZADO,
             )
             sedes = [
                 Sede.objects.create(
-                    colegio=colegio, nombre=nombre_sede,
+                    colegio=colegio, nombre=nombre_sede, es_principal=(j == 0),
                     direccion=f"{datos['direccion'].rsplit(' ', 1)[0]} {300 + 150 * j}",
                     comuna=datos['comuna'], region='Región Metropolitana', telefono=datos['telefono'],
                 )

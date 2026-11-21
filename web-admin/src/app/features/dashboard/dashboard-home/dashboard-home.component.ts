@@ -36,6 +36,8 @@ export interface DashboardStatsResponse {
   rutas: number;
   delegados?: number;
   alertas?: DashboardAlerts;
+  /** Solo en los colegios multisede las alertas hablan de sedes. */
+  colegio_multisede?: boolean;
   operacion_hoy?: DashboardOperation;
 }
 
@@ -70,6 +72,7 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
 
   isAdminColegio = computed(() => this.authService.currentUser()?.role === 'ADMIN_COLEGIO');
   alertas = signal<DashboardAlerts | null>(null);
+  colegioMultisede = signal(false);
   operacionHoy = signal<DashboardOperation | null>(null);
   colegioNombre = signal<string | null>(this.authService.currentUser()?.colegioNombre ?? null);
   ahora = signal(new Date());
@@ -207,6 +210,7 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
 
     if (data.alertas && (this.isAdminColegio() || this.colegioService.selectedColegioId())) {
       this.alertas.set(data.alertas);
+      this.colegioMultisede.set(!!data.colegio_multisede);
       this.operacionHoy.set(data.operacion_hoy ?? null);
     } else {
       this.alertas.set(null);

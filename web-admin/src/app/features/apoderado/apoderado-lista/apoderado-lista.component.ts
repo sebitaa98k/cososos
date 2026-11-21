@@ -1,8 +1,10 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ApoderadoService, Apoderado } from '../../../core/services/apoderado.service';
 import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
+import { AuthService } from '../../../core/services/auth.service';
+import { ColegioService } from '../../../core/services/colegio.service';
 
 @Component({
   selector: 'app-apoderado-list',
@@ -66,8 +68,36 @@ cargarApoderados(): void {
     this.router.navigate(['/apoderados/editar', id]);
   }
 
-  onDelete(id: number): void {
-    if (confirm('¿Desactivar a este apoderado? Ya no podrá ingresar. Quedará en la papelera y podrás reactivarlo.')) {
+  private authService = inject(AuthService);
+  private colegioService = inject(ColegioService);
+
+  /** Colegio desde el que se mira la lista (el propio, o el elegido arriba por el admin de plataforma). */
+  private get colegioActual(): number | null {
+    return this.authService.currentUser()?.colegioId || this.colegioService.selectedColegioId() || null;
+  }
+
+  /** Sus datos los edita solo el colegio dueño (el primero que lo registró) o el admin de plataforma. */
+  puedeEditar(apoderado: Apoderado): boolean {
+    if (this.authService.currentUser()?.role === 'ADMIN_PLATAFORMA') return true;
+    return !apoderado.colegio_id || apoderado.colegio_id === this.authService.currentUser()?.colegioId;
+  }
+
+  /** Otros colegios donde también tiene hijos. */
+  otrosColegios(apoderado: Apoderado): string {
+    const actual = this.colegioActual;
+    return (apoderado.colegios_vinculados || [])
+      .filter(colegio => colegio.id !== actual)
+      .map(colegio => colegio.nombre)
+      .join(', ');
+  }
+
+  onDelete(apoderado: Apoderado): void {
+    const id = apoderado.id;
+    const mensaje = this.colegioActual && this.otrosColegios(apoderado)
+      ? `Este apoderado también está en ${this.otrosColegios(apoderado)}. Se desvinculará solo de este colegio: ` +
+        'sus hijos de aquí se desactivarán y su cuenta seguirá activa en sus otros colegios. ¿Continuar?'
+      : '¿Desactivar a este apoderado? Ya no podrá ingresar. Quedará en la papelera y podrás reactivarlo.';
+    if (confirm(mensaje)) {
       this.apoderadoService.deleteApoderado(id).subscribe({
         next: (res: any) => {
           alert(res?.message || 'Quedó desactivado. Puedes reactivarlo desde la papelera.');

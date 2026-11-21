@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from .asignaciones import sincronizar_conductor_de_estudiantes
-from .models import Colegio, Estudiante, FCMToken, Furgon, Ruta, RutHabilitado, Sede, Usuario
+from .models import Colegio, Estudiante, EstudianteHabilitado, FCMToken, Furgon, Ruta, RutHabilitado, Sede, Usuario
 
 
 class PapeleraError(Exception):
@@ -56,7 +56,8 @@ def _quitar_de_las_rutas(estudiante):
 
 def desactivar_colegio(colegio):
     pendientes = []
-    if colegio.sedes.filter(activa=True).exists():
+    # La sede principal no cuenta: se desactiva y se reactiva junto con el colegio.
+    if colegio.sedes.filter(activa=True, es_principal=False).exists():
         pendientes.append('sedes')
     if Estudiante.objects.filter(colegio=colegio).exists():
         pendientes.append('estudiantes')
@@ -73,6 +74,7 @@ def desactivar_colegio(colegio):
     colegio.activo = False
     colegio.desactivado_en = timezone.now()
     colegio.save(update_fields=['activo', 'desactivado_en', 'updated_at'])
+    colegio.sedes.filter(es_principal=True).update(activa=False, desactivado_en=colegio.desactivado_en)
     # Sus administradores dejan de poder ingresar mientras el colegio esté desactivado.
     for admin in colegio.usuarios.filter(rol='admin_colegio', is_active=True):
         _desactivar_cuenta(admin)
@@ -80,6 +82,10 @@ def desactivar_colegio(colegio):
 
 
 def desactivar_sede(sede):
+    if sede.es_principal:
+        raise PapeleraError(
+            'La sede principal no se puede desactivar: se desactiva junto con el colegio.'
+        )
     pendientes = []
     estudiantes = Estudiante.objects.filter(sede=sede)
     if estudiantes.exists():
@@ -180,12 +186,22 @@ def desactivar_rut_habilitado(entrada):
     return f'El RUT {entrada.rut} ya no está habilitado. Puedes reactivarlo desde la papelera.'
 
 
+def desactivar_estudiante_habilitado(entrada):
+    if entrada.estudiante_id:
+        raise PapeleraError('Este estudiante ya fue inscrito por su apoderado: se administra desde Estudiantes.')
+    entrada.activo = False
+    entrada.desactivado_en = timezone.now()
+    entrada.save(update_fields=['activo', 'desactivado_en'])
+    return f'El estudiante {entrada.rut} ya no está habilitado. Puedes reactivarlo desde la papelera.'
+
+
 # ---------------------------------------------------------------- reactivar
 
 def _reactivar_colegio(colegio):
     colegio.activo = True
     colegio.desactivado_en = None
     colegio.save(update_fields=['activo', 'desactivado_en', 'updated_at'])
+    colegio.sedes.filter(es_principal=True).update(activa=True, desactivado_en=None)
     for admin in colegio.usuarios.filter(rol='admin_colegio', is_active=False):
         _reactivar_cuenta(admin)
 
@@ -193,6 +209,10 @@ def _reactivar_colegio(colegio):
 def _reactivar_sede(sede):
     if not sede.colegio.activo:
         raise PapeleraError('Su colegio está desactivado: reactívalo primero.')
+    if not sede.colegio.es_multisede:
+        raise PapeleraError(
+            'Su colegio no tiene el plan Avanzado (multisede): cámbialo de plan para reactivar otras sedes.'
+        )
     sede.activa = True
     sede.desactivado_en = None
     sede.save(update_fields=['activa', 'desactivado_en', 'updated_at'])
@@ -208,6 +228,10 @@ def _reactivar_estudiante(estudiante):
     estudiante.activo = True
     estudiante.desactivado_en = None
     estudiante.save(update_fields=['activo', 'desactivado_en', 'updated_at'])
+    if estudiante.colegio_id:
+        # Si su colegio había desvinculado al apoderado, vuelve a quedar vinculado.
+        from .vinculos import vincular_apoderado
+        vincular_apoderado(estudiante.apoderado, estudiante.colegio, notificar=False)
 
 
 def _reactivar_furgon(furgon):
@@ -236,6 +260,19 @@ def _reactivar_ruta(ruta):
     sincronizar_conductor_de_estudiantes(ruta.estudiantes.values_list('id', flat=True))
 
 
+def _reactivar_estudiante_habilitado(entrada):
+    if not entrada.colegio.activo:
+        raise PapeleraError('Su colegio está desactivado: reactívalo primero.')
+    otra = EstudianteHabilitado.objects.filter(rut=entrada.rut, activo=True).exclude(pk=entrada.pk).first()
+    if otra:
+        raise PapeleraError(f'Este estudiante ya está habilitado en {otra.colegio.nombre}.')
+    if Estudiante.todos.filter(rut=entrada.rut).exists():
+        raise PapeleraError('Este estudiante ya está inscrito: no necesita habilitación.')
+    entrada.activo = True
+    entrada.desactivado_en = None
+    entrada.save(update_fields=['activo', 'desactivado_en'])
+
+
 def _reactivar_rut(entrada):
     entrada.activo = True
     entrada.desactivado_en = None
@@ -262,7 +299,8 @@ TIPOS = {
     },
     'sede': {
         'titulo': 'Sedes',
-        'papelera': lambda colegio_id: Sede.objects.filter(activa=False),
+        # La sede principal sigue al colegio, así que no aparece sola en la papelera.
+        'papelera': lambda colegio_id: Sede.objects.filter(activa=False, es_principal=False),
         'buscar': lambda pk: Sede.objects.get(pk=pk),
         'colegio_de': lambda obj: obj.colegio_id,
         'nombre': lambda obj: obj.nombre,
@@ -322,6 +360,15 @@ TIPOS = {
         'nombre': lambda obj: obj.nombre,
         'detalle': lambda obj: 'Ida' if obj.sentido == 'hacia_colegio' else 'Vuelta',
         'reactivar': _reactivar_ruta,
+    },
+    'estudiante_habilitado': {
+        'titulo': 'Estudiantes habilitados',
+        'papelera': lambda colegio_id: EstudianteHabilitado.objects.filter(activo=False),
+        'buscar': lambda pk: EstudianteHabilitado.objects.get(pk=pk),
+        'colegio_de': lambda obj: obj.colegio_id,
+        'nombre': lambda obj: obj.rut,
+        'detalle': lambda obj: f'Apoderado {obj.rut_apoderado} · {obj.colegio.nombre}',
+        'reactivar': _reactivar_estudiante_habilitado,
     },
     'rut_habilitado': {
         'titulo': 'RUT habilitados',

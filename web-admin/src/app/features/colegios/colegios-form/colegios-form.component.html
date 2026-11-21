@@ -40,6 +40,26 @@
           />
         </div>
 
+        @if (!soloContacto) {
+          <div class="form-group full-width">
+            <label>Plan *</label>
+            <select
+              name="plan"
+              [ngModel]="formData().plan"
+              (ngModelChange)="formData.update(f => ({ ...f, plan: $event }))"
+            >
+              @for (plan of planes; track plan.valor) {
+                <option [ngValue]="plan.valor">{{ plan.nombre }} — {{ plan.detalle }}</option>
+              }
+            </select>
+            <small class="plan-ayuda">
+              {{ formData().plan === 'avanzado'
+                ? 'Multisede: la sede principal se crea con los datos del colegio y luego puedes agregar más sedes.'
+                : 'Una sola sede: se crea automáticamente con los datos del colegio y no se muestra.' }}
+            </small>
+          </div>
+        }
+
         <div class="form-group">
           <label>Teléfono Institucional *</label>
           <input

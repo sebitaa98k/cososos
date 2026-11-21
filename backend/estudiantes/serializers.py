@@ -10,6 +10,7 @@ from rest_framework import serializers
 from usuarios.autorizaciones import inspectores_de, personas_autorizadas_a_mostrar
 from usuarios.inasistencias import hoy_chile
 from usuarios.models import Estudiante
+from usuarios.planes import NombreSedeVisible, sede_del_registro
 
 
 class EstudianteSerializer(serializers.ModelSerializer):
@@ -26,7 +27,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
     inspectores = serializers.SerializerMethodField(read_only=True)
     tiene_conductor_operacional = serializers.SerializerMethodField(read_only=True)
     colegio_nombre = serializers.SerializerMethodField(read_only=True)
-    sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
+    sede_nombre = NombreSedeVisible()
 
     MAX_FOTO_BYTES = 5 * 1024 * 1024
     MAX_FOTO_PIXELS = 20_000_000
@@ -63,6 +64,9 @@ class EstudianteSerializer(serializers.ModelSerializer):
         instance = self.instance
         colegio = attrs.get('colegio', getattr(instance, 'colegio', None))
         sede = attrs.get('sede', getattr(instance, 'sede', None))
+        if colegio and not colegio.es_multisede:
+            # Colegio de una sola sede: el estudiante queda en la principal sin que nadie la elija.
+            sede = attrs['sede'] = sede_del_registro(colegio, sede)
         conductor = attrs.get('conductor', getattr(instance, 'conductor', None))
         latitud = attrs.get('latitud', getattr(instance, 'latitud', None))
         longitud = attrs.get('longitud', getattr(instance, 'longitud', None))

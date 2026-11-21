@@ -19,7 +19,7 @@ def _usuario(email, rol, colegio):
 
 class InspectorSedeTests(APITestCase):
     def setUp(self):
-        self.colegio = Colegio.objects.create(nombre='Colegio A')
+        self.colegio = Colegio.objects.create(nombre='Colegio A', plan=Colegio.PLAN_AVANZADO)
         self.sede_a = Sede.objects.create(colegio=self.colegio, nombre='Sede A')
         self.sede_b = Sede.objects.create(colegio=self.colegio, nombre='Sede B')
         self.admin = _usuario('admin@example.com', 'admin_colegio', self.colegio)

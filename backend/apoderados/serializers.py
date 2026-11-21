@@ -198,14 +198,30 @@ class ApoderadoSerializer(serializers.ModelSerializer):
     telefono = serializers.SerializerMethodField()
     usuario = serializers.CharField(source='email', read_only=True)
     estudiantes = serializers.SerializerMethodField()
+    # El colegio de la cuenta es el "dueño": el primero que lo registró y el único que edita sus datos.
     colegio_id = serializers.ReadOnlyField(source='colegio.id')
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
+    colegios_vinculados = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
         fields = [
             'id', 'perfil_id', 'usuario', 'email', 'first_name', 'last_name',
-            'nombre_completo', 'rut', 'telefono', 'rol', 'colegio_id', 'colegio_nombre', 'estudiantes'
+            'nombre_completo', 'rut', 'telefono', 'rol', 'colegio_id', 'colegio_nombre',
+            'colegios_vinculados', 'estudiantes'
+        ]
+
+    def get_colegios_vinculados(self, obj):
+        """Todos los colegios del apoderado (tiene hijos en más de uno)."""
+        from usuarios.vinculos import colegios_del_apoderado
+
+        perfil = getattr(obj, 'perfil_apoderado', None)
+        if perfil is None:
+            return []
+        ids = colegios_del_apoderado(perfil)
+        return [
+            {'id': colegio.id, 'nombre': colegio.nombre, 'es_dueno': colegio.id == perfil.colegio_id}
+            for colegio in Colegio.objects.filter(id__in=ids).order_by('nombre')
         ]
 
     def get_nombre_completo(self, obj):

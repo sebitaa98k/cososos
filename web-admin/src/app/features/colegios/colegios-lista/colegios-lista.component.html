@@ -3,7 +3,7 @@
   <div class="page-header">
     <div class="header-info">
       <h1>Gestión de Colegios</h1>
-      <p class="subtitle">Administra las instituciones educativas y sus sedes asociadas en la plataforma</p>
+      <p class="subtitle">Administra las instituciones educativas, su plan y, en los colegios multisede, sus sedes</p>
     </div>
     <div class="header-actions">
       <a routerLink="/colegios/nuevo" class="btn btn-primary rs-btn rs-btn--primary">
@@ -61,6 +61,7 @@
             <tr>
               <th>Colegio</th>
               <th>RBD</th>
+              <th>Plan</th>
               <th>Sedes</th>
               <th>Estudiantes</th>
               <th>Conductores</th>
@@ -80,10 +81,16 @@
                   </div>
                 </td>
                 <td>{{ colegio.rbd || '-' }}</td>
+                <td><span class="metric-pill">{{ colegio.plan_nombre || 'Básico' }}</span></td>
                 <td>
-                  <button class="badge-button" (click)="abrirModalSedes(colegio)">
-                    🏢 {{ colegio.total_sedes || 0 }} sedes
-                  </button>
+                  <!-- Solo los colegios multisede muestran sus sedes; los demás tienen una sola, oculta. -->
+                  @if (colegio.es_multisede) {
+                    <button class="badge-button" (click)="abrirModalSedes(colegio)">
+                      🏢 {{ colegio.total_sedes || 0 }} sedes
+                    </button>
+                  } @else {
+                    <span class="sin-sedes">—</span>
+                  }
                 </td>
                 <td><span class="metric-pill">🎒 {{ colegio.total_estudiantes || 0 }}</span></td>
                 <td><span class="metric-pill">🚌 {{ colegio.total_conductores || 0 }}</span></td>

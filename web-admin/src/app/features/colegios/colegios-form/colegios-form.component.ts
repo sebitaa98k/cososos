@@ -2,7 +2,7 @@ import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { ColegioService, Colegio } from '../../../core/services/colegio.service';
+import { ColegioService, Colegio, PLANES_COLEGIO, PlanColegio } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { REGION_METROPOLITANA } from '../../../shared/chile-territorio';
 import { SelectorUbicacionComponent, UbicacionSeleccionada } from '../../../shared/selector-ubicacion/selector-ubicacion.component';
@@ -27,6 +27,9 @@ export class ColegiosFormComponent implements OnInit {
   esEdicion = signal(false);
   colegioId = signal<number | null>(null);
   guardando = signal(false);
+  readonly planes = PLANES_COLEGIO;
+  /** Plan guardado, para avisar antes de dejar de ser multisede. */
+  planOriginal = signal<PlanColegio>('basico');
 
   formData = signal<Partial<Colegio>>({
     nombre: '',
@@ -38,6 +41,7 @@ export class ColegiosFormComponent implements OnInit {
     longitud: null,
     telefono: '',
     email_contacto: '',
+    plan: 'basico',
     activo: true
   });
 
@@ -66,8 +70,10 @@ export class ColegiosFormComponent implements OnInit {
           longitud: data.longitud ?? null,
           telefono: data.telefono || '',
           email_contacto: data.email_contacto || '',
+          plan: data.plan || 'basico',
           activo: data.activo
         });
+        this.planOriginal.set(data.plan || 'basico');
       },
       error: () => {
         alert('No se pudo cargar la información del colegio.');
@@ -128,6 +134,14 @@ export class ColegiosFormComponent implements OnInit {
       return;
     }
 
+    const dejaDeSerMultisede = this.esEdicion() && this.planOriginal() === 'avanzado' && data.plan !== 'avanzado';
+    if (dejaDeSerMultisede && !confirm(
+      'El colegio dejará de ser multisede. Solo se mantendrá la sede principal: las demás sedes se desactivarán ' +
+      'junto con sus estudiantes, furgones, rutas e inspectores (quedan en la papelera). ¿Continuar?'
+    )) {
+      return;
+    }
+
     this.guardando.set(true);
 
     if (this.esEdicion() && this.colegioId()) {
@@ -135,9 +149,12 @@ export class ColegiosFormComponent implements OnInit {
         ? { telefono: data.telefono, email_contacto: data.email_contacto }
         : data;
       this.colegioService.updateColegio(this.colegioId()!, cambios).subscribe({
-        next: () => {
+        next: (res: any) => {
           this.guardando.set(false);
-          alert(this.soloContacto ? 'Datos de contacto actualizados.' : 'Colegio actualizado exitosamente.');
+          const base = this.soloContacto ? 'Datos de contacto actualizados.' : 'Colegio actualizado exitosamente.';
+          alert(res?.message ? `${base}
+
+${res.message}` : base);
           this.router.navigate([this.rutaVolver]);
         },
         error: (err) => {

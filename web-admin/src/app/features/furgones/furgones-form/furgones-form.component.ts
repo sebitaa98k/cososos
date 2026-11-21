@@ -1,9 +1,9 @@
-import { Component, OnInit, effect, signal, untracked } from '@angular/core';
+import { Component, OnInit, computed, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FurgonesService, Furgon } from '../../../core/services/furgones.service';
-import { ColegioService, Sede } from '../../../core/services/colegio.service';
+import { ColegioService, Sede, sedeUnicaOculta } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -21,6 +21,8 @@ export class FurgonesFormComponent implements OnInit {
   guardando = signal(false);
   cargandoSedes = signal(true);
   sedes = signal<Sede[]>([]);
+  /** Colegio de una sola sede: se usa sin mostrar el selector. */
+  sedeOculta = computed(() => sedeUnicaOculta(this.sedes()));
   errorMensaje = signal('');
 
   constructor(
@@ -87,6 +89,8 @@ export class FurgonesFormComponent implements OnInit {
     this.colegioService.getSedes(colegioId).subscribe({
       next: sedes => {
         this.sedes.set(sedes || []);
+        const unica = this.sedeOculta();
+        if (unica) this.furgonForm.patchValue({ sede: unica.id });
         this.cargandoSedes.set(false);
       },
       error: error => {

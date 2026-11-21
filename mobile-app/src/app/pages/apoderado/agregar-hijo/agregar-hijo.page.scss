@@ -727,3 +727,7 @@ ion-textarea {
   padding: 14px 16px 24px;
   text-align: center;
 }
+
+.error-text {
+  color: var(--ion-color-danger, #c5000f);
+}

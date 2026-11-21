@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from usuarios.planes import nombre_establecimiento
 from usuarios.optimizacion_rutas import distancia_km
 
 DISTANCIA_MAXIMA_METROS = 100
@@ -22,7 +23,7 @@ def _coordenadas(objeto):
 
 def punto_del_colegio(ruta):
     """La sede de la ruta o, si no tiene, el colegio."""
-    nombre = ruta.sede.nombre if ruta.sede_id else (ruta.colegio.nombre if ruta.colegio_id else 'el colegio')
+    nombre = nombre_establecimiento(ruta)
     return _coordenadas(ruta.sede if ruta.sede_id else ruta.colegio), nombre
 
 

@@ -138,6 +138,8 @@ class DashboardStatsView(APIView):
                 'rutas_sin_furgon': rutas_sin_furgon,
                 'sedes_sin_inspector': sedes_sin_inspector,
             }
+            # Si no es multisede, la alerta de inspector habla del colegio y no de su sede (que no se muestra).
+            data['colegio_multisede'] = Colegio.objects.filter(pk=colegio_id, plan=Colegio.PLAN_AVANZADO).exists()
 
         # En modo global (sin colegio_id), incluir conteo total de colegios registrados
         if not colegio_id:

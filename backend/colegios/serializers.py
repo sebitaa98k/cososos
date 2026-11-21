@@ -1,24 +1,52 @@
 from usuarios.obligatorios import campos_faltantes
 """Colegios y sedes."""
+from django.db import transaction
 from rest_framework import serializers
 
 from usuarios.models import Colegio, Sede
+from usuarios.papelera import PapeleraError
+from usuarios.planes import asegurar_sede_principal, cambiar_plan, sincronizar_sede_principal
 
 
 class ColegioSerializer(serializers.ModelSerializer):
     total_estudiantes = serializers.SerializerMethodField()
     total_conductores = serializers.SerializerMethodField()
     total_sedes = serializers.SerializerMethodField()
+    plan_nombre = serializers.CharField(source='get_plan_display', read_only=True)
+    es_multisede = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Colegio
         fields = [
-            'id', 'nombre', 'rbd', 'direccion', 'comuna', 'region', 'latitud', 'longitud', 'telefono',
+            'id', 'nombre', 'rbd', 'plan', 'plan_nombre', 'es_multisede',
+            'direccion', 'comuna', 'region', 'latitud', 'longitud', 'telefono',
             'email_contacto', 'activo', 'total_estudiantes',
             'total_conductores', 'total_sedes', 'created_at', 'updated_at'
         ]
         # `activo` solo cambia con Desactivar y la Papelera, que revisan que el colegio esté vacío.
         read_only_fields = ['id', 'activo', 'created_at', 'updated_at']
+
+    # Mensaje del cambio de plan (por ejemplo, qué sedes se desactivaron), para mostrarlo en el panel.
+    mensaje_plan = ''
+
+    @transaction.atomic
+    def create(self, validated_data):
+        colegio = super().create(validated_data)
+        # Todo colegio nace con su sede principal, copiada de sus datos. Solo se ve si es multisede.
+        asegurar_sede_principal(colegio)
+        return colegio
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        nuevo_plan = validated_data.pop('plan', instance.plan)
+        colegio = super().update(instance, validated_data)
+        if nuevo_plan != colegio.plan:
+            try:
+                self.mensaje_plan = cambiar_plan(colegio, nuevo_plan)
+            except PapeleraError as exc:
+                raise serializers.ValidationError({'plan': str(exc)}) from exc
+        sincronizar_sede_principal(colegio)
+        return colegio
 
     def validate(self, attrs):
         instance = self.instance
@@ -63,12 +91,14 @@ class ColegioSerializer(serializers.ModelSerializer):
         return obj.conductores.count()
 
     def get_total_sedes(self, obj):
-        return obj.sedes.count()
+        # Las sedes solo existen a la vista en los colegios multisede.
+        return obj.sedes.filter(activa=True).count() if obj.es_multisede else 0
 
 
 class SedeSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
     inspectores = serializers.SerializerMethodField()
+    oculta = serializers.BooleanField(read_only=True)
 
     def validate_colegio(self, value):
         if value and not value.activo:
@@ -80,9 +110,9 @@ class SedeSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'colegio', 'colegio_nombre', 'nombre',
             'direccion', 'comuna', 'region', 'latitud', 'longitud', 'telefono',
-            'activa', 'inspectores', 'created_at', 'updated_at'
+            'activa', 'es_principal', 'oculta', 'inspectores', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'es_principal', 'created_at', 'updated_at']
 
     def get_inspectores(self, obj):
         """Inspectores de la sede: puede haber varios, para que siempre haya quien reciba."""
@@ -97,6 +127,12 @@ class SedeSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         instance = self.instance
+        if instance and instance.es_principal:
+            # La sede principal usa los datos del colegio: se cambian editando el colegio.
+            for campo in Sede.CAMPOS_DEL_COLEGIO:
+                attrs.pop(campo, None)
+            # Y se mantiene activa mientras el colegio lo esté.
+            attrs.pop('activa', None)
         latitud = attrs.get('latitud', getattr(instance, 'latitud', None))
         longitud = attrs.get('longitud', getattr(instance, 'longitud', None))
         direccion = attrs.get('direccion', getattr(instance, 'direccion', None))

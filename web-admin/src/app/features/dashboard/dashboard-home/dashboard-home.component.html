@@ -279,7 +279,7 @@
             <div
               class="alert-card danger clickable"
               [routerLink]="['/delegados/nuevo']"
-              title="Registrar un inspector para la sede"
+              title="Registrar un inspector"
             >
               <div class="alert-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -288,12 +288,19 @@
                 </svg>
               </div>
               <div class="alert-content">
-                <span class="alert-card-title">Sedes sin inspector</span>
-                <span class="alert-card-desc">
-                  <strong>{{ alertas()!.sedes_sin_inspector }}</strong>
-                  {{ alertas()!.sedes_sin_inspector === 1 ? 'sede no tiene' : 'sedes no tienen' }} inspector:
-                  nadie puede recibir a sus estudiantes en el colegio.
-                </span>
+                @if (colegioMultisede()) {
+                  <span class="alert-card-title">Sedes sin inspector</span>
+                  <span class="alert-card-desc">
+                    <strong>{{ alertas()!.sedes_sin_inspector }}</strong>
+                    {{ alertas()!.sedes_sin_inspector === 1 ? 'sede no tiene' : 'sedes no tienen' }} inspector:
+                    nadie puede recibir a sus estudiantes en el colegio.
+                  </span>
+                } @else {
+                  <span class="alert-card-title">Colegio sin inspector</span>
+                  <span class="alert-card-desc">
+                    El colegio no tiene inspector: nadie puede recibir a sus estudiantes en el colegio.
+                  </span>
+                }
               </div>
               <div class="alert-action">
                 <span>Registrar</span>

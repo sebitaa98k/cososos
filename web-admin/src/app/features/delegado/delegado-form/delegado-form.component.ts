@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { DelegadoService } from '../../../core/services/delegado.service';
-import { ColegioService, Sede } from '../../../core/services/colegio.service';
+import { ColegioService, Sede, sedeUnicaOculta } from '../../../core/services/colegio.service';
 import { AuthService } from '../../../core/services/auth.service';
 
 import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
@@ -22,6 +22,11 @@ export class DelegadoFormComponent implements OnInit {
   delegadoId: number | null = null;
   sedes: Sede[] = [];
   sedesCargadas = false;
+
+  /** Colegio de una sola sede: el inspector queda en ella sin mostrar el selector. */
+  get sedeOculta(): boolean {
+    return !!sedeUnicaOculta(this.sedes);
+  }
 
   get tituloFormulario(): string {
     const esDelegadoColegio = this.delegadoForm?.value.tipo_delegado === 'sede';

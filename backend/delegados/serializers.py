@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from usuarios.autorizaciones import estudiantes_autorizados_de, estudiantes_del_inspector, normalizar_rut
 from usuarios.models import Colegio, Estudiante, PerfilDelegado, PersonaAutorizada, Usuario
+from usuarios.planes import NombreSedeVisible
 
 
 class RegistroDelegadoSerializer(serializers.Serializer):
@@ -92,7 +93,7 @@ class DelegadoEstudianteSerializer(serializers.ModelSerializer):
     conductor_nombre = serializers.SerializerMethodField()
     conductor_telefono = serializers.SerializerMethodField()
     colegio_nombre = serializers.ReadOnlyField(source='colegio.nombre')
-    sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
+    sede_nombre = NombreSedeVisible()
 
     class Meta:
         model = Estudiante
@@ -176,6 +177,10 @@ class DelegadoSerializer(serializers.ModelSerializer):
         if not hasattr(obj, 'perfil_delegado'):
             return []
         return [
-            {'id': item.sede_id, 'nombre': item.sede.nombre, 'colegio_id': item.sede.colegio_id}
-            for item in obj.perfil_delegado.sedes_responsable.filter(activo=True).select_related('sede')
+            {
+                'id': item.sede_id, 'nombre': item.sede.nombre, 'colegio_id': item.sede.colegio_id,
+                # En colegios de una sola sede la pantalla no la muestra.
+                'oculta': item.sede.oculta,
+            }
+            for item in obj.perfil_delegado.sedes_responsable.filter(activo=True).select_related('sede__colegio')
         ]

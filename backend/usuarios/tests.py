@@ -83,7 +83,8 @@ class AdminMulticolegioApiTests(TestCase):
             'latitud': '-33.450000', 'longitud': '-70.660000', 'telefono': '+56222222222',
         }
         colegio_res = self.client.post('/api/colegios/', {
-            'nombre': 'Colegio C', 'rbd': '99999', 'email_contacto': 'c@example.com', **ubicacion,
+            'nombre': 'Colegio C', 'rbd': '99999', 'email_contacto': 'c@example.com', 'plan': 'avanzado',
+            **ubicacion,
         }, format='json')
         self.assertEqual(colegio_res.status_code, 201, colegio_res.data)
         colegio_id = colegio_res.json()['id']

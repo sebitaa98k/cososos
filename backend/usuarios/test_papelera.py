@@ -18,7 +18,7 @@ def _usuario(email, rol, colegio):
 
 class PapeleraTests(APITestCase):
     def setUp(self):
-        self.colegio = Colegio.objects.create(nombre='Colegio A')
+        self.colegio = Colegio.objects.create(nombre='Colegio A', plan=Colegio.PLAN_AVANZADO)
         self.otro_colegio = Colegio.objects.create(nombre='Colegio B')
         self.sede = Sede.objects.create(colegio=self.colegio, nombre='Sede A')
         self.admin = _usuario('admin@example.com', 'admin_colegio', self.colegio)

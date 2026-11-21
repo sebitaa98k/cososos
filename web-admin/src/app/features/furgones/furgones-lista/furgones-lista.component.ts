@@ -13,6 +13,10 @@ import { alCambiarColegio } from '../../../core/utils/al-cambiar-colegio';
 })
 export class FurgonesListaComponent implements OnInit {
   furgones = signal<Furgon[]>([]);
+  /** La columna Sede solo aparece si hay furgones de colegios multisede (los demás la traen vacía). */
+  mostrarSede(): boolean {
+    return this.furgones().some(furgon => !!furgon.sede_nombre);
+  }
   cargando = signal<boolean>(true);
   errorMensaje = signal('');
 

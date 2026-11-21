@@ -11,11 +11,21 @@ export interface ColegioItem {
   activo?: boolean;
 }
 
+export interface HabilitacionEstudiante {
+  habilitado: boolean;
+  rut: string;
+  colegio_id: number;
+  colegio_nombre: string;
+  es_multisede: boolean;
+}
+
 export interface SedeItem {
   id: number;
   colegio: number;
   nombre: string;
   activa?: boolean;
+  /** Colegio que no es multisede: la sede existe, pero no se muestra. */
+  oculta?: boolean;
   latitud?: number | string | null;
   longitud?: number | string | null;
 }
@@ -126,6 +136,17 @@ export class EstudianteService {
     return this.http.get<ColegioItem[]>(
       `${this.apiUrl}/colegios/`,
       { headers: this.getAuthHeaders() }
+    );
+  }
+
+  /**
+   * A qué colegio va el hijo: lo decide el colegio que lo habilitó con el RUT del apoderado, no el apoderado
+   * (puede tener hijos en varios colegios). Responde 404 si ese estudiante no está habilitado para la cuenta.
+   */
+  consultarHabilitacion(rutEstudiante: string): Observable<HabilitacionEstudiante> {
+    return this.http.get<HabilitacionEstudiante>(
+      `${this.apiUrl}/apoderado/habilitacion-estudiante/`,
+      { headers: this.getAuthHeaders(), params: { rut: rutEstudiante } }
     );
   }
 

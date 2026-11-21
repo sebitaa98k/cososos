@@ -11,7 +11,8 @@ from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from usuarios.models import DelegadoSede, Estudiante, Sede, Usuario
+from usuarios.models import Colegio, DelegadoSede, Estudiante, Sede, Usuario
+from usuarios.planes import sede_del_registro
 from usuarios.permissions import IsAdministrador
 from autenticacion.serializers import UsuarioResponseSerializer
 from delegados.serializers import (
@@ -125,7 +126,11 @@ class DelegadoAdminListCreateView(APIView):
 
         # El inspector se crea siempre con su sede: se valida antes de crear la cuenta.
         sede = None
-        if tipo_delegado == 'sede':
+        colegio_destino = Colegio.objects.filter(pk=target_colegio_id).first() if target_colegio_id else None
+        if tipo_delegado == 'sede' and colegio_destino and not colegio_destino.es_multisede:
+            # Colegio de una sola sede: el inspector queda en la principal sin elegirla.
+            sede = sede_del_registro(colegio_destino, None)
+        elif tipo_delegado == 'sede':
             if not sede_id:
                 return Response({'message': 'Selecciona la sede del inspector.'}, status=400)
             sede = Sede.objects.filter(pk=sede_id, colegio_id=target_colegio_id, activa=True).first()
@@ -234,8 +239,11 @@ class DelegadoAdminDetailView(APIView):
             sede = None
             if perfil.tipo_delegado == 'inspector':
                 sede_id = request.data.get('sede_id') if 'sede_id' in request.data else None
-                if sede_id:
-                    colegio_sede = colegio_id or perfil.colegio_id or delegado.colegio_id
+                colegio_sede = colegio_id or perfil.colegio_id or delegado.colegio_id
+                colegio_inspector = Colegio.objects.filter(pk=colegio_sede).first() if colegio_sede else None
+                if colegio_inspector and not colegio_inspector.es_multisede:
+                    sede = sede_del_registro(colegio_inspector, None)
+                elif sede_id:
                     sede = Sede.objects.filter(pk=sede_id, colegio_id=colegio_sede, activa=True).first()
                     if not sede:
                         return Response({'message': 'La sede no pertenece al colegio administrado.'}, status=400)

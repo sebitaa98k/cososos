@@ -25,6 +25,8 @@
             }
           </select>
         </div>
+        <!-- Sede: solo en colegios multisede. En los demás se usa la única sede, sin mostrarla. -->
+        @if (!sedeOculta()) {
         <div class="rs-form-field">
           <label class="rs-label" for="sede">Sede *</label>
           <select class="rs-select" id="sede" formControlName="sede">
@@ -34,6 +36,7 @@
             }
           </select>
         </div>
+        }
         <div class="rs-form-field">
           <label class="rs-label" for="conductor">Conductor</label>
           <select class="rs-select" id="conductor" formControlName="conductor_id">
@@ -118,7 +121,7 @@
           <small>Se usa en Auditoría y Reportes para medir la puntualidad.</small>
         </div>
 
-        @if (sedeSeleccionada(); as sede) {
+        @if (!sedeOculta() && sedeSeleccionada(); as sede) {
           <div class="location-summary full-width">
             <strong>{{ rutaForm.value.sentido === 'hacia_colegio' ? 'Destino automático' : 'Origen automático' }}: {{ sede.nombre }}</strong>
             <span>{{ sede.direccion ? sede.direccion + (sede.comuna ? ', ' + sede.comuna : '') : 'Sin dirección registrada' }}</span>

@@ -89,7 +89,8 @@
           </div>
         }
 
-        <!-- Sede -->
+        <!-- Sede: solo en colegios multisede. En los demás se usa la única sede, sin mostrarla. -->
+        @if (!sedeOculta()) {
         <div class="form-group">
           <label for="sede">Sede Institucional *</label>
           <select
@@ -109,11 +110,12 @@
           @if (errorSedes()) {
             <span class="error-text">{{ errorSedes() }}</span>
           } @else if (!cargandoSedes() && estudianteForm.get('colegio')?.value && sedes().length === 0) {
-            <span class="error-text">Este colegio no tiene sedes activas. Crea una sede antes de registrar estudiantes.</span>
+            <span class="error-text">Este colegio no tiene sedes activas. Revisa sus sedes antes de registrar estudiantes.</span>
           } @else if (isFieldInvalid('sede')) {
             <span class="error-text">La sede es obligatoria.</span>
           }
         </div>
+        }
 
         <!-- Curso -->
         <div class="form-group">

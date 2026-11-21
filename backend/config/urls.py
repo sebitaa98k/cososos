@@ -3,6 +3,9 @@ from django.urls import path, include
 from rutas.auditoria_views import AuditoriaRecorridosView
 from rutas.reportes_views import ReporteRecorridosView
 from apoderados.ruts_views import LiberarRutView, RutHabilitadoDetalleView, RutsHabilitadosView
+from apoderados.estudiantes_habilitados_views import (
+    ConsultarHabilitacionView, EstudianteHabilitadoDetalleView, EstudiantesHabilitadosView,
+)
 from autenticacion.terminos_views import AuditoriaTerminosView
 from apoderados.views import ApoderadoPerfilView, ActivarContratoView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView, ContratoVigenteView
 from colegios.views import (
@@ -113,6 +116,12 @@ urlpatterns = [
     path('api/apoderados/ruts-habilitados/', RutsHabilitadosView.as_view(), name='ruts-habilitados'),
     path('api/apoderados/ruts-habilitados/<int:entrada_id>/', RutHabilitadoDetalleView.as_view(), name='rut-habilitado-detalle'),
     path('api/apoderados/ruts-habilitados/<int:entrada_id>/liberar/', LiberarRutView.as_view(), name='rut-habilitado-liberar'),
+    path('api/apoderados/estudiantes-habilitados/', EstudiantesHabilitadosView.as_view(), name='estudiantes-habilitados'),
+    path(
+        'api/apoderados/estudiantes-habilitados/<int:entrada_id>/',
+        EstudianteHabilitadoDetalleView.as_view(), name='estudiante-habilitado-detalle',
+    ),
+    path('api/apoderado/habilitacion-estudiante/', ConsultarHabilitacionView.as_view(), name='habilitacion-estudiante'),
     path('api/apoderados/perfil/', ApoderadoPerfilView.as_view(), name='apoderado-perfil'),
     path('api/apoderados/contrato-vigente/', ContratoVigenteView.as_view(), name='apoderado-contrato-vigente'),
     path('api/apoderados/<int:apoderado_id>/', ApoderadoDetailView.as_view(), name='apoderado-detail'),

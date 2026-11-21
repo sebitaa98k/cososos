@@ -33,6 +33,8 @@
       }
     </div>
 
+    <!-- Sede: solo en colegios multisede. En los demás se usa la única sede, sin mostrarla. -->
+    @if (!sedeOculta()) {
     <div class="rs-form-field">
       <label class="rs-label" for="sede">Sede *</label>
       <select class="rs-select" id="sede" formControlName="sede">
@@ -42,13 +44,14 @@
         }
       </select>
       @if (!cargandoSedes() && sedes().length === 0) {
-        <span class="rs-field-error">El colegio no tiene sedes activas. Crea una sede antes de registrar furgones.</span>
+        <span class="rs-field-error">El colegio no tiene sedes activas. Revisa sus sedes antes de registrar furgones.</span>
       }
       @if (furgonForm.get('sede')?.invalid && furgonForm.get('sede')?.touched) {
         <span class="rs-field-error">La sede es obligatoria</span>
       }
-      <small class="rs-help">El conductor se asigna al crear o editar una ruta, eligiendo este furgón.</small>
     </div>
+    }
+    <small class="rs-help">El conductor se asigna al crear o editar una ruta, eligiendo este furgón.</small>
 
     <div class="rs-form-field">
       <label class="rs-label" for="estado">Estado Operativo</label>

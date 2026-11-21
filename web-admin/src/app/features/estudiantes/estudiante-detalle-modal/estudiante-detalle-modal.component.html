@@ -27,10 +27,13 @@
             <label>Colegio:</label>
             <span>🏫 {{ estudiante.colegio_nombre || 'No asignado' }}</span>
           </div>
-          <div class="info-group">
-            <label>Sede:</label>
-            <span>🏢 {{ estudiante.sede_nombre || 'Sede Principal / Sin especificar' }}</span>
-          </div>
+          <!-- En los colegios que no son multisede la sede no se muestra (viene vacía). -->
+          @if (estudiante.sede_nombre) {
+            <div class="info-group">
+              <label>Sede:</label>
+              <span>🏢 {{ estudiante.sede_nombre }}</span>
+            </div>
+          }
           <div class="info-group">
             <label>Curso:</label>
             <span>{{ estudiante.curso || 'No especificado' }}</span>

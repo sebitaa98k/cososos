@@ -30,7 +30,19 @@ def unir_direccion(*partes):
     return ', '.join(parte.strip() for parte in partes if parte and parte.strip())
 
 class Colegio(models.Model):
+    # Básico y Estándar tienen una sola sede (la principal, oculta). Solo Avanzado es multisede.
+    # El límite de estudiantes de cada plan todavía no se aplica.
+    PLAN_BASICO = 'basico'
+    PLAN_ESTANDAR = 'estandar'
+    PLAN_AVANZADO = 'avanzado'
+    PLANES = (
+        (PLAN_BASICO, 'Básico'),
+        (PLAN_ESTANDAR, 'Estándar'),
+        (PLAN_AVANZADO, 'Avanzado (multisede)'),
+    )
+
     nombre = models.CharField(max_length=200, unique=True)
+    plan = models.CharField(max_length=20, choices=PLANES, default=PLAN_BASICO)
     rbd = models.CharField(max_length=50, null=True, blank=True)
     direccion = models.CharField(max_length=255, null=True, blank=True)
     comuna = models.CharField(max_length=100, blank=True, default='')
@@ -53,9 +65,21 @@ class Colegio(models.Model):
     def direccion_completa(self):
         return unir_direccion(self.direccion, self.comuna, self.region)
 
+    @property
+    def es_multisede(self):
+        return self.plan == self.PLAN_AVANZADO
+
+    def sede_principal(self):
+        return self.sedes.filter(es_principal=True).first()
+
 
 class Sede(models.Model):
+    # Datos que la sede principal copia siempre de su colegio.
+    CAMPOS_DEL_COLEGIO = ('direccion', 'comuna', 'region', 'latitud', 'longitud', 'telefono')
+
     colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='sedes')
+    # Se crea junto con el colegio y usa sus mismos datos. En Básico y Estándar es la única y no se muestra.
+    es_principal = models.BooleanField(default=False)
     nombre = models.CharField(max_length=150)
     direccion = models.CharField(max_length=255, null=True, blank=True)
     comuna = models.CharField(max_length=100, blank=True, default='')
@@ -69,8 +93,20 @@ class Sede(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['colegio'], condition=Q(es_principal=True), name='una_sede_principal_por_colegio',
+            ),
+        ]
+
     def __str__(self):
         return f"{self.colegio.nombre} - {self.nombre}"
+
+    @property
+    def oculta(self):
+        """En los colegios que no son multisede la sede existe, pero no se muestra en ninguna pantalla."""
+        return not self.colegio.es_multisede
 
     @property
     def direccion_completa(self):
@@ -888,6 +924,43 @@ class RutHabilitado(models.Model):
 
     def __str__(self):
         return f'{self.rut} ({self.colegio.nombre})'
+
+
+class EstudianteHabilitado(models.Model):
+    """
+    Estudiante que un colegio autorizó para que su apoderado lo inscriba desde la app.
+
+    El colegio carga el par (RUT del apoderado, RUT del estudiante). Así, cuando el apoderado agrega a su
+    hijo, el colegio sale de esta habilitación y no lo elige él: un apoderado con hijos en dos colegios no
+    puede inscribir a uno en el colegio equivocado. Un estudiante solo puede estar habilitado en un colegio.
+    """
+
+    colegio = models.ForeignKey(Colegio, on_delete=models.CASCADE, related_name='estudiantes_habilitados')
+    rut = RutField()
+    rut_apoderado = RutField()
+    # Se llena cuando el apoderado inscribe al estudiante.
+    estudiante = models.ForeignKey(
+        Estudiante, on_delete=models.SET_NULL, null=True, blank=True, related_name='habilitaciones',
+    )
+    usado_en = models.DateTimeField(null=True, blank=True)
+    creado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='estudiantes_habilitados_cargados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    activo = models.BooleanField(default=True)
+    # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
+    desactivado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['rut'], condition=Q(activo=True), name='estudiante_habilitado_en_un_solo_colegio',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.rut} → {self.rut_apoderado} ({self.colegio.nombre})'
 
 
 class AceptacionTerminos(models.Model):

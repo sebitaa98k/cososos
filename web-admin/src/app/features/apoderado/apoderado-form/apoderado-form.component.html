@@ -75,7 +75,9 @@
                 <th>RUT</th>
                 <th>Nombre</th>
                 <th>Curso</th>
-                <th>Sede</th>
+                @if (!sedeOculta) {
+                  <th>Sede</th>
+                }
                 <th>Estado</th>
                 <th>Acción</th>
               </tr>
@@ -86,7 +88,9 @@
                   <td><strong>{{ est.rut }}</strong></td>
                   <td>{{ est.nombre }} {{ est.apellido }}</td>
                   <td>{{ est.curso }}</td>
-                  <td>{{ nombreSede($any(est).sede) }}</td>
+                  @if (!sedeOculta) {
+                    <td>{{ nombreSede($any(est).sede) }}</td>
+                  }
                   <td><span class="badge-status">{{ est.estado_matricula }}</span></td>
                   <td>
                     <button type="button" class="btn-delete-small" (click)="removeEstudiante($index)">Quitar</button>
@@ -148,6 +152,7 @@
             </select>
           </div>
 
+          @if (!sedeOculta) {
           <div class="form-group full-width">
             <label>Sede *</label>
             <select formControlName="sede" [class.invalid]="isFieldInvalid(estudianteForm, 'sede')">
@@ -157,9 +162,10 @@
               }
             </select>
             @if (!sedes.length) {
-              <span class="error-text">El colegio no tiene sedes activas. Crea una sede antes de registrar estudiantes.</span>
+              <span class="error-text">El colegio no tiene sedes activas. Revisa sus sedes antes de registrar estudiantes.</span>
             }
           </div>
+          }
 
           <div class="form-group full-width">
             <app-selector-ubicacion

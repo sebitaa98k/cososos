@@ -35,6 +35,7 @@ export class SedesModalComponent implements OnInit {
   });
   modoEdicion = signal(false);
   sedeEditandoId = signal<number | null>(null);
+  editandoPrincipal = signal(false);
 
   ngOnInit(): void {
     this.cargarSedes();
@@ -66,6 +67,11 @@ export class SedesModalComponent implements OnInit {
     const data = this.sedeForm();
     if (!data.nombre?.trim()) {
       alert('Debe ingresar un nombre para la sede.');
+      return;
+    }
+    if (this.editandoPrincipal()) {
+      // La sede principal copia los datos del colegio: aquí solo cambia su nombre.
+      this.guardarPrincipal(data.nombre.trim());
       return;
     }
     if (!data.direccion?.trim()) {
@@ -118,11 +124,27 @@ export class SedesModalComponent implements OnInit {
     }
   }
 
+  private guardarPrincipal(nombre: string): void {
+    this.guardando.set(true);
+    this.colegioService.updateSede(this.sedeEditandoId()!, { nombre }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.resetForm();
+        this.cargarSedes();
+      },
+      error: (err) => {
+        this.guardando.set(false);
+        alert(err?.error?.message || 'Error al actualizar sede.');
+      }
+    });
+  }
+
   nombresInspectores(sede: Sede): string {
     return (sede.inspectores || []).map(inspector => inspector.nombre).join(', ');
   }
 
   editarSede(sede: Sede): void {
+    this.editandoPrincipal.set(!!sede.es_principal);
     this.modoEdicion.set(true);
     this.sedeEditandoId.set(sede.id);
     this.sedeForm.set({
@@ -151,6 +173,7 @@ export class SedesModalComponent implements OnInit {
 
   resetForm(): void {
     this.modoEdicion.set(false);
+    this.editandoPrincipal.set(false);
     this.sedeEditandoId.set(null);
     this.sedeForm.set({
       nombre: '',

@@ -7,11 +7,12 @@ from usuarios.autorizaciones import inspectores_de, personas_autorizadas_a_mostr
 from usuarios.inasistencias import ids_no_asisten
 from usuarios.models import Estudiante, PerfilConductor, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
+from usuarios.planes import NombreSedeVisible, sede_del_registro
 
 
 class RutaSerializer(serializers.ModelSerializer):
     colegio_nombre = serializers.SerializerMethodField()
-    sede_nombre = serializers.ReadOnlyField(source='sede.nombre')
+    sede_nombre = NombreSedeVisible()
     sede_direccion = serializers.ReadOnlyField(source='sede.direccion')
     sede_latitud = serializers.ReadOnlyField(source='sede.latitud')
     sede_longitud = serializers.ReadOnlyField(source='sede.longitud')
@@ -143,7 +144,7 @@ class RutaSerializer(serializers.ModelSerializer):
                 return None
             return {
                 'tipo': 'sede', 'id': sede.id,
-                'nombre': sede.nombre, 'direccion': sede.direccion_completa,
+                'nombre': sede.colegio.nombre if sede.oculta else sede.nombre, 'direccion': sede.direccion_completa,
                 'latitud': sede.latitud, 'longitud': sede.longitud,
             }
         if colegio is not None and colegio.latitud is not None and colegio.longitud is not None:
@@ -209,6 +210,8 @@ class RutaSerializer(serializers.ModelSerializer):
         instance = self.instance
         colegio = attrs.get('colegio', getattr(instance, 'colegio', None))
         sede = attrs.get('sede', getattr(instance, 'sede', None))
+        if colegio and not colegio.es_multisede:
+            sede = attrs['sede'] = sede_del_registro(colegio, sede)
         conductor = attrs.get('conductor_perfil', getattr(instance, 'conductor_perfil', None))
         furgon = attrs.get('furgon', getattr(instance, 'furgon', None))
         sentido = attrs.get('sentido', getattr(instance, 'sentido', 'hacia_colegio'))

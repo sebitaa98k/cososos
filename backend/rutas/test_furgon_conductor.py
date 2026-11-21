@@ -14,7 +14,7 @@ def _usuario(email, rol, colegio, nombre=''):
 
 class FurgonConductorTests(APITestCase):
     def setUp(self):
-        self.colegio = Colegio.objects.create(nombre='Colegio A', direccion='Calle 1', latitud='-33.45', longitud='-70.66')
+        self.colegio = Colegio.objects.create(nombre='Colegio A', plan=Colegio.PLAN_AVANZADO, direccion='Calle 1', latitud='-33.45', longitud='-70.66')
         self.sede = Sede.objects.create(
             colegio=self.colegio, nombre='Sede A', direccion='Calle 2', latitud='-33.44', longitud='-70.65',
         )

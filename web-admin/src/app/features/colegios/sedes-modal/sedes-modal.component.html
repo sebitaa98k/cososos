@@ -25,6 +25,12 @@
             />
           </div>
         </div>
+        @if (editandoPrincipal()) {
+          <p class="principal-nota">
+            Es la sede principal: usa la dirección, la ubicación y el teléfono del colegio.
+            Para cambiarlos, edita el colegio. Aquí solo puedes cambiar su nombre.
+          </p>
+        } @else {
         <div class="geo-section">
           <app-selector-ubicacion
             etiqueta="Dirección del acceso"
@@ -62,6 +68,7 @@
             </label>
           </div>
         </div>
+        }
 
         <div class="form-actions">
           <button type="button" class="btn btn-save" [disabled]="guardando()" (click)="guardarSede()">
@@ -89,6 +96,9 @@
               <div class="sede-card">
                 <div class="sede-info">
                   <span class="sede-title">🏢 {{ sede.nombre }}</span>
+                  @if (sede.es_principal) {
+                    <span class="principal-badge">Principal</span>
+                  }
                   @if (sede.direccion) {
                     <span class="sede-sub">📍 {{ sede.direccion }}{{ sede.comuna ? ', ' + sede.comuna : '' }}{{ sede.region ? ', ' + sede.region : '' }}</span>
                   }
@@ -108,7 +118,9 @@
                 </div>
                 <div class="sede-actions">
                   <button class="btn-sm edit-sm" (click)="editarSede(sede)" title="Editar">✏️</button>
-                  <button class="btn-sm delete-sm" (click)="eliminarSede(sede)" title="Desactivar">🗑️</button>
+                  @if (!sede.es_principal) {
+                    <button class="btn-sm delete-sm" (click)="eliminarSede(sede)" title="Desactivar">🗑️</button>
+                  }
                 </div>
               </div>
             }

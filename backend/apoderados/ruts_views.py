@@ -15,6 +15,7 @@ from usuarios.models import FCMToken, PerfilApoderado, RutHabilitado
 from usuarios.permissions import IsAdministrador, colegio_administrado
 from usuarios.rut import formatear_rut, rut_valido
 from usuarios.view_common import get_colegio_id_for_request
+from usuarios.vinculos import colegios_del_apoderado, vincular_apoderado
 
 LIMITE_POR_CARGA = 2000
 LIMITE_LISTADO = 500
@@ -116,10 +117,8 @@ class RutsHabilitadosView(APIView):
             colegio=colegio, rut__in=candidatos, activo=True, apoderado__isnull=True,
         ):
             perfil = perfiles_por_rut.get(entrada.rut)
-            if perfil:
-                entrada.apoderado = perfil
-                entrada.usado_en = timezone.now()
-                entrada.save(update_fields=['apoderado', 'usado_en'])
+            # El apoderado ya tiene cuenta (en otro colegio): queda vinculado también a este y se le avisa.
+            if perfil and vincular_apoderado(perfil, colegio, creado_por=request.user):
                 vinculados += 1
         return Response({
             'message': f'RUT agregados: {len(nuevos) + len(reactivados)}.',
@@ -148,6 +147,14 @@ class LiberarRutView(APIView):
         perfil = entrada.apoderado
         if perfil is None:
             return Response({'message': 'Este RUT ya está disponible.'}, status=409)
+
+        if colegios_del_apoderado(perfil) - {entrada.colegio_id}:
+            return Response({
+                'message': (
+                    'Esta cuenta también está en otro colegio, así que no se puede liberar desde aquí. '
+                    'Si no es su apoderado, desactívalo desde Apoderados: solo se desvinculará de este colegio.'
+                ),
+            }, status=409)
 
         cantidad = perfil.estudiantes.count()
         if cantidad:

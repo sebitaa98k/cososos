@@ -12,9 +12,11 @@ def queryset_usuarios_por_colegio(queryset, colegio_id, rol):
     if not colegio_id:
         return queryset
     if rol == 'apoderado':
-        # Un apoderado recién creado aún no tiene hijos, pero ya pertenece al colegio.
+        # Un apoderado puede estar en varios colegios: aparece donde es dueño, donde su RUT está vinculado
+        # o donde tiene un hijo activo. Si un colegio lo desvinculó, ahí ya no aparece.
         return queryset.filter(
-            Q(perfil_apoderado__estudiantes__colegio_id=colegio_id)
+            Q(perfil_apoderado__estudiantes__colegio_id=colegio_id, perfil_apoderado__estudiantes__activo=True)
+            | Q(perfil_apoderado__ruts_habilitados__colegio_id=colegio_id, perfil_apoderado__ruts_habilitados__activo=True)
             | Q(perfil_apoderado__colegio_id=colegio_id)
         ).distinct()
     if rol == 'delegado':

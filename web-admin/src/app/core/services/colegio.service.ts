@@ -3,10 +3,23 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+/** Básico y Estándar tienen una sola sede (oculta). Avanzado es multisede. */
+export type PlanColegio = 'basico' | 'estandar' | 'avanzado';
+
+export const PLANES_COLEGIO: { valor: PlanColegio; nombre: string; detalle: string }[] = [
+  { valor: 'basico', nombre: 'Básico', detalle: 'Hasta 150 estudiantes · una sede' },
+  { valor: 'estandar', nombre: 'Estándar', detalle: '151 a 500 estudiantes · una sede' },
+  { valor: 'avanzado', nombre: 'Avanzado', detalle: 'Más de 500 estudiantes · multisede' },
+];
+
 export interface Colegio {
   id: number;
   nombre: string;
   rbd?: string;
+  plan?: PlanColegio;
+  plan_nombre?: string;
+  /** Solo los colegios multisede muestran y administran sedes. */
+  es_multisede?: boolean;
   direccion?: string;
   comuna?: string;
   region?: string;
@@ -34,6 +47,10 @@ export interface Sede {
   longitud?: number | null;
   telefono?: string;
   activa: boolean;
+  /** Se crea con el colegio y copia sus datos (dirección, ubicación y teléfono). */
+  es_principal?: boolean;
+  /** Colegio que no es multisede: la sede existe, pero no se muestra. */
+  oculta?: boolean;
   created_at?: string;
   updated_at?: string;
   /** Inspectores de la sede: puede tener varios. */
@@ -170,4 +187,12 @@ export class ColegioService {
   ): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/colegios/${colegioId}/administradores/${usuarioId}/`, adminData);
   }
+}
+
+/**
+ * Colegio que no es multisede: tiene una sola sede, que no se muestra. Los formularios la usan
+ * sin pedirla. Devuelve null si el colegio es multisede.
+ */
+export function sedeUnicaOculta(sedes: Sede[]): Sede | null {
+  return sedes.length === 1 && sedes[0].oculta ? sedes[0] : null;
 }

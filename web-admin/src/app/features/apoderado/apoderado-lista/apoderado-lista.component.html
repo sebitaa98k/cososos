@@ -7,7 +7,7 @@
     </div>
     <div class="header-actions">
       <a routerLink="/apoderados/ruts-habilitados" class="rs-btn rs-btn--secondary">
-        <span>RUT habilitados</span>
+        <span>Habilitación (estudiantes y apoderados)</span>
       </a>
       <a routerLink="/apoderados/nuevo" class="btn-primary rs-btn rs-btn--primary">
         <span>+ Nuevo Apoderado</span>
@@ -41,7 +41,15 @@
                   <span class="chevron" [class.open]="isExpanded(apoderado.id)">▶</span>
                 </td>
                 <td class="font-bold">{{ apoderado.rut }}</td>
-                <td>{{ apoderado.nombre_completo }}</td>
+                <td>
+                  {{ apoderado.nombre_completo }}
+                  @if (otrosColegios(apoderado)) {
+                    <br /><small class="otros-colegios">También en: {{ otrosColegios(apoderado) }}</small>
+                  }
+                  @if (!puedeEditar(apoderado)) {
+                    <br /><small class="otros-colegios">Sus datos los administra {{ apoderado.colegio_nombre }}</small>
+                  }
+                </td>
                 <td>{{ apoderado.telefono }}</td>
                 <td><code>{{ apoderado.usuario }}</code></td>
                 <td>
@@ -59,10 +67,12 @@
                   >
                     {{ estaActivandoContrato(apoderado.id) ? 'Activando...' : 'Activar contrato' }}
                   </button>
-                  <button type="button" class="btn-action edit" (click)="onEdit(apoderado.id)" title="Editar">
-                    ✏️
-                  </button>
-                  <button type="button" class="btn-action delete" (click)="onDelete(apoderado.id)" title="Desactivar">
+                  @if (puedeEditar(apoderado)) {
+                    <button type="button" class="btn-action edit" (click)="onEdit(apoderado.id)" title="Editar">
+                      ✏️
+                    </button>
+                  }
+                  <button type="button" class="btn-action delete" (click)="onDelete(apoderado)" title="Desactivar">
                     🗑️
                   </button>
                 </td>

@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -30,7 +30,6 @@ import {
 import {
   EstudianteService,
   Estudiante,
-  ColegioItem,
   SedeItem
 } from '../../../services/estudiante.service';
 import {
@@ -70,7 +69,7 @@ addIcons({
     SelectorUbicacionComponent
   ]
 })
-export class AgregarHijoPage implements OnInit {
+export class AgregarHijoPage {
 
   readonly cursosDisponibles = [
     'Prekínder', 'Kínder',
@@ -87,16 +86,13 @@ export class AgregarHijoPage implements OnInit {
   sedeId?: number;
   curso = '';
 
-  colegiosList: ColegioItem[] = [];
   sedesList: SedeItem[] = [];
 
-  // Nombre visible, sin cambiar el ID numérico que se guarda.
-  get nombreColegioSeleccionado(): string {
-    if (this.colegioId === undefined) return '';
-    return this.colegiosList.find(
-      (colegio) => Number(colegio.id) === this.colegioId
-    )?.nombre || '';
-  }
+  /** Colegio que habilitó a este hijo (sale de su RUT; el apoderado no lo elige). */
+  colegioNombre = '';
+  verificandoRut = false;
+  errorRut = '';
+  private rutVerificado = '';
 
   direccionPrincipal = '';
   comunaPrincipal = '';
@@ -110,7 +106,6 @@ export class AgregarHijoPage implements OnInit {
   rutPersonaAutorizada = '';
 
   cargando = false;
-  cargandoColegios = false;
   cargandoSedes = false;
   errorMensaje = '';
   fotoSeleccionada?: File;
@@ -130,29 +125,32 @@ export class AgregarHijoPage implements OnInit {
     addIcons({ menuOutline, alertCircleOutline, cameraOutline, cameraReverseOutline, imagesOutline, closeOutline });
   }
 
-  ngOnInit() {
-    this.cargarColegios();
-  }
-
-  cargarColegios() {
-    this.cargandoColegios = true;
-    this.estudianteService.obtenerColegiosActivos().subscribe({
-      next: (data) => {
-        this.colegiosList = data || [];
-        this.cargandoColegios = false;
-        // Con uno se elige automáticamente; con varios, el apoderado selecciona
-        // el colegio que lo autorizó presencialmente.
-        if (this.colegiosList.length === 1) {
-          this.onColegioChange(new CustomEvent('ionChange', {
-            detail: { value: this.colegiosList[0].id }
-          }));
-        } else if (this.colegiosList.length === 0) {
-          this.errorMensaje = 'Tu cuenta no está vinculada a un colegio. Contacta al establecimiento.';
-        }
+  /**
+   * Con el RUT del hijo se sabe en qué colegio va: el que lo habilitó para esta cuenta. Así, un apoderado con
+   * hijos en dos colegios no puede inscribir a uno en el equivocado.
+   */
+  verificarRut(): void {
+    const rut = this.rut.trim();
+    if (!rut || rut === this.rutVerificado) return;
+    this.rutVerificado = rut;
+    this.errorRut = '';
+    this.colegioNombre = '';
+    this.onColegioChange(new CustomEvent('ionChange', { detail: { value: null } }));
+    this.verificandoRut = true;
+    this.estudianteService.consultarHabilitacion(rut).subscribe({
+      next: (habilitacion) => {
+        if (this.rutVerificado !== rut) return;
+        this.verificandoRut = false;
+        this.colegioNombre = habilitacion.colegio_nombre;
+        this.onColegioChange(new CustomEvent('ionChange', { detail: { value: habilitacion.colegio_id } }));
       },
       error: (err) => {
-        console.error('Error al cargar colegios:', err);
-        this.cargandoColegios = false;
+        if (this.rutVerificado !== rut) return;
+        this.verificandoRut = false;
+        this.errorRut = err?.error?.message
+          || 'No fue posible verificar el RUT. Revisa tu conexión e inténtalo de nuevo.';
+        // Permite volver a intentarlo con el mismo RUT.
+        this.rutVerificado = '';
       }
     });
   }
@@ -210,6 +208,14 @@ export class AgregarHijoPage implements OnInit {
   async guardarEstudiante() {
 
     this.errorMensaje = '';
+
+    // El colegio sale del RUT del hijo: sin un RUT habilitado no se puede continuar.
+    if (this.rut.trim() && (this.rut.trim() !== this.rutVerificado || !this.colegioId)) {
+      this.errorMensaje = this.errorRut || 'Primero verificamos el RUT de tu hijo para saber a qué colegio va.';
+      await this.mostrarToast(this.errorMensaje, 'warning');
+      this.verificarRut();
+      return;
+    }
 
     if (
       !this.nombre.trim() ||
