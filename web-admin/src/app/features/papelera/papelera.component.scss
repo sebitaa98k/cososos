@@ -196,3 +196,12 @@
   justify-content: flex-end;
   gap: 0.6rem;
 }
+
+/* Quedó en una sede cerrada al bajar de plan: se mueve al colegio en vez de reactivarse. */
+.nota-sede-cerrada {
+  display: block;
+  margin-top: 4px;
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 600;
+}

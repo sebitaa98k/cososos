@@ -99,6 +99,36 @@ export class PapeleraComponent implements OnInit {
     });
   }
 
+  /** Textos de la confirmación de "Mover al colegio", según lo que se mueve. */
+  private quedaraTras(item: ItemPapelera): string {
+    switch (item.tipo) {
+      case 'estudiante': return 'Quedará activo y sin ruta: después agrégalo a una ruta.';
+      case 'furgon': return 'Quedará activo y sin ruta.';
+      case 'ruta': return 'Quedará activa y sin estudiantes: mueve primero a los que correspondan.';
+      default: return 'Su cuenta quedará activa en el colegio.';
+    }
+  }
+
+  moverAlColegio(item: ItemPapelera): void {
+    if (!confirm(`¿Mover "${item.nombre}" al colegio? ${this.quedaraTras(item)}`)) return;
+    this.reactivando.add(this.clave(item));
+    this.aviso = '';
+    this.error = '';
+    this.papeleraService.moverAlColegio(item).subscribe({
+      next: res => {
+        this.reactivando.delete(this.clave(item));
+        this.aviso = res?.message || 'Se movió al colegio.';
+        this.cargar();
+      },
+      error: err => {
+        this.reactivando.delete(this.clave(item));
+        // 409: falta algo antes (por ejemplo, reactivar el colegio o el apoderado).
+        this.error = err?.error?.message || 'No se pudo mover al colegio.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   reactivar(item: ItemPapelera): void {
     if (!confirm(`¿Reactivar "${item.nombre}"?`)) return;
     this.reactivando.add(this.clave(item));

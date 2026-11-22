@@ -3,7 +3,7 @@ from django.http import Http404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .papelera import PapeleraError, contenido_papelera, eliminar_definitivo, reactivar
+from .papelera import PapeleraError, contenido_papelera, eliminar_definitivo, mover_al_colegio, reactivar
 from .permissions import IsAdministrador, es_admin_plataforma
 from .view_common import get_colegio_id_for_request
 
@@ -49,6 +49,24 @@ class PapeleraEliminarView(APIView):
     def delete(self, request, tipo, pk):
         try:
             mensaje = eliminar_definitivo(
+                tipo, pk, get_colegio_id_for_request(request),
+                admin_plataforma=es_admin_plataforma(request.user),
+            )
+        except LookupError:
+            raise Http404
+        except PapeleraError as exc:
+            return Response({'message': str(exc)}, status=409)
+        return Response({'message': mensaje})
+
+
+class PapeleraMoverView(APIView):
+    """Mueve al colegio (su sede principal) algo que quedó en una sede cerrada al bajar de plan."""
+
+    permission_classes = [IsAdministrador]
+
+    def post(self, request, tipo, pk):
+        try:
+            mensaje = mover_al_colegio(
                 tipo, pk, get_colegio_id_for_request(request),
                 admin_plataforma=es_admin_plataforma(request.user),
             )

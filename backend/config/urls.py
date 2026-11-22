@@ -81,7 +81,7 @@ from rutas.gestion_views import (
     RutaSimulacionView,
 )
 from usuarios.views import DashboardStatsView
-from usuarios.papelera_views import PapeleraEliminarView, PapeleraReactivarView, PapeleraView
+from usuarios.papelera_views import PapeleraEliminarView, PapeleraMoverView, PapeleraReactivarView, PapeleraView
 from vehiculos.views import FurgonDetailView, FurgonListCreateView
 
 urlpatterns = [
@@ -135,6 +135,7 @@ urlpatterns = [
     path('api/dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
     path('api/papelera/', PapeleraView.as_view(), name='papelera'),
     path('api/papelera/<str:tipo>/<int:pk>/reactivar/', PapeleraReactivarView.as_view(), name='papelera-reactivar'),
+    path('api/papelera/<str:tipo>/<int:pk>/mover-al-colegio/', PapeleraMoverView.as_view(), name='papelera-mover'),
     path('api/papelera/<str:tipo>/<int:pk>/', PapeleraEliminarView.as_view(), name='papelera-eliminar'),
     path('api/auditoria/recorridos/', AuditoriaRecorridosView.as_view(), name='auditoria-recorridos'),
     path('api/reportes/recorridos/', ReporteRecorridosView.as_view(), name='reportes-recorridos'),

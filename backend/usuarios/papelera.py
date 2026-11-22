@@ -407,6 +407,8 @@ def contenido_papelera(colegio_id=None, admin_plataforma=False):
                 'nombre': cfg['nombre'](obj),
                 'detalle': cfg['detalle'](obj),
                 'desactivado_en': obj.desactivado_en.isoformat() if obj.desactivado_en else None,
+                # Quedó en una sede cerrada al bajar de plan: se mueve al colegio en vez de reactivarse.
+                'puede_mover': _quedo_en_sede_cerrada_por_plan(tipo, obj),
             }
             for obj in queryset.order_by('-desactivado_en', '-pk')
         ]
@@ -425,6 +427,9 @@ def reactivar(tipo, pk, colegio_id=None, admin_plataforma=False):
         raise LookupError from exc
     if colegio_id and not _del_colegio(tipo, cfg, type(obj)._base_manager.filter(pk=obj.pk), colegio_id).exists():
         raise LookupError
+    if _quedo_en_sede_cerrada_por_plan(tipo, obj):
+        # Su sede se cerró al bajar de plan: no puede volver a ella (un inspector quedaría en una sede cerrada).
+        raise PapeleraError('Su sede se cerró al cambiar el plan del colegio. Usa "Mover al colegio".')
     cfg['reactivar'](obj)
     return f'"{cfg["nombre"](obj)}" se reactivó.'
 
@@ -472,3 +477,136 @@ def eliminar_definitivo(tipo, pk, colegio_id=None, admin_plataforma=False):
     if foto:
         foto.storage.delete(foto.name)
     return f'"{nombre}" se eliminó definitivamente.'
+
+
+# ---------------------------------------------------------------- mover al colegio
+#
+# Al bajar un colegio de Avanzado (multisede) a Básico o Estándar, sus otras sedes se desactivan con
+# todo lo que tienen. Eso no se junta solo en la sede principal, porque cada plan tendrá un límite de
+# estudiantes: el administrador decide, uno por uno, qué vuelve al colegio con "Mover al colegio".
+# No hace falta un campo nuevo: se reconoce porque su sede quedó cerrada y el colegio ya no es multisede.
+
+TIPOS_MOVIBLES = ('estudiante', 'furgon', 'ruta', 'delegado')
+
+
+def _sede_de(tipo, obj):
+    """Sede a la que pertenece el registro (para un inspector, la sede que tenía a cargo)."""
+    if tipo == 'delegado':
+        from .models import DelegadoSede
+        relacion = DelegadoSede.objects.filter(delegado__usuario=obj).select_related('sede__colegio').first()
+        return relacion.sede if relacion else None
+    return obj.sede if getattr(obj, 'sede_id', None) else None
+
+
+def _quedo_en_sede_cerrada_por_plan(tipo, obj):
+    """Desactivado en una sede que se cerró porque el colegio dejó de ser multisede."""
+    if tipo not in TIPOS_MOVIBLES:
+        return False
+    sede = _sede_de(tipo, obj)
+    return bool(sede and not sede.activa and not sede.es_principal and not sede.colegio.es_multisede)
+
+
+def _revisar_limite_del_plan(colegio, tipo):
+    """
+    Lugar para el límite de estudiantes de cada plan (Básico hasta 150, Estándar hasta 500).
+    Todavía no se aplica: cuando se defina, aquí se lanzará PapeleraError si el colegio ya está lleno.
+    """
+    return None
+
+
+def _mover_estudiante(estudiante, principal):
+    if not estudiante.apoderado.usuario.is_active:
+        raise PapeleraError('Su apoderado está desactivado: reactívalo primero.')
+    # Al bajar de plan su ruta se desactivó antes que él, así que sigue dentro de ella: se saca de todas
+    # (también de las desactivadas) para que no reaparezca en una ruta de la sede cerrada.
+    # Se borra en la tabla intermedia: `ruta.estudiantes.remove()` filtra con el manager de solo activos
+    # y no encuentra a un estudiante desactivado, así que no lo sacaba.
+    rutas = list(Ruta.todos.filter(estudiantes=estudiante))
+    Ruta.estudiantes.through.objects.filter(estudiante_id=estudiante.id).delete()
+    for ruta in rutas:
+        ruta.estudiantes_count = Ruta.estudiantes.through.objects.filter(ruta_id=ruta.id).count()
+        ruta.save(update_fields=['estudiantes_count', 'updated_at'])
+    estudiante.sede = principal
+    estudiante.activo = True
+    estudiante.desactivado_en = None
+    estudiante.save(update_fields=['sede', 'activo', 'desactivado_en', 'updated_at'])
+    # Si su colegio había desvinculado al apoderado, vuelve a quedar vinculado.
+    from .vinculos import vincular_apoderado
+    vincular_apoderado(estudiante.apoderado, principal.colegio, notificar=False)
+    return 'Quedó activo y sin ruta: agrégalo a una ruta para que use el servicio.'
+
+
+def _mover_furgon(furgon, principal):
+    furgon.sede = principal
+    furgon.activo = True
+    furgon.desactivado_en = None
+    furgon.save(update_fields=['sede', 'activo', 'desactivado_en', 'updated_at'])
+    return 'Quedó activo y sin ruta: asígnalo al crear o editar una ruta.'
+
+
+def _mover_ruta(ruta, principal):
+    """La ruta vuelve vacía: sus estudiantes se mueven aparte, para no pasarse del límite del plan."""
+    avisos = []
+    campos = ['sede', 'activo', 'desactivado_en', 'estudiantes_count', 'updated_at']
+    if ruta.furgon_id and not ruta.furgon.activo:
+        avisos.append(f'su furgón {ruta.furgon.patente} sigue desactivado, así que quedó sin furgón')
+        ruta.furgon = None
+        campos.append('furgon')
+    if ruta.conductor_perfil_id and not ruta.conductor_perfil.usuario.is_active:
+        avisos.append('su conductor está desactivado, así que quedó sin conductor')
+        ruta.conductor_perfil = None
+        campos.append('conductor_perfil')
+    # En la tabla intermedia: `clear()` no saca a los estudiantes desactivados (ver _mover_estudiante).
+    Ruta.estudiantes.through.objects.filter(ruta_id=ruta.id).delete()
+    ruta.sede = principal
+    ruta.estudiantes_count = 0
+    ruta.activo = True
+    ruta.desactivado_en = None
+    ruta.save(update_fields=campos)
+    mensaje = 'Quedó activa y sin estudiantes: mueve primero a los que correspondan y agrégalos a la ruta.'
+    if avisos:
+        mensaje += ' Ojo: ' + '; '.join(avisos) + '. Sin furgón y conductor no se puede iniciar.'
+    return mensaje
+
+
+def _mover_inspector(usuario, principal):
+    from .models import DelegadoSede
+    DelegadoSede.objects.filter(delegado__usuario=usuario).update(sede=principal, activo=True)
+    usuario.is_active = True
+    usuario.desactivado_en = None
+    usuario.save(update_fields=['is_active', 'desactivado_en'])
+    return 'Su cuenta quedó activa y vuelve a recibir a los estudiantes del colegio.'
+
+
+MOVER = {
+    'estudiante': _mover_estudiante,
+    'furgon': _mover_furgon,
+    'ruta': _mover_ruta,
+    'delegado': _mover_inspector,
+}
+
+
+@transaction.atomic
+def mover_al_colegio(tipo, pk, colegio_id=None, admin_plataforma=False):
+    """
+    Reactiva en la sede principal algo que quedó en una sede cerrada al bajar de plan.
+    El colegio debe estar activo (si no pagó y está desactivado, todo espera en la papelera).
+    """
+    from .planes import asegurar_sede_principal
+
+    cfg = TIPOS.get(tipo)
+    if tipo not in MOVER or not cfg:
+        raise LookupError
+    obj = _en_papelera(tipo, cfg, pk, colegio_id)
+    if not _quedo_en_sede_cerrada_por_plan(tipo, obj):
+        raise PapeleraError(
+            'Solo se mueve al colegio lo que quedó en una sede cerrada al cambiar de plan. Usa "Reactivar".'
+        )
+    colegio = _sede_de(tipo, obj).colegio
+    if not colegio.activo:
+        raise PapeleraError('Primero reactiva el colegio.')
+    if tipo == 'estudiante':
+        _revisar_limite_del_plan(colegio, tipo)
+    principal = asegurar_sede_principal(colegio)
+    detalle = MOVER[tipo](obj, principal)
+    return f'"{cfg["nombre"](obj)}" quedó en {colegio.nombre}. {detalle}'

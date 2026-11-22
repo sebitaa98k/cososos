@@ -51,18 +51,36 @@
           <tbody>
             @for (item of grupoActivo!.items; track clave(item)) {
               <tr>
-                <td><strong>{{ item.nombre }}</strong></td>
+                <td>
+                  <strong>{{ item.nombre }}</strong>
+                  @if (item.puede_mover) {
+                    <small class="nota-sede-cerrada">Su sede se cerró al cambiar el plan del colegio</small>
+                  }
+                </td>
                 <td>{{ item.detalle }}</td>
                 <td>{{ item.desactivado_en ? (item.desactivado_en | date: 'dd/MM/yyyy HH:mm') : '—' }}</td>
                 <td class="acciones">
-                  <button
-                    type="button"
-                    class="rs-btn rs-btn--primary"
-                    [disabled]="reactivando.has(clave(item))"
-                    (click)="reactivar(item)"
-                  >
-                    {{ reactivando.has(clave(item)) ? 'Reactivando…' : 'Reactivar' }}
-                  </button>
+                  @if (item.puede_mover) {
+                    <!-- Quedó en una sede que se cerró al bajar de plan: vuelve al colegio, no a esa sede. -->
+                    <button
+                      type="button"
+                      class="rs-btn rs-btn--primary"
+                      title="Su sede se cerró al cambiar el plan del colegio"
+                      [disabled]="reactivando.has(clave(item))"
+                      (click)="moverAlColegio(item)"
+                    >
+                      {{ reactivando.has(clave(item)) ? 'Moviendo…' : 'Mover al colegio' }}
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="rs-btn rs-btn--primary"
+                      [disabled]="reactivando.has(clave(item))"
+                      (click)="reactivar(item)"
+                    >
+                      {{ reactivando.has(clave(item)) ? 'Reactivando…' : 'Reactivar' }}
+                    </button>
+                  }
                   <button type="button" class="rs-btn btn-eliminar" (click)="pedirEliminar(item)">
                     Eliminar definitivamente
                   </button>
