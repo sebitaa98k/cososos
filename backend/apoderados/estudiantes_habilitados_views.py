@@ -16,6 +16,7 @@ from usuarios.papelera import desactivar_estudiante_habilitado
 from usuarios.papelera_views import respuesta_desactivar
 from usuarios.permissions import IsAdministrador, IsApoderado, colegio_administrado
 from usuarios.rut import formatear_rut, rut_valido
+from usuarios.rut_unico import APODERADO, ESTUDIANTE, rut_ocupado
 from usuarios.view_common import get_colegio_id_for_request
 from usuarios.vinculos import habilitar_rut_apoderado
 
@@ -113,6 +114,7 @@ class EstudiantesHabilitadosView(APIView):
             return Response({'message': f'Puedes cargar hasta {LIMITE_POR_CARGA} estudiantes a la vez.'}, status=400)
 
         agregados, repetidos, en_otro_colegio, ya_registrados = [], [], [], []
+        en_otro_rol = []
         cuentas_vinculadas = 0
         vistos = set()
         for rut_apoderado, rut_estudiante in pares:
@@ -123,6 +125,10 @@ class EstudiantesHabilitadosView(APIView):
             if Estudiante.todos.filter(rut=rut_estudiante).exists():
                 # Ya inscrito: no necesita habilitación (y no puede inscribirse dos veces).
                 ya_registrados.append(rut_estudiante)
+                continue
+            # Un RUT es una sola persona con un solo rol en todo el sistema (también entre colegios).
+            if rut_ocupado(rut_estudiante, permitir={ESTUDIANTE}) or rut_ocupado(rut_apoderado, permitir={APODERADO}):
+                en_otro_rol.append(rut_estudiante)
                 continue
             actual = EstudianteHabilitado.objects.filter(rut=rut_estudiante, activo=True).first()
             if actual and actual.colegio_id != colegio.id:
@@ -151,6 +157,7 @@ class EstudiantesHabilitadosView(APIView):
             'repetidos': repetidos,
             'en_otro_colegio': en_otro_colegio,
             'ya_registrados': ya_registrados,
+            'en_otro_rol': en_otro_rol,
             'formato_invalido': formato_invalido,
         }, status=201)
 

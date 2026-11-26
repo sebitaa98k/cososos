@@ -308,3 +308,12 @@
 @media (prefers-reduced-motion: reduce) {
   .fade-in, .delegate-type-card, .btn-primary, .btn-secondary { animation: none; transition: none; }
 }
+
+// Al editar, el tipo queda bloqueado: se ve cuál es, y el otro aparece apagado.
+.delegate-type-option:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.delegate-type-option:has(input:disabled:not(:checked)) {
+  opacity: 0.45;
+}

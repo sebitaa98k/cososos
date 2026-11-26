@@ -19,7 +19,7 @@ export class EstudiantesListaComponent implements OnInit, OnDestroy {
   estudiantes = signal<Estudiante[]>([]);
   cargando = signal(true);
   busqueda = signal('');
-  filtroEstado = signal<'todos' | 'con_biometria' | 'sin_biometria' | 'sin_conductor' | 'datos_incompletos'>('todos');
+  filtroEstado = signal<'todos' | 'con_biometria' | 'sin_biometria' | 'solo_qr' | 'sin_conductor' | 'datos_incompletos'>('todos');
   estudianteParaModal = signal<Estudiante | null>(null);
 
   private onColegioChangedListener = () => this.cargarEstudiantes();
@@ -51,7 +51,9 @@ export class EstudiantesListaComponent implements OnInit, OnDestroy {
     const filtro = this.filtroEstado();
 
     return this.estudiantes().filter(e => {
-      if (filtro === 'sin_biometria' && e.tiene_biometria) return false;
+      // Pendiente solo si su apoderado autorizó la biometría; si no, usa QR y no es un pendiente.
+      if (filtro === 'sin_biometria' && (e.tiene_biometria || e.biometria_autorizada === false)) return false;
+      if (filtro === 'solo_qr' && e.biometria_autorizada !== false) return false;
       if (filtro === 'con_biometria' && !e.tiene_biometria) return false;
       if (filtro === 'sin_conductor' && e.tiene_conductor_operacional) return false;
       if (filtro === 'datos_incompletos' && e.datos_entrega_completos) return false;

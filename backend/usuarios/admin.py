@@ -1,6 +1,9 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, Estudiante, CodigoRecuperacion, Colegio, Sede, Furgon, Ruta
+from .models import (
+    Usuario, PerfilApoderado, PerfilConductor, PerfilDelegado, Estudiante, CodigoRecuperacion, Colegio, Sede,
+    Furgon, Ruta, ConsentimientoBiometrico,
+)
 
 
 @admin.register(Colegio)
@@ -95,3 +98,19 @@ class CodigoRecuperacionAdmin(admin.ModelAdmin):
     list_filter = ('usado',)
 
 
+@admin.register(ConsentimientoBiometrico)
+class ConsentimientoBiometricoAdmin(admin.ModelAdmin):
+    """Solo lectura: las constancias de consentimiento no se crean, editan ni borran a mano."""
+
+    list_display = ('creado_en', 'estudiante_nombre', 'apoderado_nombre', 'colegio_nombre', 'evento', 'origen')
+    search_fields = ('estudiante_nombre', 'estudiante_rut', 'apoderado_nombre', 'apoderado_rut')
+    list_filter = ('evento', 'origen')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -8,12 +8,13 @@ from usuarios.autorizaciones import autorizado_para_estudiante, inspector_atiend
 from usuarios.models import (
     Colegio, DelegadoSede, Estudiante, PerfilApoderado, PerfilDelegado, Sede, Usuario,
 )
+from usuarios.terminos import VERSION_VIGENTE
 
 
 def _usuario(email, rol, colegio):
     return Usuario.objects.create_user(
         username=email, email=email, password='Password123!', rol=rol, colegio=colegio,
-        first_name='Nombre', terminos_version_aceptada='1.0',
+        first_name='Nombre', terminos_version_aceptada=VERSION_VIGENTE,
     )
 
 
@@ -81,6 +82,22 @@ class InspectorSedeTests(APITestCase):
         respuesta = self._crear_por_api(sede_id=self.sede_a.id)
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
         self.assertEqual(DelegadoSede.objects.filter(sede=self.sede_a).count(), 2)
+
+    def test_el_tipo_de_delegado_no_se_cambia_al_editar(self):
+        inspector = self._inspector('i1@example.com', '11111111-1', self.sede_a)
+        self.client.force_authenticate(self.admin)
+        url = f'/api/delegados/{inspector.usuario_id}/'
+
+        cambio = self.client.patch(url, {'tipo_delegado': 'autorizado', 'first_name': 'Otro'}, format='json')
+
+        self.assertEqual(cambio.status_code, 400)
+        inspector.refresh_from_db()
+        inspector.usuario.refresh_from_db()
+        self.assertEqual(inspector.tipo_delegado, 'inspector')
+        self.assertNotEqual(inspector.usuario.first_name, 'Otro')
+        # Mandar el mismo tipo (como hace el formulario) sí deja guardar.
+        mismo = self.client.patch(url, {'tipo_delegado': 'sede', 'telefono': '+56922222222'}, format='json')
+        self.assertEqual(mismo.status_code, 200, mismo.data)
 
     def test_se_puede_cambiar_de_sede_pero_no_quitarla(self):
         inspector = self._inspector('i1@example.com', '11111111-1', self.sede_a)

@@ -5,7 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../../services/notification.service';
 import { environment } from '../../../../environments/environment';
 import jsQR from 'jsqr';
-import { restriccionOtraCamara } from '../../../utils/camara.util';
+import { aplicarEspejo, restriccionOtraCamara } from '../../../utils/camara.util';
+import { ConfirmarNinosComponent } from '../../../components/confirmar-ninos/confirmar-ninos.component';
 
 import {
   IonContent,
@@ -121,7 +122,8 @@ export interface PersonaEntregaInfo {
     IonSpinner,
     IonMenuToggle,
     IonIcon,
-    IonToast
+    IonToast,
+    ConfirmarNinosComponent
   ]
 })
 export class EscanearQrPage implements AfterViewInit, OnDestroy {
@@ -269,6 +271,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
     const video = this.videoElement.nativeElement;
     video.srcObject = this.stream;
+    aplicarEspejo(video, this.stream);
     video.muted = true;
     video.playsInline = true;
     await video.play();
@@ -390,7 +393,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
 
       if (this.modoEntregaDomicilio && data.tipo === 'RUTAS_SEGURAS_ABORDAJE') {
         this.qrEsValido = false;
-        this.errorValidacion = 'Este QR es del estudiante y sirve para subir al furgón. Para entregarlo, escanea el QR del apoderado o de la persona autorizada.';
+        this.errorValidacion = 'Este es un QR antiguo de subida. Para entregar, escanea el QR del apoderado o de la persona autorizada.';
         return;
       }
 
@@ -448,13 +451,16 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
               this.personaEntrega = res.persona;
               this.entregaInstitucional = !!res.entrega_institucional;
               this.abordajeAutorizado = !!res.abordaje_autorizado;
-              // Si viene de una parada, se preselecciona solo a ese estudiante.
-              this.estudiantesEntrega = (res.estudiantes || []).map((e: any) => ({
+              // Si viene de una parada y ese niño está en la lista, se preselecciona solo a él;
+              // si no, quedan todos marcados (p. ej. hermanos que suben juntos).
+              const lista = res.estudiantes || [];
+              const preferido = this.estudianteIdInstitucional;
+              const preferidoEnLista = !!preferido && lista.some((e: any) => e.id === preferido);
+              this.estudiantesEntrega = lista.map((e: any) => ({
                 ...e,
-                seleccionado: !this.modoEntregaDomicilio || !this.estudianteIdInstitucional
-                  || e.id === this.estudianteIdInstitucional
+                seleccionado: !preferidoEnLista || e.id === preferido
               }));
-              this.lanzarToast('¡QR de Recepción validado correctamente!', 'success');
+              this.lanzarToast(this.abordajeAutorizado ? 'QR validado: elige quién sube.' : '¡QR de Recepción validado correctamente!', 'success');
             } else {
               this.qrEsValido = false;
               this.errorValidacion = res.error || 'Código QR no válido o expirado.';
@@ -517,10 +523,45 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.procesarTextoQR(this.codigoManual.trim());
   }
 
+  /** Ventana "¿Seguro que son estos niños?" antes de registrar una subida o entrega con QR. */
+  confirmandoSeleccion = false;
+  /** Evita registrar dos veces si se toca "Sí, confirmar" seguido. */
+  enviandoEntrega = false;
+
+  get estudiantesSeleccionados(): EstudianteEntregaItem[] {
+    return this.estudiantesEntrega.filter(e => e.seleccionado);
+  }
+
+  get estudiantesNoSeleccionados(): EstudianteEntregaItem[] {
+    return this.estudiantesEntrega.filter(e => !e.seleccionado);
+  }
+
+  /** Solo cuando el conductor elige niños del QR de un apoderado o persona autorizada. */
+  get pideConfirmarSeleccion(): boolean {
+    return this.modoEntregaMultiple && !this.modoValidacionInstitucional && !this.entregaInstitucional;
+  }
+
+  revisarSeleccion() {
+    this.confirmandoSeleccion = false;
+  }
+
+  aceptarSeleccion() {
+    this.confirmandoSeleccion = false;
+    this.confirmarEntregaMultiple();
+  }
+
   confirmarRecepcion() {
     if (!this.qrEscaneado || !this.qrEsValido) return;
 
     if (this.modoEntregaMultiple) {
+      if (this.pideConfirmarSeleccion) {
+        if (this.totalSeleccionadosCount === 0) {
+          this.lanzarToast('Debes seleccionar al menos un estudiante.', 'warning');
+          return;
+        }
+        this.confirmandoSeleccion = true;
+        return;
+      }
       this.confirmarEntregaMultiple();
       return;
     }
@@ -564,9 +605,12 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
       return;
     }
 
+    if (this.enviandoEntrega) return;
+    this.enviandoEntrega = true;
     const estIds = seleccionados.map(e => e.id);
     this.notificationService.confirmarEntregaMultiple(estIds, JSON.stringify(this.qrEscaneado)).subscribe({
       next: (res: any) => {
+        this.enviandoEntrega = false;
         if (this.entregaInstitucional && this.finalizarRutaDespuesRecepcion) {
           this.finalizarRutaTrasRecepcion(seleccionados.length);
           return;
@@ -581,6 +625,7 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
         this.volverTimer = setTimeout(() => this.volverARuta(), ESPERA_VOLVER_MS);
       },
       error: (err: any) => {
+        this.enviandoEntrega = false;
         console.error('[EscanearQR] Error al confirmar entrega múltiple:', err);
         const errorMsg = err.error?.message || err.error?.error || 'Ocurrió un error al registrar la entrega.';
         this.lanzarToast(errorMsg, 'danger');
@@ -662,6 +707,8 @@ export class EscanearQrPage implements AfterViewInit, OnDestroy {
     this.entregaInstitucional = false;
     this.abordajeAutorizado = false;
     this.cargandoConsultaEntrega = false;
+    this.confirmandoSeleccion = false;
+    this.enviandoEntrega = false;
   }
 
   volverARuta() {

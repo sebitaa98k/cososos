@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from usuarios.asignaciones import sincronizar_conductor_de_estudiantes
 from usuarios.models import (
-    AceptacionTerminos, CodigoQREntrega, CodigoRecuperacion, Colegio, Contrato, DelegadoSede,
+    AceptacionTerminos, CodigoQREntrega, CodigoRecuperacion, Colegio, DelegadoSede,
     Emergencia, Estudiante, EventoRecorrido, FCMToken, Furgon, InasistenciaEstudiante, Notificacion,
     PerfilApoderado, PerfilConductor, PerfilDelegado, PersonaAutorizada, RecorridoRuta,
     RegistroAbordaje, RegistroEntrega, Ruta, RutHabilitado, Sede, Usuario,
@@ -129,7 +129,7 @@ class Command(BaseCommand):
         for modelo in (
             EventoRecorrido, RecorridoRuta, RegistroEntrega, RegistroAbordaje, Emergencia,
             CodigoQREntrega, InasistenciaEstudiante, Notificacion, FCMToken, CodigoRecuperacion,
-            AceptacionTerminos, RutHabilitado, Contrato, PersonaAutorizada, Ruta, Furgon,
+            AceptacionTerminos, RutHabilitado, PersonaAutorizada, Ruta, Furgon,
             Estudiante, DelegadoSede, PerfilApoderado, PerfilConductor, PerfilDelegado,
         ):
             # `todos`: también borra lo que estaba en la papelera (este comando reinicia la base de desarrollo).
@@ -226,7 +226,7 @@ class Command(BaseCommand):
             AceptacionTerminos.objects.create(
                 usuario=usuario, colegio=colegio, colegio_nombre=colegio.nombre, rut=rut,
                 nombre=f'{nombre} {apellido}', email=correo, version=VERSION_VIGENTE,
-                huella_texto=huella, acepta_biometria=True, origen='registro',
+                huella_texto=huella, origen='registro',
                 dispositivo='Carga de datos de prueba',
             )
             direccion = f'{CALLES[calle % len(CALLES)]} {100 + 37 * a}'

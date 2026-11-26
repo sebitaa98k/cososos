@@ -90,8 +90,9 @@ class DashboardStatsView(APIView):
             }
 
             estudiantes_alertas = anotar_estado_alertas_estudiantes(estudiantes_qs)
+            # Solo es pendiente si su apoderado autorizó la biometría de ese hijo; si no, usa QR.
             sin_biometria = sum(
-                1 for estudiante in estudiantes_alertas
+                1 for estudiante in estudiantes_alertas.filter(autoriza_biometria=True)
                 if not embedding_facial_valido(estudiante.embedding_facial)
             )
             sin_conductor = estudiantes_alertas.filter(

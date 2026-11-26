@@ -110,7 +110,12 @@ def desactivar_sede(sede):
     return f'La sede "{sede.nombre}" quedó desactivada. Puedes reactivarla desde la papelera.'
 
 
-def desactivar_estudiante(estudiante):
+def desactivar_estudiante(estudiante, borrar_biometria=True):
+    """Lo saca del servicio. Su rostro se borra: no se guarda el de un menor que ya no lo usa.
+
+    `borrar_biometria=False` solo al cerrar una sede por bajar de plan: es un cambio del colegio,
+    no del estudiante, y puede volver con "Mover al colegio".
+    """
     en_recorrido = Ruta.objects.filter(estudiantes=estudiante, estado='en_ruta')
     if en_recorrido.exists():
         raise PapeleraError('El estudiante va en una ruta en recorrido. Espera a que termine para desactivarlo.')
@@ -121,6 +126,16 @@ def desactivar_estudiante(estudiante):
     mensaje = f'{estudiante.nombre} {estudiante.apellido} quedó desactivado.'
     if rutas:
         mensaje += f' Se quitó de {_lista(ruta.nombre for ruta in rutas)}.'
+    if borrar_biometria:
+        from .terminos import cambiar_biometria_estudiante, eliminar_biometria
+        # Deja de usar el servicio: se suprimen sus datos faciales y su consentimiento queda revocado
+        # (con constancia). Si vuelve, su apoderado debe autorizarlo de nuevo.
+        if estudiante.autoriza_biometria:
+            borrados = cambiar_biometria_estudiante(estudiante, False, origen='desactivacion')
+        else:
+            borrados = bool(eliminar_biometria([estudiante]))
+        if borrados:
+            mensaje += ' Se eliminaron su foto y sus datos faciales.'
     return mensaje + ' Puedes reactivarlo desde la papelera.'
 
 
@@ -306,6 +321,8 @@ TIPOS = {
         'nombre': lambda obj: obj.nombre,
         'detalle': lambda obj: obj.colegio.nombre,
         'reactivar': _reactivar_sede,
+        # Crear, desactivar y reactivar sedes lo hace la plataforma; el colegio lo solicita por fuera.
+        'solo_plataforma': True,
     },
     'estudiante': {
         'titulo': 'Estudiantes',

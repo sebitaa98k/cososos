@@ -2,7 +2,10 @@ import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
 
-import { TerminosPanelComponent } from '../../../components/terminos-panel/terminos-panel.component';
+import {
+  AceptacionTerminosPanel,
+  TerminosPanelComponent
+} from '../../../components/terminos-panel/terminos-panel.component';
 import { rutaInicioDe } from '../../../guards/auth.guard';
 import { AuthService } from '../../../services/auth.service';
 import { FeedbackService } from '../../../services/feedback.service';
@@ -31,9 +34,9 @@ export class TerminosPage {
     private feedback: FeedbackService
   ) {}
 
-  aceptar(version: string): void {
+  aceptar(aceptacion: AceptacionTerminosPanel): void {
     this.enviando = true;
-    this.authService.aceptarTerminos(version).subscribe({
+    this.authService.aceptarTerminos(aceptacion.version).subscribe({
       next: () => {
         this.enviando = false;
         const usuario = this.authService.getUsuario();

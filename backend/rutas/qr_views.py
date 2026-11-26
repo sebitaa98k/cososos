@@ -275,11 +275,9 @@ class RutaConsultarQREntregaView(APIView):
         rut = persona.rut or ''
         ruta = Ruta.objects.filter(conductor_perfil=conductor, estado='en_ruta').first()
         es_institucional = isinstance(persona, PerfilDelegado) and persona.tipo_delegado == 'inspector'
-        # En la ida, la persona autorizada es quien manda al estudiante al furgón.
-        abordaje_autorizado = (
-            isinstance(persona, PerfilDelegado) and not es_institucional
-            and bool(ruta) and ruta.sentido == 'hacia_colegio'
-        )
+        # En la ida, el QR del apoderado (o de la persona autorizada) sirve para que suban sus niños:
+        # es un solo QR para subir y para recibir.
+        abordaje_autorizado = not es_institucional and bool(ruta) and ruta.sentido == 'hacia_colegio'
         if ruta and ruta.sentido == 'desde_colegio' and qr_general_no_sirve_en_vuelta(codigo, persona):
             return Response({'message': MENSAJE_QR_GENERAL_SOLO_IDA, 'valido': False}, status=400)
         recibe_en_vuelta = es_institucional and bool(ruta) and _vuelven_al_colegio(ruta)
@@ -290,8 +288,6 @@ class RutaConsultarQREntregaView(APIView):
             return Response({'message': 'El QR institucional no corresponde a la ruta de ida de este colegio.'}, status=403)
         if es_institucional and faltan_paradas_antes_del_colegio(ruta):
             return Response({'message': MENSAJE_FALTAN_PARADAS, 'valido': False}, status=409)
-        if ruta and not es_institucional and not abordaje_autorizado and ruta.sentido == 'hacia_colegio':
-            return Response({'message': 'En la ida (casa → colegio) el apoderado no entrega estudiantes. Para registrar la subida, escanea el QR del estudiante.', 'valido': False}, status=400)
         estudiantes = ruta.estudiantes.all() if ruta else Estudiante.objects.none()
         if abordaje_autorizado:
             estudiantes = estudiantes.exclude(rutas_abordadas=ruta)
@@ -381,14 +377,9 @@ class RutaConfirmarEntregaMultipleView(APIView):
             return Response({'message': 'El inspector no corresponde a la ruta de ida de este colegio.'}, status=403)
         if es_institucional and faltan_paradas_antes_del_colegio(ruta):
             return Response({'message': MENSAJE_FALTAN_PARADAS}, status=409)
-        abordaje_autorizado = (
-            isinstance(persona_perfil, PerfilDelegado) and not es_institucional
-            and ruta.sentido == 'hacia_colegio'
-        )
+        abordaje_autorizado = not es_institucional and ruta.sentido == 'hacia_colegio'
         if ruta.sentido == 'desde_colegio' and qr_general_no_sirve_en_vuelta(codigo, persona_perfil):
             return Response({'message': MENSAJE_QR_GENERAL_SOLO_IDA}, status=400)
-        if not es_institucional and not abordaje_autorizado and ruta.sentido == 'hacia_colegio':
-            return Response({'message': 'En la ida (casa → colegio) el apoderado no entrega estudiantes. Para registrar la subida, escanea el QR del estudiante.'}, status=400)
 
         if es_institucional:
             esperados_ids = set(
@@ -424,7 +415,9 @@ class RutaConfirmarEntregaMultipleView(APIView):
                 return Response({'message': 'El codigo QR ya fue utilizado o ha expirado.'}, status=400)
             abordajes = []
             for estudiante in seleccionados:
-                abordaje = registrar_abordaje(ruta, estudiante, metodo='qr', delegado=persona_perfil)
+                # Si lo mandó una persona autorizada queda registrada; si fue su apoderado, no hace falta.
+                delegado = persona_perfil if isinstance(persona_perfil, PerfilDelegado) else None
+                abordaje = registrar_abordaje(ruta, estudiante, metodo='qr', delegado=delegado)
                 abordaje.pop('notificacion', None)
                 abordajes.append(abordaje)
             return Response({

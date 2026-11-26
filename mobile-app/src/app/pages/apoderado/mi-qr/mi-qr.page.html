@@ -32,100 +32,6 @@
     </div>
 
 
-    <!-- =========================
-         SELECTOR SEGMENT (APODERADO / ESTUDIANTE)
-    ========================== -->
-    <div class="segment-container">
-
-      <div class="custom-segment">
-
-        <button type="button" class="segment-btn" [class.active]="modo === 'apoderado'"
-          (click)="cambiarModo('apoderado')">
-
-          <ion-icon name="person-outline"></ion-icon>
-
-          <span>Mi QR (Apoderado)</span>
-
-        </button>
-
-        <button type="button" class="segment-btn" [class.active]="modo === 'estudiante'"
-          (click)="cambiarModo('estudiante')">
-
-          <ion-icon name="school-outline"></ion-icon>
-
-          <span>QR Estudiante</span>
-
-        </button>
-
-      </div>
-
-    </div>
-
-
-    <!-- =========================
-         SELECCIÓN DE ESTUDIANTE (Si modo es estudiante)
-    ========================== -->
-    @if (modo === 'estudiante') {
-
-    <div class="student-select-card">
-
-      <div class="select-label">
-
-        <ion-icon name="people-outline"></ion-icon>
-
-        <span>Seleccionar Estudiante:</span>
-
-      </div>
-
-      @if (cargandoEstudiantes) {
-
-      <div class="mini-loading">
-
-        <ion-spinner name="crescent"></ion-spinner>
-
-        <span>Cargando estudiantes...</span>
-
-      </div>
-
-      } @else if (estudiantes.length === 0) {
-
-      <div class="empty-students">
-
-        <p>No tienes estudiantes registrados.</p>
-
-        <ion-button size="small" fill="outline" routerLink="/agregar-hijo">
-
-          + Agregar Hijo
-
-        </ion-button>
-
-      </div>
-
-      } @else {
-
-      <div class="student-chips">
-
-        @for (est of estudiantes; track est.id) {
-
-        <button type="button" class="chip-button" [class.selected]="estudianteSeleccionado?.id === est.id"
-          (click)="seleccionarEstudianteDirecto(est)">
-
-          <span class="chip-avatar">🎓</span>
-
-          <span class="chip-name">{{ est.nombre }} {{ est.apellido }}</span>
-
-        </button>
-
-        }
-
-      </div>
-
-      }
-
-    </div>
-
-    }
-
 
     <!-- =========================
          TARJETA DEL CÓDIGO QR
@@ -200,8 +106,7 @@
       <!-- Info Subject Summary -->
       <div class="qr-subject-info">
 
-        @if (modo === 'apoderado') {
-
+        <!-- Un solo QR: el conductor lo escanea para que suban (ida) y para recibirlos (vuelta). -->
         <div class="subject-avatar apoderado">
 
           👤
@@ -216,28 +121,11 @@
 
           <span class="role-pill">Apoderado Titular</span>
 
-        </div>
-
-        } @else {
-
-        <div class="subject-avatar estudiante">
-
-          🎓
+          @if (estudiantes.length) {
+          <p class="qr-hijos">Sirve para: <strong>{{ nombresHijos }}</strong></p>
+          }
 
         </div>
-
-        <div class="subject-details">
-
-          <h3>{{ estudianteSeleccionado?.nombre || 'Estudiante' }} {{ estudianteSeleccionado?.apellido || '' }}</h3>
-
-          <p>RUT: <strong>{{ estudianteSeleccionado?.rut || 'N/A' }}</strong></p>
-
-          <span class="school-pill">{{ estudianteSeleccionado?.colegio || 'Colegio' }} &bull; {{
-            estudianteSeleccionado?.curso || 'Curso' }}</span>
-
-        </div>
-
-        }
 
       </div>
 
@@ -291,7 +179,7 @@
 
           <h3>Instrucciones de Lectura</h3>
 
-          <p>Muestra este código al conductor o asistente al subir o bajar del furgón.</p>
+          <p>Es un solo código para todos tus hijos. Muéstralo al conductor cuando suban al furgón (ida) y cuando los recibas en casa (vuelta). Si tienes varios hijos en la ruta, el conductor elige quién sube o a quién entrega.</p>
 
         </div>
 

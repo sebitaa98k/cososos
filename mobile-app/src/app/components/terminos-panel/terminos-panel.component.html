@@ -38,13 +38,11 @@
         <span class="casilla">He leído y acepto los términos y condiciones.</span>
       </ion-checkbox>
 
-      <ion-checkbox
-        labelPlacement="end"
-        justify="start"
-        [disabled]="!llegoAlFinal"
-        [(ngModel)]="aceptaBiometria">
-        <span class="casilla">Como su representante, autorizo el uso de los datos biométricos de mi hijo o hija.</span>
-      </ion-checkbox>
+      <!-- Términos 1.2: la biometría ya no se acepta aquí; se autoriza por cada hijo. -->
+      <p class="aviso aviso-biometria">
+        Aceptar los términos no autoriza el reconocimiento facial. Si quieres usarlo, lo autorizas
+        por separado para cada hijo al inscribirlo o desde su detalle. Sin él, sube y baja con tu código QR.
+      </p>
 
       <ion-button expand="block" class="rs-button rs-button--primary" [disabled]="!puedeAceptar" (click)="confirmar()">
         @if (enviando) {

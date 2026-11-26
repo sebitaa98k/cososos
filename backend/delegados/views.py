@@ -1,6 +1,7 @@
 from rest_framework.exceptions import ValidationError
 from usuarios.models import PerfilDelegado
 from usuarios.rut import validar_rut
+from usuarios.rut_unico import DELEGADO, rut_ocupado
 from usuarios.papelera import desactivar_delegado
 from usuarios.papelera_views import respuesta_desactivar
 from usuarios.autorizaciones import estudiantes_autorizados_de, estudiantes_del_inspector, normalizar_rut
@@ -185,6 +186,15 @@ class DelegadoAdminDetailView(APIView):
     def patch(self, request, delegado_id):
         delegado, colegio_id = self.get_object(request, delegado_id)
 
+        # El tipo (persona autorizada o delegado del colegio) no se cambia una vez creado.
+        perfil_actual = getattr(delegado, 'perfil_delegado', None)
+        if perfil_actual and 'tipo_delegado' in request.data:
+            pedido = 'inspector' if request.data.get('tipo_delegado') == 'sede' else request.data.get('tipo_delegado')
+            if pedido != perfil_actual.tipo_delegado:
+                return Response({
+                    'message': 'El tipo de delegado no se puede cambiar. Desactívalo y registra uno nuevo con el tipo correcto.',
+                }, status=400)
+
         first_name = request.data.get('first_name')
         last_name = request.data.get('last_name')
         nombre = request.data.get('nombre') or request.data.get('nombre_completo')
@@ -225,6 +235,9 @@ class DelegadoAdminDetailView(APIView):
                     return Response({'message': exc.detail[0]}, status=status.HTTP_400_BAD_REQUEST)
                 if PerfilDelegado.objects.filter(rut=rut).exclude(pk=perfil.pk).exists():
                     return Response({'message': 'Este RUT ya está registrado como delegado.'}, status=400)
+                mensaje = rut_ocupado(rut, permitir={DELEGADO})
+                if mensaje:
+                    return Response({'message': mensaje}, status=400)
                 perfil.rut = rut
             if 'telefono' in request.data:
                 perfil.telefono = request.data['telefono'].strip()

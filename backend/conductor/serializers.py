@@ -1,4 +1,5 @@
 from usuarios.rut import validar_rut
+from usuarios.rut_unico import CONDUCTOR, rut_ocupado
 """Conductores y su registro."""
 from rest_framework import serializers
 
@@ -34,6 +35,9 @@ class RegistroConductorSerializer(serializers.Serializer):
         cleaned_rut = validar_rut(value)
         if PerfilConductor.objects.filter(rut=cleaned_rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado como conductor.')
+        mensaje = rut_ocupado(cleaned_rut, permitir={CONDUCTOR})
+        if mensaje:
+            raise serializers.ValidationError(mensaje)
         return cleaned_rut
 
     def create(self, validated_data):

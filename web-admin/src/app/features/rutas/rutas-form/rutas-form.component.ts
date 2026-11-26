@@ -23,6 +23,8 @@ export class RutasFormComponent implements OnInit {
   guardando = signal(false);
   cargando = signal(true);
   errorMensaje = signal('');
+  /** Con el recorrido en curso el formulario queda solo para mirar. */
+  rutaEnCurso = signal(false);
   colegios = signal<Colegio[]>([]);
   sedes = signal<Sede[]>([]);
   /** Colegio de una sola sede: se usa sin mostrar el selector. */
@@ -52,6 +54,18 @@ export class RutasFormComponent implements OnInit {
       sentido: ['hacia_colegio', Validators.required],
       hora_programada: [null, Validators.required],
       estado: ['activa', Validators.required]
+    });
+
+    // Al cambiar la sede se quitan los estudiantes elegidos que son de otra sede.
+    this.rutaForm.get('sede')?.valueChanges.subscribe(sede => {
+      const sedeId = Number(sede);
+      if (!sedeId) return;
+      const deOtraSede = new Set(
+        this.estudiantes().filter(e => e.sede && e.sede !== sedeId).map(e => e.id)
+      );
+      const actuales = this.estudiantesSeleccionados();
+      const quedan = actuales.filter(id => !deOtraSede.has(id));
+      if (quedan.length !== actuales.length) this.rutaForm.get('estudiantes')?.setValue(quedan);
     });
 
     // Ruta nueva: el colegio del formulario sigue al de arriba y se recargan sus sedes al tiro.
@@ -88,6 +102,10 @@ export class RutasFormComponent implements OnInit {
         const ruta = await firstValueFrom(this.rutasService.getRuta(id));
         await this.cargarSedes(ruta.colegio);
         this.rutaForm.patchValue(ruta);
+        if (ruta.estado === 'en_ruta') {
+          this.rutaEnCurso.set(true);
+          this.errorMensaje.set('No se puede editar la ruta mientras está en curso. Espera a que el conductor la finalice.');
+        }
       } else {
         const colegioId = this.colegioService.selectedColegioId() ?? colegios[0]?.id ?? null;
         if (colegioId) {
@@ -142,8 +160,11 @@ export class RutasFormComponent implements OnInit {
 
   estudiantesDisponibles(): Estudiante[] {
     const colegioId = Number(this.rutaForm.value.colegio);
+    const sedeId = Number(this.rutaForm.value.sede);
     return this.estudiantes().filter(e =>
       e.colegio === colegioId &&
+      // La ruta va a una sede: solo sus estudiantes.
+      (!sedeId || !e.sede || e.sede === sedeId) &&
       e.ubicacion_confirmada === true &&
       e.latitud !== null && e.latitud !== undefined &&
       e.longitud !== null && e.longitud !== undefined

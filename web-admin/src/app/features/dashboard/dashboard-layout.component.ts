@@ -24,6 +24,8 @@ export class DashboardLayoutComponent implements OnInit {
 
   sidebarOpen = signal(false);
   sidebarCollapsed = signal(false);
+  /** El nombre del pie del menú corre como letrero solo si no cabe y el mouse está encima. */
+  nombreDesplazando = signal(false);
 
   user = computed(() => this.authService.currentUser());
   esAdminPlataforma = computed(() => {
@@ -52,7 +54,7 @@ export class DashboardLayoutComponent implements OnInit {
     } else {
       const colegioId = this.user()?.colegioId;
       if (colegioId) {
-        baseNav.push({ label: 'Mi colegio', route: `/colegios/editar/${colegioId}`, icon: 'building' });
+        baseNav.push({ label: 'Mi colegio', route: '/mi-colegio', icon: 'building' });
       }
       baseNav.push(
         { label: 'Apoderados', route: '/apoderados', icon: 'users' },
@@ -90,6 +92,11 @@ export class DashboardLayoutComponent implements OnInit {
     this.colegioService.setSelectedColegioId(id !== null && Number.isInteger(id) && id > 0 ? id : null);
     // Disparar recarga ligera o evento si es necesario
     window.dispatchEvent(new Event('colegio-changed'));
+  }
+
+  alEntrarNombre(evento: MouseEvent): void {
+    const texto = (evento.currentTarget as HTMLElement).querySelector('.user-name__texto') as HTMLElement | null;
+    this.nombreDesplazando.set(!!texto && texto.scrollWidth > texto.clientWidth);
   }
 
   toggleSidebar(): void {

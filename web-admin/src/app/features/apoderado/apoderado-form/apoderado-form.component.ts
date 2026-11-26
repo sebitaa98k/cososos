@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, untracked } from '@angular/core';
+import { Component, signal, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -23,7 +23,11 @@ export class ApoderadoFormComponent implements OnInit {
   apoderadoForm!: FormGroup;
   estudianteForm!: FormGroup;
   
-  isSubmitting = false;
+  // El panel no usa zone.js: con un signal detrás, la pantalla se actualiza sola cuando
+  // responde el servidor (antes el botón quedaba "guardando" y el error no aparecía).
+  private readonly enviando = signal(false);
+  get isSubmitting(): boolean { return this.enviando(); }
+  set isSubmitting(valor: boolean) { this.enviando.set(valor); }
   isEditMode = false;
   apoderadoId: number | null = null;
 

@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from usuarios.models import Colegio, Estudiante, PerfilApoderado, PerfilConductor, RutHabilitado, Usuario
 from usuarios.rut import digito_verificador, formatear_rut, rut_valido
+from usuarios.terminos import VERSION_VIGENTE
 
 
 class RutTests(APITestCase):
@@ -60,7 +61,7 @@ class RutTests(APITestCase):
     def test_persona_autorizada_con_rut_invalido_es_rechazada(self):
         apoderado_user = Usuario.objects.create_user(
             username='a@example.com', email='a@example.com', password='x', rol='apoderado',
-            colegio=self.colegio, terminos_version_aceptada='1.0',
+            colegio=self.colegio, terminos_version_aceptada=VERSION_VIGENTE,
         )
         apoderado = PerfilApoderado.objects.create(usuario=apoderado_user, colegio=self.colegio, rut='22222222-2')
         estudiante = Estudiante.objects.create(

@@ -167,10 +167,12 @@ export class PerfilPage implements OnInit {
 
   async cerrarSesion() {
     await this.pushNotificationService.cerrarSesionPush();
+    // Vuelve al inicio de sesión de su propio rol.
+    const rol = this.authService.getUsuario()?.rol;
     this.authService.logout();
     await this.menuController.close('main-menu');
     await this.mostrarToast('Has cerrado sesión correctamente.', 'success');
-    this.router.navigate(['/login'], { replaceUrl: true });
+    this.router.navigate(['/login'], { replaceUrl: true, queryParams: rol ? { rol } : {} });
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {

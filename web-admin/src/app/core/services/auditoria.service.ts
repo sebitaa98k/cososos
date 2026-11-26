@@ -61,12 +61,25 @@ export interface AceptacionTerminos {
   colegio_nombre: string;
   version: string;
   huella_texto: string;
+  /** Solo en las versiones 1.0 y 1.1 (casilla general). Desde la 1.2 la biometría es por hijo. */
   acepta_biometria: boolean;
   origen: 'registro' | 'ingreso';
   origen_nombre: string;
   ip: string | null;
   dispositivo: string;
   aceptado_en: string;
+  /** La aceptación vale para todos sus hijos; cada uno con su colegio. */
+  hijos?: {
+    id: number;
+    nombre: string;
+    colegio_id: number | null;
+    colegio_nombre: string;
+    /** Consentimiento biométrico de este hijo, lo que rige hoy. */
+    autoriza_biometria: boolean;
+    autoriza_biometria_en: string | null;
+  }[];
+  /** Hijos en otros colegios (el admin de un colegio no ve sus nombres). */
+  hijos_otros_colegios?: number;
 }
 
 export interface TerminosPendiente {
@@ -78,11 +91,50 @@ export interface TerminosPendiente {
   debe_cambiar_password: boolean;
 }
 
+/** Constancia inmutable: el apoderado otorgó o revocó la biometría de UN hijo (términos 1.2). */
+export interface ConsentimientoBiometria {
+  id: number;
+  estudiante_id: number | null;
+  estudiante_nombre: string;
+  estudiante_rut: string;
+  apoderado_nombre: string;
+  apoderado_rut: string;
+  apoderado_email: string;
+  colegio_nombre: string;
+  evento: 'otorgado' | 'revocado';
+  evento_nombre: string;
+  origen: 'agregar_hijo' | 'detalle_hijo' | 'desactivacion' | 'migracion';
+  origen_nombre: string;
+  version_terminos: string;
+  datos_eliminados: boolean;
+  ip: string | null;
+  dispositivo: string;
+  creado_en: string;
+}
+
+/** Historial ANTIGUO (términos 1.0 y 1.1): autorización general del apoderado para todos sus hijos. */
+export interface CambioBiometria {
+  id: number;
+  nombre: string;
+  rut: string;
+  email: string;
+  colegio_nombre: string;
+  autoriza: boolean;
+  origen: 'registro' | 'terminos' | 'perfil';
+  origen_nombre: string;
+  fotos_eliminadas: number;
+  ip: string | null;
+  dispositivo: string;
+  creado_en: string;
+}
+
 export interface RespuestaAuditoriaTerminos {
   version_vigente: string;
   limite: number;
   aceptaciones: AceptacionTerminos[];
   pendientes: TerminosPendiente[];
+  consentimientos_biometria?: ConsentimientoBiometria[];
+  cambios_biometria?: CambioBiometria[];
 }
 
 export interface FiltrosAuditoria {

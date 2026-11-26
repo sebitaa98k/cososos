@@ -20,51 +20,9 @@ from usuarios.vinculos import (
     colegios_del_apoderado, desvincular_apoderado, es_colegio_dueno, puede_editar_apoderado, vincular_apoderado,
 )
 from django.db import transaction
-from django.utils import timezone
 
-from usuarios.models import Colegio, Contrato, PerfilApoderado
-from usuarios.permissions import IsApoderado, colegio_administrado
-from apoderados.serializers import ContratoSerializer
-
-
-class ContratoVigenteView(APIView):
-    permission_classes = [IsAuthenticated, IsApoderado]
-
-    def get(self, request):
-        perfil = getattr(request.user, 'perfil_apoderado', None)
-        if perfil is None:
-            return Response(
-                {'message': 'El usuario no tiene un perfil de apoderado asociado.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        contratos = (
-            Contrato.objects.select_related('apoderado__usuario', 'colegio')
-            .filter(apoderado=perfil, estado='vigente')
-            .order_by('colegio__nombre', 'id')
-        )
-        colegio_id = request.query_params.get('colegio_id')
-        if colegio_id not in (None, ''):
-            try:
-                colegio_id = int(colegio_id)
-            except (TypeError, ValueError):
-                return Response(
-                    {'message': 'El colegio solicitado no es válido.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            contratos = contratos.filter(colegio_id=colegio_id)
-
-        if request.query_params.get('todos', '').lower() in ('1', 'true', 'si', 'sí'):
-            return Response(ContratoSerializer(contratos, many=True).data, status=status.HTTP_200_OK)
-
-        contrato = contratos.first()
-        if contrato is None:
-            return Response(
-                {'message': 'No existe un contrato vigente para el apoderado autenticado.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        return Response(ContratoSerializer(contrato).data, status=status.HTTP_200_OK)
+from usuarios.models import Colegio, PerfilApoderado
+from usuarios.permissions import IsApoderado
 
 
 class ApoderadoPerfilView(APIView):
@@ -98,74 +56,6 @@ class ApoderadoPerfilView(APIView):
             'usuario': UsuarioResponseSerializer(usuario).data,
         }, status=status.HTTP_200_OK)
 
-
-def generar_numero_contrato():
-    anio = timezone.localdate().year
-    prefijo = f'CTR-{anio}-'
-    secuencias = []
-    for numero in Contrato.objects.filter(
-        numero_contrato__startswith=prefijo,
-    ).values_list('numero_contrato', flat=True):
-        try:
-            secuencias.append(int(numero.removeprefix(prefijo)))
-        except ValueError:
-            continue
-    return f'{prefijo}{max(secuencias, default=0) + 1:04d}'
-
-
-class ActivarContratoView(APIView):
-    permission_classes = [IsAdministrador]
-
-    def post(self, request, apoderado_id):
-        colegio = colegio_administrado(request)
-
-        with transaction.atomic():
-            # Una fila comun serializa la numeracion anual incluso cuando dos
-            # administradores activan contratos de colegios distintos.
-            Colegio.objects.select_for_update().order_by('id').first()
-
-            perfil = (
-                PerfilApoderado.objects.select_related('usuario')
-                .filter(usuario_id=apoderado_id, usuario__rol='apoderado')
-                .filter(Q(colegio=colegio) | Q(estudiantes__colegio=colegio))
-                .distinct()
-                .first()
-            )
-            if perfil is None:
-                raise Http404
-
-            estudiantes = list(
-                Estudiante.objects.filter(
-                    apoderado=perfil,
-                    colegio=colegio,
-                ).order_by('id')
-            )
-            if not estudiantes:
-                return Response(
-                    {'message': 'El apoderado no tiene estudiantes asociados a este colegio.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            if Contrato.objects.filter(
-                apoderado=perfil,
-                colegio=colegio,
-                estado='vigente',
-            ).exists():
-                return Response(
-                    {'message': 'El apoderado ya tiene un contrato vigente en este colegio.'},
-                    status=status.HTTP_409_CONFLICT,
-                )
-
-            contrato = Contrato.objects.create(
-                numero_contrato=generar_numero_contrato(),
-                apoderado=perfil,
-                colegio=colegio,
-                fecha_firma=timezone.localdate(),
-                estado='vigente',
-            )
-            contrato.estudiantes.set(estudiantes)
-
-        return Response(ContratoSerializer(contrato).data, status=status.HTTP_201_CREATED)
 
 class RegistroApoderadoView(APIView):
     authentication_classes = []

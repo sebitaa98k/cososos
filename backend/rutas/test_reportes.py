@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 from rutas.auditoria import registrar_evento, registrar_fin, registrar_inicio, registrar_salida_vuelta
 from usuarios.inasistencias import ZONA_CHILE
 from usuarios.models import Colegio, Estudiante, EventoRecorrido, PerfilApoderado, RecorridoRuta, Ruta, Usuario
+from usuarios.terminos import VERSION_VIGENTE
 
 
 class ReporteRecorridosTests(APITestCase):
@@ -199,7 +200,7 @@ class ReporteRecorridosTests(APITestCase):
     def test_solo_administradores(self):
         usuario = Usuario.objects.create_user(
             username='apo@example.com', email='apo@example.com', password='Clave12345',
-            rol='apoderado', colegio=self.colegio, terminos_version_aceptada='1.0',
+            rol='apoderado', colegio=self.colegio, terminos_version_aceptada=VERSION_VIGENTE,
         )
         PerfilApoderado.objects.create(usuario=usuario, rut='11111111-1', colegio=self.colegio)
         self.autenticar(usuario)

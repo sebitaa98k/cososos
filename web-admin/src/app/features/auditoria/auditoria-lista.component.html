@@ -43,9 +43,8 @@
                   <th>Fecha y hora</th>
                   <th>Apoderado</th>
                   <th>RUT</th>
-                  <th>Colegio</th>
+                  <th>Hijos y colegio</th>
                   <th>Versión</th>
-                  <th>Biometría</th>
                   <th>Origen</th>
                   <th>Conexión</th>
                 </tr>
@@ -56,9 +55,119 @@
                     <td>{{ item.aceptado_en | date:'dd/MM/yyyy HH:mm:ss' }}</td>
                     <td class="font-bold">{{ item.nombre }}<br /><small>{{ item.email }}</small></td>
                     <td>{{ item.rut || '—' }}</td>
+                    <td class="hijos-col">
+                      @for (hijo of item.hijos || []; track $index) {
+                        <span class="hijo-linea">
+                          <strong>{{ hijo.nombre }}</strong> · {{ hijo.colegio_nombre || '—' }}
+                          <!-- El estado de biometría es el de hoy: solo se muestra en la aceptación vigente. -->
+                          @if (item.version === versionTerminos) {
+                          <span
+                            class="biometria-pill"
+                            [class.biometria-pill--si]="hijo.autoriza_biometria"
+                            [title]="hijo.autoriza_biometria_en ? ('Desde ' + (hijo.autoriza_biometria_en | date:'dd/MM/yyyy HH:mm')) : ''"
+                          >{{ hijo.autoriza_biometria ? 'Biometría autorizada' : 'Solo QR' }}</span>
+                          }
+                        </span>
+                      } @empty {
+                        <span class="hijo-linea texto-suave">Sin hijos inscritos · {{ item.colegio_nombre || '—' }}</span>
+                      }
+                      @if (item.hijos_otros_colegios) {
+                        <span class="hijo-linea texto-suave">
+                          + {{ item.hijos_otros_colegios }} {{ item.hijos_otros_colegios === 1 ? 'hijo' : 'hijos' }} en otro colegio
+                        </span>
+                      }
+                    </td>
+                    <td>
+                      {{ item.version }}
+                      @if (item.version !== versionTerminos) {
+                        <br /><small class="texto-suave">Versión anterior</small>
+                      }
+                    </td>
+                    <td>{{ item.origen_nombre }}</td>
+                    <td [title]="item.dispositivo">{{ item.ip || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <div class="table-card glass-panel rs-card">
+        <h3 class="titulo-tabla">Consentimientos de biometría por estudiante</h3>
+        <p class="nota-tabla">Constancias que no se pueden editar ni borrar: se conservan aunque se eliminen la foto y los datos faciales del estudiante.</p>
+        @if (consentimientosBiometria.length === 0) {
+          <p class="estado-lista">Todavía no hay consentimientos registrados.</p>
+        } @else {
+          <div class="table-responsive rs-table-scroll">
+            <table class="custom-table rs-table rs-table--compact">
+              <thead>
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Estudiante</th>
+                  <th>Apoderado</th>
+                  <th>Colegio</th>
+                  <th>Decisión</th>
+                  <th>Dónde</th>
+                  <th>Términos</th>
+                  <th>Conexión</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of consentimientosBiometria; track item.id) {
+                  <tr>
+                    <td>{{ item.creado_en | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+                    <td class="font-bold">{{ item.estudiante_nombre }}<br /><small>{{ item.estudiante_rut || '—' }}</small></td>
+                    <td>{{ item.apoderado_nombre || '—' }}<br /><small>{{ item.apoderado_rut || item.apoderado_email }}</small></td>
                     <td>{{ item.colegio_nombre || '—' }}</td>
-                    <td>{{ item.version }}</td>
-                    <td>{{ item.acepta_biometria ? 'Autorizada' : 'No' }}</td>
+                    <td>
+                      <span class="biometria-pill" [class.biometria-pill--si]="item.evento === 'otorgado'">{{ item.evento_nombre }}</span>
+                      @if (item.datos_eliminados) {
+                        <br /><small>Se borraron su foto y sus datos faciales</small>
+                      }
+                    </td>
+                    <td>{{ item.origen_nombre }}</td>
+                    <td>{{ item.version_terminos || '—' }}</td>
+                    <td [title]="item.dispositivo">{{ item.ip || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <div class="table-card glass-panel rs-card">
+        <h3 class="titulo-tabla">Historial anterior (autorización general, términos 1.0 y 1.1)</h3>
+        @if (cambiosBiometria.length === 0) {
+          <p class="estado-lista">No hay registros del sistema anterior.</p>
+        } @else {
+          <div class="table-responsive rs-table-scroll">
+            <table class="custom-table rs-table rs-table--compact">
+              <thead>
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Apoderado</th>
+                  <th>RUT</th>
+                  <th>Colegio</th>
+                  <th>Cambio</th>
+                  <th>Dónde</th>
+                  <th>Conexión</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of cambiosBiometria; track item.id) {
+                  <tr>
+                    <td>{{ item.creado_en | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+                    <td class="font-bold">{{ item.nombre }}<br /><small>{{ item.email }}</small></td>
+                    <td>{{ item.rut || '—' }}</td>
+                    <td>{{ item.colegio_nombre || '—' }}</td>
+                    <td>
+                      {{ item.autoriza ? 'Autorizó' : 'Retiró la autorización' }}
+                      @if (!item.autoriza && item.fotos_eliminadas) {
+                        <br /><small>{{ item.fotos_eliminadas }} foto(s) eliminada(s)</small>
+                      }
+                    </td>
                     <td>{{ item.origen_nombre }}</td>
                     <td [title]="item.dispositivo">{{ item.ip || '—' }}</td>
                   </tr>

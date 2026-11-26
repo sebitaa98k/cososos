@@ -43,7 +43,13 @@
             }
           </td>
           <td>
-            <button class="action-btn" (click)="editarRuta(ruta.id)">Editar</button>
+            <!-- Con el recorrido en curso no se edita (el backend también lo rechaza). -->
+            <button
+              class="action-btn"
+              [disabled]="ruta.estado === 'en_ruta'"
+              [title]="ruta.estado === 'en_ruta' ? 'No se puede editar mientras está en curso' : 'Editar ruta'"
+              (click)="editarRuta(ruta.id)"
+            >Editar</button>
             <button class="action-btn danger-btn" style="margin-left: 6px; color: #dc2626;" (click)="eliminarRuta(ruta.id)">Desactivar</button>
             @if (ruta.estado === 'activa' || ruta.estado === 'finalizada') {
               <button class="action-btn operation-btn" (click)="iniciarRuta(ruta)">Iniciar</button>

@@ -113,6 +113,12 @@ export class RutsHabilitadosComponent implements OnInit {
         if (respuesta.en_otro_colegio.length) {
           partes.push(`Ya están habilitados en otro colegio: ${respuesta.en_otro_colegio.join(', ')}.`);
         }
+        if (respuesta.en_otro_rol?.length) {
+          partes.push(
+            `No se habilitaron porque uno de los RUT ya se usa con otro rol en Rutas Seguras ` +
+            `(apoderado, conductor, inspector o estudiante; un RUT es una sola persona): ${respuesta.en_otro_rol.join(', ')}.`
+          );
+        }
         if (respuesta.ya_registrados.length) {
           partes.push(`Ya están inscritos (no necesitan habilitación): ${respuesta.ya_registrados.join(', ')}.`);
         }

@@ -16,14 +16,11 @@ export class ConductorListaComponent implements OnInit {
   conductores: Conductor[] = [];
   cargando = true;
 
-  // Estado del Modal de Asignación de Estudiantes
+  // Modal de solo lectura con los estudiantes de sus rutas
   mostrarModalAsignacion: boolean = false;
   conductorSeleccionado: Conductor | null = null;
   estudiantesAsignados: EstudianteItem[] = [];
-  estudiantesDisponibles: EstudianteItem[] = [];
-  estudiantesSeleccionadosIds: number[] = [];
   cargandoModal: boolean = false;
-  guardandoAsignacion: boolean = false;
 
   constructor(
     private conductorService: ConductorService,
@@ -71,13 +68,12 @@ export class ConductorListaComponent implements OnInit {
     }
   }
 
-  // --- MÉTODOS DEL MODAL DE ASIGNACIÓN DE ESTUDIANTES ---
+  // --- Ver los estudiantes del conductor (solo lectura: se asignan en la ruta) ---
 
   abrirModalAsignacion(conductor: Conductor): void {
     if (!conductor.id) return;
     this.conductorSeleccionado = conductor;
     this.mostrarModalAsignacion = true;
-    this.estudiantesSeleccionadosIds = [];
     this.cargarDatosModal(conductor.id);
   }
 
@@ -85,85 +81,21 @@ export class ConductorListaComponent implements OnInit {
     this.mostrarModalAsignacion = false;
     this.conductorSeleccionado = null;
     this.estudiantesAsignados = [];
-    this.estudiantesDisponibles = [];
-    this.estudiantesSeleccionadosIds = [];
   }
 
   cargarDatosModal(conductorId: number): void {
     this.cargandoModal = true;
-    this.estudiantesSeleccionadosIds = [];
-
-    // Carga paralela de asignados y sin asignar
     this.conductorService.getEstudiantesConductor(conductorId).subscribe({
       next: (asignados) => {
         this.estudiantesAsignados = asignados;
-        this.conductorService.getEstudiantesSinAsignar().subscribe({
-          next: (sinAsignar) => {
-            this.estudiantesDisponibles = sinAsignar;
-            this.cargandoModal = false;
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Error cargando estudiantes sin asignar:', err);
-            this.cargandoModal = false;
-          }
-        });
+        this.cargandoModal = false;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         console.error('Error cargando estudiantes del conductor:', err);
         this.cargandoModal = false;
+        this.cdr.markForCheck();
       }
     });
-  }
-
-  toggleSeleccion(estudianteId: number): void {
-    const index = this.estudiantesSeleccionadosIds.indexOf(estudianteId);
-    if (index > -1) {
-      this.estudiantesSeleccionadosIds.splice(index, 1);
-    } else {
-      this.estudiantesSeleccionadosIds.push(estudianteId);
-    }
-  }
-
-  estaSeleccionado(estudianteId: number): boolean {
-    return this.estudiantesSeleccionadosIds.includes(estudianteId);
-  }
-
-  asignarSeleccionados(): void {
-    if (!this.conductorSeleccionado?.id || this.estudiantesSeleccionadosIds.length === 0) return;
-
-    this.guardandoAsignacion = true;
-    const condId = this.conductorSeleccionado.id;
-
-    this.conductorService.asignarEstudiantes(condId, this.estudiantesSeleccionadosIds).subscribe({
-      next: (res) => {
-        this.guardandoAsignacion = false;
-        this.cargarDatosModal(condId);
-        this.cargarConductores(); // Refresca contadores en la lista principal
-      },
-      error: (err) => {
-        console.error('Error al asignar estudiantes:', err);
-        this.guardandoAsignacion = false;
-        alert(err?.error?.message || 'No se pudieron asignar los estudiantes.');
-      }
-    });
-  }
-
-  desasignarEstudiante(estudianteId: number): void {
-    if (!this.conductorSeleccionado?.id) return;
-    const condId = this.conductorSeleccionado.id;
-
-    if (confirm('¿Deseas quitar a este estudiante de la ruta del conductor?')) {
-      this.conductorService.desasignarEstudiante(condId, estudianteId).subscribe({
-        next: () => {
-          this.cargarDatosModal(condId);
-          this.cargarConductores();
-        },
-        error: (err) => {
-          console.error('Error al desasignar estudiante:', err);
-          alert(err?.error?.message || 'No se pudo desasignar el estudiante.');
-        }
-      });
-    }
   }
 }

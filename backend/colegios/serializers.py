@@ -1,5 +1,6 @@
 from usuarios.obligatorios import campos_faltantes
 """Colegios y sedes."""
+import re
 from django.db import transaction
 from rest_framework import serializers
 
@@ -103,6 +104,25 @@ class SedeSerializer(serializers.ModelSerializer):
     def validate_colegio(self, value):
         if value and not value.activo:
             raise serializers.ValidationError('El colegio seleccionado se encuentra desactivado y no admite nuevas asignaciones.')
+        return value
+
+    def validate_telefono(self, value):
+        """Cada sede de un colegio tiene su propio teléfono (la principal usa el del colegio)."""
+        digitos = re.sub(r'\D', '', value or '')
+        if not digitos:
+            return value
+        colegio_id = (
+            self.initial_data.get('colegio') or self.initial_data.get('colegio_id')
+            or (self.instance.colegio_id if self.instance else None)
+        )
+        if not colegio_id:
+            return value
+        otras = Sede.objects.filter(colegio_id=colegio_id, activa=True)
+        if self.instance:
+            otras = otras.exclude(pk=self.instance.pk)
+        for otra in otras.exclude(telefono__isnull=True).exclude(telefono=''):
+            if re.sub(r'\D', '', otra.telefono) == digitos:
+                raise serializers.ValidationError(f'Ese teléfono ya lo usa la sede "{otra.nombre}".')
         return value
 
     class Meta:

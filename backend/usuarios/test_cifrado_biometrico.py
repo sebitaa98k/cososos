@@ -19,6 +19,7 @@ from django.test import TestCase, override_settings
 from usuarios.almacenamiento import FotoIlegibleError
 from usuarios.campos import cifrar, descifrar
 from usuarios.models import Colegio, Estudiante, PerfilApoderado, Usuario
+from usuarios.terminos import VERSION_VIGENTE
 
 VECTOR = [0.125] * 128
 
@@ -108,7 +109,7 @@ class CifradoFotosTests(APITestCase):
         colegio = Colegio.objects.create(nombre='Colegio Fotos')
         self.usuario = Usuario.objects.create_user(
             username='f@example.com', email='f@example.com', password='Clave12345', rol='apoderado',
-            terminos_version_aceptada='1.0',
+            terminos_version_aceptada=VERSION_VIGENTE,
         )
         perfil = PerfilApoderado.objects.create(usuario=self.usuario, rut='11111111-1', colegio=colegio)
         imagen = BytesIO()

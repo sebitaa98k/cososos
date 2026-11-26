@@ -22,7 +22,7 @@ export class ColegiosFormComponent implements OnInit {
 
   /** El administrador de un colegio solo actualiza el teléfono y el correo de contacto. */
   readonly soloContacto = this.authService.currentUser()?.role === 'ADMIN_COLEGIO';
-  readonly rutaVolver = this.soloContacto ? '/dashboard' : '/colegios';
+  readonly rutaVolver = this.soloContacto ? '/mi-colegio' : '/colegios';
 
   esEdicion = signal(false);
   colegioId = signal<number | null>(null);

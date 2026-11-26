@@ -80,9 +80,9 @@ export class MiQrPage implements OnInit, OnDestroy {
 
   usuario: Usuario | null = null;
   estudiantes: Estudiante[] = [];
-  estudianteSeleccionado: Estudiante | null = null;
 
-  modo: 'apoderado' | 'estudiante' = 'apoderado';
+  /** Hay un solo QR, el del apoderado: sirve para la subida (ida) y para recibir (vuelta). */
+  readonly modo = 'apoderado' as const;
   cargandoEstudiantes: boolean = false;
 
   qrPayload: string = '';
@@ -132,9 +132,6 @@ export class MiQrPage implements OnInit, OnDestroy {
       next: (data) => {
         this.estudiantes = data;
         this.cargandoEstudiantes = false;
-        if (this.estudiantes.length > 0 && !this.estudianteSeleccionado) {
-          this.estudianteSeleccionado = this.estudiantes[0];
-        }
       },
       error: (err) => {
         this.cargandoEstudiantes = false;
@@ -143,27 +140,8 @@ export class MiQrPage implements OnInit, OnDestroy {
     });
   }
 
-  cambiarModo(nuevoModo: 'apoderado' | 'estudiante') {
-    this.modo = nuevoModo;
-    if (this.modo === 'estudiante' && !this.estudianteSeleccionado && this.estudiantes.length > 0) {
-      this.estudianteSeleccionado = this.estudiantes[0];
-    }
-    this.generarQR();
-  }
-
-  onEstudianteChange(event: any) {
-    const estId = event.detail.value;
-    const est = this.estudiantes.find(e => e.id === Number(estId));
-    if (est) {
-      this.estudianteSeleccionado = est;
-      this.generarQR();
-    }
-  }
-
-  seleccionarEstudianteDirecto(est: Estudiante) {
-    this.modo = 'estudiante';
-    this.estudianteSeleccionado = est;
-    this.generarQR();
+  get nombresHijos(): string {
+    return this.estudiantes.map(est => est.nombre).join(', ');
   }
 
   regenerarQR() {
@@ -173,10 +151,8 @@ export class MiQrPage implements OnInit, OnDestroy {
 
   async generarQR() {
     try {
-      const estudianteId = this.modo === 'estudiante' ? this.estudianteSeleccionado?.id : undefined;
-      const proposito = this.modo === 'estudiante' ? 'abordaje' : 'entrega';
       const respuesta = await firstValueFrom(
-        this.authService.generarQREntrega(estudianteId, proposito)
+        this.authService.generarQREntrega(undefined, 'entrega')
       );
       this.timestampHash = Date.now();
       this.expiracionTs = respuesta.valido_hasta;
@@ -192,64 +168,6 @@ export class MiQrPage implements OnInit, OnDestroy {
       this.lanzarNotificacion('No se pudo generar el QR seguro', 'danger');
       console.error('[MiQR] Error solicitando QR firmado:', err);
     }
-  }
-
-  async generarQRLegacy() {
-    this.timestampHash = Date.now();
-    this.expiracionTs = this.timestampHash + (this.duracionMinutos * 60 * 1000);
-    this.esValido = true;
-
-    let payloadObj: any = {};
-
-    if (this.modo === 'apoderado' || !this.estudianteSeleccionado) {
-      payloadObj = {
-        tipo: 'APODERADO',
-        id_usuario: this.usuario?.id || 0,
-        rut: this.usuario?.rut || '12.345.678-9',
-        nombre: `${this.usuario?.first_name || 'Apoderado'} ${this.usuario?.last_name || ''}`.trim(),
-        email: this.usuario?.email || '',
-        ts: this.timestampHash,
-        valido_hasta: this.expiracionTs,
-        duracion_minutos: this.duracionMinutos,
-        codigo_seguridad: `APOD-${this.usuario?.id || 0}-${this.timestampHash.toString().slice(-6)}`
-      };
-    } else {
-      payloadObj = {
-        tipo: 'ESTUDIANTE',
-        id_estudiante: this.estudianteSeleccionado.id,
-        rut_estudiante: this.estudianteSeleccionado.rut,
-        nombre_estudiante: `${this.estudianteSeleccionado.nombre} ${this.estudianteSeleccionado.apellido}`,
-        colegio: this.estudianteSeleccionado.colegio,
-        curso: this.estudianteSeleccionado.curso,
-        apoderado_id: this.usuario?.id || 0,
-        apoderado_nombre: `${this.usuario?.first_name || ''} ${this.usuario?.last_name || ''}`.trim(),
-        ts: this.timestampHash,
-        valido_hasta: this.expiracionTs,
-        duracion_minutos: this.duracionMinutos,
-        codigo_seguridad: `EST-${this.estudianteSeleccionado.id}-${this.timestampHash.toString().slice(-6)}`
-      };
-    }
-
-    this.qrPayload = JSON.stringify(payloadObj);
-
-    try {
-      const svgMarkup = await QRCode.toString(this.qrPayload, {
-        type: 'svg',
-        margin: 2,
-        color: { dark: '#244642', light: '#ffffff' }
-      });
-      this.qrSvgSafe = this.sanitizer.bypassSecurityTrustHtml(svgMarkup);
-
-      this.qrImageUrl = await QRCode.toDataURL(this.qrPayload, {
-        margin: 2,
-        width: 400,
-        color: { dark: '#244642', light: '#ffffff' }
-      });
-    } catch (err) {
-      console.error('[MiQR] Error al generar código QR real:', err);
-    }
-
-    this.iniciarTimer();
   }
 
   private iniciarTimer() {
@@ -297,9 +215,7 @@ export class MiQrPage implements OnInit, OnDestroy {
   descargarQR() {
     const a = document.createElement('a');
     a.href = this.qrImageUrl;
-    a.download = this.modo === 'apoderado'
-      ? `QR_Apoderado_${this.usuario?.first_name || 'Apoderado'}.png`
-      : `QR_Estudiante_${this.estudianteSeleccionado?.nombre || 'Hijo'}.png`;
+    a.download = `QR_Apoderado_${this.usuario?.first_name || 'Apoderado'}.png`;
     a.target = '_blank';
     document.body.appendChild(a);
     a.click();
@@ -309,10 +225,7 @@ export class MiQrPage implements OnInit, OnDestroy {
   }
 
   get codigoSeguridadActual(): string {
-    if (this.modo === 'apoderado' || !this.estudianteSeleccionado) {
-      return `APOD-${(this.usuario?.id || 1).toString().padStart(4, '0')}-${this.timestampHash.toString().slice(-4)}`;
-    }
-    return `EST-${(this.estudianteSeleccionado.id || 1).toString().padStart(4, '0')}-${this.timestampHash.toString().slice(-4)}`;
+    return `APOD-${(this.usuario?.id || 1).toString().padStart(4, '0')}-${this.timestampHash.toString().slice(-4)}`;
   }
 
   private lanzarNotificacion(mensaje: string, color: string = 'success') {

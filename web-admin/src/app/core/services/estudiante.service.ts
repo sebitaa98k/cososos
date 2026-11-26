@@ -33,6 +33,8 @@ export interface Estudiante {
   foto?: string;
   tiene_foto?: boolean;
   tiene_biometria?: boolean;
+  /** Su apoderado autorizó el reconocimiento facial. Si no, sube y baja con QR o con el inspector. */
+  biometria_autorizada?: boolean;
   datos_entrega_completos?: boolean;
   tiene_conductor_operacional?: boolean;
   apoderado?: number;

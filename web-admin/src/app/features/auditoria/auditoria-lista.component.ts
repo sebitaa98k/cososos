@@ -7,8 +7,7 @@ import {
   EventoAuditoria,
   FiltrosAuditoria,
   RecorridoAuditoria,
-  TerminosPendiente
-} from '../../core/services/auditoria.service';
+  TerminosPendiente, CambioBiometria, ConsentimientoBiometria } from '../../core/services/auditoria.service';
 import { alCambiarColegio } from '../../core/utils/al-cambiar-colegio';
 
 @Component({
@@ -30,6 +29,8 @@ export class AuditoriaListaComponent implements OnInit {
   vista: 'recorridos' | 'terminos' = 'recorridos';
   aceptaciones: AceptacionTerminos[] = [];
   pendientes: TerminosPendiente[] = [];
+  cambiosBiometria: CambioBiometria[] = [];
+  consentimientosBiometria: ConsentimientoBiometria[] = [];
   versionTerminos = '';
   limiteTerminos = 200;
   buscarTerminos = '';
@@ -81,6 +82,8 @@ export class AuditoriaListaComponent implements OnInit {
       next: (respuesta) => {
         this.aceptaciones = respuesta.aceptaciones;
         this.pendientes = respuesta.pendientes;
+        this.cambiosBiometria = respuesta.cambios_biometria || [];
+        this.consentimientosBiometria = respuesta.consentimientos_biometria || [];
         this.versionTerminos = respuesta.version_vigente;
         this.limiteTerminos = respuesta.limite;
         this.cargandoTerminos = false;
@@ -89,6 +92,8 @@ export class AuditoriaListaComponent implements OnInit {
       error: (err) => {
         this.aceptaciones = [];
         this.pendientes = [];
+        this.cambiosBiometria = [];
+        this.consentimientosBiometria = [];
         this.errorTerminos = err?.error?.message || 'No se pudo cargar la auditoría de términos.';
         this.cargandoTerminos = false;
         this.cdr.markForCheck();

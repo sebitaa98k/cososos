@@ -32,6 +32,20 @@ describe('EstudiantesListaComponent alert filters', () => {
     expect(component.estudiantesFiltrados().map(item => item.id)).toEqual([1]);
   });
 
+  it('sin autorización del apoderado no es pendiente: va en "Solo QR"', () => {
+    const component = TestBed.createComponent(EstudiantesListaComponent).componentInstance;
+    component.estudiantes.set([
+      { id: 1, nombre: 'Pendiente', apellido: 'A', rut: '1', tiene_biometria: false, biometria_autorizada: true },
+      { id: 2, nombre: 'Qr', apellido: 'B', rut: '2', tiene_biometria: false, biometria_autorizada: false }
+    ]);
+
+    component.filtroEstado.set('sin_biometria');
+    expect(component.estudiantesFiltrados().map(item => item.id)).toEqual([1]);
+
+    component.filtroEstado.set('solo_qr');
+    expect(component.estudiantesFiltrados().map(item => item.id)).toEqual([2]);
+  });
+
   it('filtra datos incompletos con el flag backend y no con campos legacy', () => {
     const component = TestBed.createComponent(EstudiantesListaComponent).componentInstance;
     component.estudiantes.set([

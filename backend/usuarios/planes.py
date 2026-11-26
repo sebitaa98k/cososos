@@ -77,7 +77,8 @@ def _desactivar_sede_con_todo(sede):
     for ruta in rutas:
         desactivar_ruta(ruta)
     for estudiante in estudiantes:
-        desactivar_estudiante(estudiante)
+        # Conserva su rostro: el colegio puede traerlo de vuelta con "Mover al colegio".
+        desactivar_estudiante(estudiante, borrar_biometria=False)
     for furgon in furgones:
         desactivar_furgon(furgon)
     for usuario in inspectores:

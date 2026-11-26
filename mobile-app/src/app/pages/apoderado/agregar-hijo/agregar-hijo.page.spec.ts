@@ -22,4 +22,12 @@ describe('AgregarHijoPage', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('sin biometría autorizada no pide la foto del hijo', () => {
+    component.usaBiometria = false;
+    fixture.detectChanges();
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Sin reconocimiento facial');
+    expect(fixture.nativeElement.querySelector('.photo-upload')).toBeNull();
+  });
 });

@@ -1,5 +1,6 @@
 from usuarios.obligatorios import campos_faltantes
 from usuarios.rut import validar_rut
+from usuarios.rut_unico import ESTUDIANTE, rut_ocupado
 """Estudiantes."""
 from io import BytesIO
 
@@ -22,6 +23,8 @@ class EstudianteSerializer(serializers.ModelSerializer):
     conductor_id = serializers.SerializerMethodField(read_only=True)
     conductor_nombre = serializers.SerializerMethodField(read_only=True)
     tiene_biometria = serializers.SerializerMethodField(read_only=True)
+    # Su apoderado autorizó el reconocimiento facial. Si no, se valida con QR o con el inspector.
+    biometria_autorizada = serializers.SerializerMethodField(read_only=True)
     datos_entrega_completos = serializers.SerializerMethodField(read_only=True)
     personas_autorizadas = serializers.SerializerMethodField(read_only=True)
     inspectores = serializers.SerializerMethodField(read_only=True)
@@ -44,7 +47,7 @@ class EstudianteSerializer(serializers.ModelSerializer):
             'rut_persona_autorizada', 'foto', 'tiene_foto',
             'apoderado', 'apoderado_nombre', 'apoderado_telefono',
             'conductor', 'conductor_id', 'conductor_nombre',
-            'tiene_biometria', 'datos_entrega_completos', 'tiene_conductor_operacional',
+            'tiene_biometria', 'biometria_autorizada', 'datos_entrega_completos', 'tiene_conductor_operacional',
             'personas_autorizadas', 'inspectores',
             'asistencia_hoy',
             'created_at', 'updated_at'
@@ -123,6 +126,10 @@ class EstudianteSerializer(serializers.ModelSerializer):
         from usuarios.dashboard_alerts import embedding_facial_valido
         return embedding_facial_valido(obj.embedding_facial)
 
+    def get_biometria_autorizada(self, obj):
+        # Consentimiento biométrico de este hijo (términos 1.2).
+        return bool(obj.autoriza_biometria)
+
     def get_personas_autorizadas(self, obj):
         return personas_autorizadas_a_mostrar(obj) if obj.pk else []
 
@@ -191,6 +198,9 @@ class EstudianteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Este RUT es de un estudiante desactivado: reactívalo desde la papelera.')
         if existentes.exists():
             raise serializers.ValidationError('Este RUT de estudiante ya está registrado.')
+        mensaje = rut_ocupado(cleaned_rut, permitir={ESTUDIANTE})
+        if mensaje:
+            raise serializers.ValidationError(mensaje)
         return cleaned_rut
 
     def validate_foto(self, foto):

@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Estudiante, EstudianteService } from '../../../services/estudiante.service';
 
 import {
   IonContent,
@@ -12,6 +13,7 @@ import {
   IonInputPasswordToggle,
   IonItem,
   IonSpinner,
+  AlertController,
   MenuController
 } from '@ionic/angular/standalone';
 
@@ -32,7 +34,10 @@ import {
   saveOutline,
   keyOutline,
   closeOutline,
-  checkmarkCircleOutline
+  checkmarkCircleOutline,
+  scanOutline,
+  qrCodeOutline,
+  chevronForwardOutline
 } from 'ionicons/icons';
 
 import { AuthService, Usuario } from '../../../services/auth.service';
@@ -55,7 +60,10 @@ addIcons({
   saveOutline,
   keyOutline,
   closeOutline,
-  checkmarkCircleOutline
+  checkmarkCircleOutline,
+  scanOutline,
+  qrCodeOutline,
+  chevronForwardOutline
 });
 
 @Component({
@@ -95,12 +103,17 @@ export class PerfilPage implements OnInit {
   confirmarNuevaPassword: string = '';
   cargandoPassword: boolean = false;
 
+  // Reconocimiento facial: es por hijo (términos 1.2); aquí solo se muestra el estado de cada uno.
+  hijos: Estudiante[] = [];
+
   constructor(
     private authService: AuthService,
     private pushNotificationService: PushNotificationService,
     private router: Router,
     private feedback: FeedbackService,
-    private menuController: MenuController
+    private menuController: MenuController,
+    private alertController: AlertController,
+    private estudianteService: EstudianteService
   ) {}
 
   ngOnInit() {
@@ -109,6 +122,15 @@ export class PerfilPage implements OnInit {
 
   ionViewWillEnter() {
     this.cargarUsuario();
+    this.cargarHijos();
+  }
+
+  /** Estado del reconocimiento facial de cada hijo (se autoriza o revoca en el detalle de cada uno). */
+  cargarHijos(): void {
+    this.estudianteService.obtenerEstudiantes().subscribe({
+      next: hijos => this.hijos = hijos || [],
+      error: () => this.hijos = []
+    });
   }
 
   cargarUsuario() {
@@ -228,10 +250,12 @@ export class PerfilPage implements OnInit {
 
   async cerrarSesion() {
     await this.pushNotificationService.cerrarSesionPush();
+    // Vuelve al inicio de sesión de su propio rol.
+    const rol = this.authService.getUsuario()?.rol;
     this.authService.logout();
     await this.menuController.close('main-menu');
     await this.mostrarToast('Has cerrado sesión correctamente.', 'success');
-    this.router.navigate(['/login'], { replaceUrl: true });
+    this.router.navigate(['/login'], { replaceUrl: true, queryParams: rol ? { rol } : {} });
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {

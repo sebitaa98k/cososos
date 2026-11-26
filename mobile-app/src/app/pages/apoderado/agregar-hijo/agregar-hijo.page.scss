@@ -544,6 +544,34 @@ ion-textarea {
    FOTO PRIVADA DEL ESTUDIANTE
 ================================= */
 
+.sin-biometria {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: -5px 0 20px;
+  padding: 16px;
+  border: 1px solid var(--borde);
+  border-radius: 15px;
+  background: var(--fondo);
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 28px;
+    color: var(--rs-color-primary);
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}
+
 .photo-upload {
   display: flex;
   align-items: flex-start;
@@ -730,4 +758,17 @@ ion-textarea {
 
 .error-text {
   color: var(--ion-color-danger, #c5000f);
+}
+
+// Interruptor del consentimiento biométrico de este hijo.
+.biometria-toggle {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--rs-color-border-soft, #dbe4e2);
+  border-radius: 14px;
+
+  ion-toggle {
+    width: 100%;
+    font-size: 15px;
+  }
 }

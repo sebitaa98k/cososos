@@ -80,6 +80,46 @@
           <app-asistencia-hijo [estudianteId]="estudiante.id" [nombre]="estudiante.nombre"></app-asistencia-hijo>
         }
 
+        <!-- RECONOCIMIENTO FACIAL: consentimiento de ESTE hijo (Ley 21.719) -->
+        <section class="info-section biometria-section">
+
+          <div class="section-title">
+            <div class="title-icon">
+              <ion-icon name="shield-checkmark-outline"></ion-icon>
+            </div>
+            <div>
+              <span>SEGURIDAD</span>
+              <h2>Reconocimiento facial</h2>
+            </div>
+          </div>
+
+          <div class="info-card biometria-card">
+            <div class="biometria-fila">
+              <div class="biometria-texto">
+                <strong>{{ estudiante.biometria_autorizada ? 'Autorizado' : 'No autorizado' }}</strong>
+                <p class="biometria-estado">
+                  @if (estudiante.biometria_autorizada) {
+                    {{ estudiante.tiene_biometria
+                      ? 'El conductor puede identificarlo por su rostro.'
+                      : 'Falta registrar su foto: usa "Editar información".' }}
+                  } @else {
+                    Sube y baja con tu código QR o con el inspector.
+                  }
+                </p>
+              </div>
+              <ion-toggle
+                aria-label="Reconocimiento facial"
+                [checked]="!!estudiante.biometria_autorizada"
+                [disabled]="cambiandoBiometria"
+                (ionChange)="cambiarBiometria($event, $event.detail.checked)">
+              </ion-toggle>
+            </div>
+            @if (!estudiante.biometria_autorizada) {
+              <app-consentimiento-biometrico [nombre]="estudiante.nombre"></app-consentimiento-biometrico>
+            }
+          </div>
+        </section>
+
 
         <!-- INFORMACIÓN PERSONAL -->
 
@@ -369,53 +409,61 @@
           </ion-button>
 
           @if (modoEdicion) {
-            <div class="biometric-photo-editor">
-              <strong>Foto y biometría</strong>
-              <p>Toma una foto o selecciona una imagen JPG, PNG o WebP de hasta 5 MB. Debe aparecer un solo rostro.</p>
-              @if (vistaPreviaBiometrica) {
-                <img [src]="vistaPreviaBiometrica" alt="Vista previa de la nueva foto biométrica">
-                <ion-button fill="clear" color="danger" type="button" (click)="quitarFotoBiometrica()">
-                  <ion-icon name="close-outline" slot="start"></ion-icon>
-                  Quitar foto
-                </ion-button>
-              }
-              @if (!camaraAbierta) {
-                <ion-button fill="outline" type="button" (click)="abrirCamara()">
-                  <ion-icon name="camera-outline" slot="start"></ion-icon>
-                  {{ estudiante.tiene_biometria ? 'Volver a escanear rostro' : 'Abrir cámara' }}
-                </ion-button>
-                <ion-button fill="outline" type="button" (click)="archivoBiometrico.click()">
-                  Seleccionar desde galería
-                </ion-button>
-                <input
-                  #archivoBiometrico
-                  class="photo-input"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  (change)="seleccionarFotoBiometrica($event)">
-              }
-              @if (camaraAbierta) {
-                <div class="camera-capture-panel">
-                  @if (camarasDisponibles.length > 1) {
-                    <label for="camara-edicion-estudiante">Cámara</label>
-                    <select id="camara-edicion-estudiante" [value]="camaraSeleccionada" (change)="cambiarCamara($event)">
-                      @for (camara of camarasDisponibles; track camara.deviceId) {
-                        <option [value]="camara.deviceId">{{ camara.label || 'Cámara disponible' }}</option>
-                      }
-                    </select>
-                  }
-                  <video #cameraPreview autoplay playsinline muted aria-label="Vista previa de la cámara"></video>
-                  <div class="camera-actions">
-                    <ion-button type="button" (click)="capturarFotoBiometrica()">Capturar foto</ion-button>
-                    <ion-button fill="outline" type="button" (click)="alternarCamara()">
-                      <ion-icon slot="start" name="camera-reverse-outline"></ion-icon>
-                      Cambiar cámara
-                    </ion-button>
-                    <ion-button fill="clear" type="button" (click)="cancelarCaptura()">Cancelar</ion-button>
+            @if (estudiante.biometria_autorizada) {
+              <div class="biometric-photo-editor">
+                <strong>Foto y biometría</strong>
+                <p>Toma una foto o selecciona una imagen JPG, PNG o WebP de hasta 5 MB. Debe aparecer un solo rostro.</p>
+                @if (vistaPreviaBiometrica) {
+                  <img [src]="vistaPreviaBiometrica" alt="Vista previa de la nueva foto biométrica">
+                  <ion-button fill="clear" color="danger" type="button" (click)="quitarFotoBiometrica()">
+                    <ion-icon name="close-outline" slot="start"></ion-icon>
+                    Quitar foto
+                  </ion-button>
+                }
+                @if (!camaraAbierta) {
+                  <ion-button fill="outline" type="button" (click)="abrirCamara()">
+                    <ion-icon name="camera-outline" slot="start"></ion-icon>
+                    {{ estudiante.tiene_biometria ? 'Volver a escanear rostro' : 'Abrir cámara' }}
+                  </ion-button>
+                  <ion-button fill="outline" type="button" (click)="archivoBiometrico.click()">
+                    Seleccionar desde galería
+                  </ion-button>
+                  <input
+                    #archivoBiometrico
+                    class="photo-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    (change)="seleccionarFotoBiometrica($event)">
+                }
+                @if (camaraAbierta) {
+                  <div class="camera-capture-panel">
+                    @if (camarasDisponibles.length > 1) {
+                      <label for="camara-edicion-estudiante">Cámara</label>
+                      <select id="camara-edicion-estudiante" [value]="camaraSeleccionada" (change)="cambiarCamara($event)">
+                        @for (camara of camarasDisponibles; track camara.deviceId) {
+                          <option [value]="camara.deviceId">{{ camara.label || 'Cámara disponible' }}</option>
+                        }
+                      </select>
+                    }
+                    <video #cameraPreview autoplay playsinline muted aria-label="Vista previa de la cámara"></video>
+                    <div class="camera-actions">
+                      <ion-button type="button" (click)="capturarFotoBiometrica()">Capturar foto</ion-button>
+                      <ion-button fill="outline" type="button" (click)="alternarCamara()">
+                        <ion-icon slot="start" name="camera-reverse-outline"></ion-icon>
+                        Cambiar cámara
+                      </ion-button>
+                      <ion-button fill="clear" type="button" (click)="cancelarCaptura()">Cancelar</ion-button>
+                    </div>
                   </div>
-                </div>
-              }
-            </div>
+                }
+              </div>
+            } @else {
+              <div class="biometric-photo-editor">
+                <strong>Sin reconocimiento facial</strong>
+                <p>No autorizaste el reconocimiento facial de {{ estudiante.nombre }}: sube y baja del furgón con
+                  tu código QR o con el inspector. Puedes autorizarlo arriba, en "Reconocimiento facial".</p>
+              </div>
+            }
             <div class="edit-actions">
               <ion-button fill="clear" (click)="cancelarEdicion()" [disabled]="guardando">Cancelar</ion-button>
               <ion-button class="save-edit-button" (click)="guardarCambios()" [disabled]="guardando">

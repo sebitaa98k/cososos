@@ -52,11 +52,6 @@ export class ColegiosListaComponent implements OnInit {
     );
   }
 
-  seleccionarColegioContexto(colegio: Colegio): void {
-    this.colegioService.setSelectedColegioId(colegio.id);
-    alert(`Contexto cambiado activamente a: "${colegio.nombre}". La información en el panel ahora estará filtrada por este colegio.`);
-  }
-
   abrirModalSedes(colegio: Colegio): void {
     this.colegioParaSedes.set(colegio);
   }

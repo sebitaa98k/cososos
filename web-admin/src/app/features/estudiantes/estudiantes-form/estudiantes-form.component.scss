@@ -168,3 +168,60 @@
     }
   }
 }
+
+// Ventana "¿Es el apoderado correcto?"
+.confirmar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.confirmar-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 24px;
+  border-radius: 14px;
+
+  background: #ffffff;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 18px;
+  }
+}
+
+.confirmar-ayuda {
+  margin: 0 0 14px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.confirmar-datos {
+  margin: 0 0 18px;
+
+  dt {
+    margin-top: 10px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    line-height: 1.5;
+  }
+}
+
+.confirmar-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

@@ -11,6 +11,22 @@ from .auditoria import registrar_evento
 from .comun import obtener_conductor_autenticado
 
 
+# Deben coincidir con la app (pages/conductor/emergencia).
+TIPOS_EMERGENCIA_RUTA = (
+    'Avería mecánica', 'Tráfico grave / Retraso', 'Accidente en ruta', 'Clima / Cierre de vía',
+)
+TIPOS_EMERGENCIA_ESTUDIANTE = (
+    'Emergencia médica / Salud', 'Malestar o mareo', 'Lesión o golpe a bordo', 'Conducta o pelea a bordo',
+)
+
+
+def tipo_no_corresponde(categoria, tipo_emergencia):
+    """True si el tipo es de la otra categoría (p. ej. "Avería mecánica" para un estudiante)."""
+    if categoria == 'emergencia_estudiante':
+        return tipo_emergencia in TIPOS_EMERGENCIA_RUTA
+    return tipo_emergencia in TIPOS_EMERGENCIA_ESTUDIANTE
+
+
 class EmergenciaCrearView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -51,6 +67,13 @@ class EmergenciaCrearView(APIView):
         tipo_emergencia = (request.data.get('tipo_emergencia') or request.data.get('tipo') or 'Emergencia General').strip()
         descripcion = (request.data.get('descripcion') or request.data.get('detalle') or 'Situación reportada por el conductor').strip()
         estudiante_id = request.data.get('estudiante_id')
+        if estudiante_id and categoria != 'emergencia_estudiante':
+            categoria = 'emergencia_estudiante'
+        if tipo_no_corresponde(categoria, tipo_emergencia):
+            return Response(
+                {'message': f'"{tipo_emergencia}" no es un tipo válido para esta emergencia. Elige otro tipo.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         # CASO A: Emergencia de Estudiante
         if categoria == 'emergencia_estudiante' or estudiante_id:

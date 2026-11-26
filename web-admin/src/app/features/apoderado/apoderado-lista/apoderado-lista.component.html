@@ -58,15 +58,6 @@
                   </span>
                 </td>
                 <td class="actions-col" (click)="$event.stopPropagation()">
-                  <button
-                    type="button"
-                    class="rs-btn rs-btn--secondary btn-contract"
-                    (click)="activarContrato(apoderado)"
-                    [disabled]="estaActivandoContrato(apoderado.id)"
-                    title="Activar contrato"
-                  >
-                    {{ estaActivandoContrato(apoderado.id) ? 'Activando...' : 'Activar contrato' }}
-                  </button>
                   @if (puedeEditar(apoderado)) {
                     <button type="button" class="btn-action edit" (click)="onEdit(apoderado.id)" title="Editar">
                       ✏️
@@ -107,17 +98,26 @@
                                 <td>{{ est.curso }}</td>
                                 <td>{{ est.colegio }}</td>
                                 <td>{{ est.direccion_retiro }}</td>
-                                <td>
-                                  <span class="badge-status" [style.background]="est.tiene_biometria ? 'rgba(34, 197, 94, 0.15)' : 'rgba(148, 163, 184, 0.15)'" [style.color]="est.tiene_biometria ? '#22c55e' : '#94a3b8'">
-                                    {{ est.tiene_biometria ? '🟢 Registrada' : '⚪ Sin Biometría' }}
-                                  </span>
-                                </td>
-                                <td>
-                                  <input type="file" #fileInput (change)="subirBiometriaEstudiante(est.id!, $event)" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display: none;">
-                                  <button type="button" class="btn-action edit" (click)="fileInput.click()" title="Subir o actualizar foto biométrica del estudiante">
-                                    📸 {{ est.tiene_biometria ? 'Actualizar Rostro' : 'Cargar Rostro' }}
-                                  </button>
-                                </td>
+                                @if (est.biometria_autorizada === false) {
+                                  <td>
+                                    <span class="badge-status" style="background: #eef2ff; color: #3730a3;" title="El apoderado no autorizó el reconocimiento facial">
+                                      Solo QR
+                                    </span>
+                                  </td>
+                                  <td><span class="muted-text">Sin autorización</span></td>
+                                } @else {
+                                  <td>
+                                    <span class="badge-status" [style.background]="est.tiene_biometria ? 'rgba(34, 197, 94, 0.15)' : 'rgba(148, 163, 184, 0.15)'" [style.color]="est.tiene_biometria ? '#22c55e' : '#94a3b8'">
+                                      {{ est.tiene_biometria ? '🟢 Registrada' : '⚪ Sin Biometría' }}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <input type="file" #fileInput (change)="subirBiometriaEstudiante(est.id!, $event)" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display: none;">
+                                    <button type="button" class="btn-action edit" (click)="fileInput.click()" title="Subir o actualizar foto biométrica del estudiante">
+                                      📸 {{ est.tiene_biometria ? 'Actualizar Rostro' : 'Cargar Rostro' }}
+                                    </button>
+                                  </td>
+                                }
                               </tr>
                             }
                           </tbody>

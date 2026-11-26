@@ -338,10 +338,53 @@
 }
 
 .user-name {
+  display: block;
+  overflow: hidden;
+
   color: #ffffff;
 
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.user-name__texto {
+  display: block;
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Letrero: el texto avanza hasta mostrar el final, se detiene un momento y vuelve.
+// margin-left (en % del contenedor) + translateX (en % del propio texto) = lo justo que sobra.
+.user-name.desplazando .user-name__texto {
+  display: inline-block;
+  overflow: visible;
+
+  text-overflow: clip;
+
+  animation: nombre-letrero 5s ease-in-out infinite alternate;
+}
+
+@keyframes nombre-letrero {
+  0%,
+  15% {
+    margin-left: 0;
+    transform: translateX(0);
+  }
+
+  85%,
+  100% {
+    margin-left: 100%;
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-name.desplazando .user-name__texto {
+    animation: none;
+  }
 }
 
 .user-role {

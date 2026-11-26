@@ -216,20 +216,34 @@ class QREntregaSecurityTests(TestCase):
         self.ruta.save(update_fields=['sentido', 'reparto_iniciado_en', 'updated_at'])
         self.ruta.paradas_completadas.clear()
 
-    def test_en_la_ida_el_qr_del_apoderado_no_entrega_estudiantes(self):
+    def test_en_la_ida_el_qr_del_apoderado_sirve_para_que_suba_su_hijo(self):
+        # Un solo QR del apoderado: en la ida registra la subida (no la entrega).
+        self.ruta.estudiantes_abordados.remove(self.estudiante)
+        self.ruta.paradas_completadas.remove(self.estudiante)
         qr = self.generar_qr()
         self.client.force_authenticate(self.conductor_user)
 
         consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
-        entrega = self.client.post(
+        self.assertEqual(consulta.status_code, 200, consulta.data)
+        self.assertTrue(consulta.data['abordaje_autorizado'])
+        self.assertEqual([e['id'] for e in consulta.data['estudiantes']], [self.estudiante.id])
+
+        subida = self.client.post(
             '/api/rutas/confirmar-entrega-multiple/',
             {'qr_payload': qr, 'estudiante_ids': [self.estudiante.id]}, format='json',
         )
+        self.assertEqual(subida.status_code, 200, subida.data)
+        self.assertTrue(self.ruta.estudiantes_abordados.filter(pk=self.estudiante.pk).exists())
+        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+
+    def test_en_la_ida_el_qr_del_apoderado_no_sirve_si_su_hijo_ya_subio(self):
+        qr = self.generar_qr()
+        self.client.force_authenticate(self.conductor_user)
+
+        consulta = self.client.post('/api/rutas/consultar-qr-entrega/', {'qr_payload': qr}, format='json')
 
         self.assertEqual(consulta.status_code, 400, consulta.data)
-        self.assertIn('ida', consulta.data['message'])
-        self.assertEqual(entrega.status_code, 400, entrega.data)
-        self.assertFalse(self.ruta.estudiantes_entregados.filter(pk=self.estudiante.pk).exists())
+        self.assertIn('falta por subir', consulta.data['message'])
 
     def test_en_la_vuelta_solo_se_listan_estudiantes_a_bordo(self):
         self.usar_vuelta()
@@ -363,7 +377,7 @@ class QREntregaSecurityTests(TestCase):
         )
 
         self.assertEqual(respuesta.status_code, 409, respuesta.data)
-        self.assertIn('Ana QR', respuesta.data['message'])
+        self.assertIn('Ana Qr', respuesta.data['message'])
         self.assertNotIn('requiere_recepcion_institucional', respuesta.data)
         self.ruta.refresh_from_db()
         self.assertEqual(self.ruta.estado, 'en_ruta')

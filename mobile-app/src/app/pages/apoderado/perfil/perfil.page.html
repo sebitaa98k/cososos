@@ -327,6 +327,44 @@
 
 
     <!-- =========================
+         RECONOCIMIENTO FACIAL (opcional, Ley 21.719)
+    ========================== -->
+    <div class="security-section biometria-section">
+
+      <div class="section-title-bar">
+        <div class="title-left">
+          <ion-icon name="scan-outline"></ion-icon>
+          <h3>Reconocimiento facial</h3>
+        </div>
+      </div>
+
+      <!-- Se autoriza por cada hijo (Ley 21.719): aquí se ve el estado y se entra a su detalle. -->
+      <p class="biometria-detalle">
+        Se autoriza o se retira por separado para cada hijo, desde su detalle. Sin autorizarlo, sube y baja con tu código QR.
+      </p>
+
+      @for (hijo of hijos; track hijo.id) {
+        <a class="info-card biometria-card" [routerLink]="['/apoderado/detalle-hijo']" [queryParams]="{ id: hijo.id }">
+          <div class="info-icon key-icon">
+            <ion-icon [name]="hijo.biometria_autorizada ? 'scan-outline' : 'qr-code-outline'"></ion-icon>
+          </div>
+          <div class="info-content">
+            <span class="info-label">{{ hijo.nombre }} {{ hijo.apellido }}</span>
+            <strong class="info-value">{{ hijo.biometria_autorizada ? 'Autorizado' : 'No autorizado (usa QR)' }}</strong>
+            @if (hijo.biometria_autorizada && !hijo.tiene_biometria) {
+              <p class="biometria-detalle">Falta registrar su foto.</p>
+            }
+          </div>
+          <ion-icon name="chevron-forward-outline"></ion-icon>
+        </a>
+      } @empty {
+        <p class="biometria-detalle">Todavía no tienes hijos inscritos.</p>
+      }
+
+    </div>
+
+
+    <!-- =========================
          SEGURIDAD Y CAMBIO DE CONTRASEÑA
     ========================== -->
     <div class="security-section">

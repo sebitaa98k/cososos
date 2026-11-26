@@ -128,14 +128,6 @@ export const routes: Routes = [
       import('./pages/apoderado/mi-qr/mi-qr.page')
         .then(m => m.MiQrPage)
   },
-  {
-    path: 'apoderado/contrato',
-    canActivate: [authGuard],
-    data: { rol: 'apoderado' },
-    loadComponent: () =>
-      import('./pages/apoderado/contrato/contrato.page')
-        .then((m) => m.ContratoPage),
-  },
 
   {
     path: 'agregar-hijo',

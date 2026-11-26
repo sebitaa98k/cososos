@@ -1,60 +1,14 @@
-"""Apoderados, su registro y sus contratos."""
+"""Apoderados y su registro."""
 from django.db import transaction
 from rest_framework import serializers
 
-from usuarios.models import Colegio, Contrato, Estudiante, PerfilApoderado, RutHabilitado, Usuario
+from usuarios.models import Colegio, Estudiante, PerfilApoderado, RutHabilitado, Usuario
 from usuarios.rut import (
     MENSAJE_RUT_NO_HABILITADO,
     validar_rut,
     reservar_rut_habilitado,
 )
 from usuarios.terminos import VERSION_VIGENTE, registrar_aceptacion
-
-
-class ContratoApoderadoSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(source='usuario_id', read_only=True)
-    nombre = serializers.SerializerMethodField()
-    email = serializers.EmailField(source='usuario.email', read_only=True)
-
-    class Meta:
-        model = PerfilApoderado
-        fields = ['id', 'nombre', 'rut', 'telefono', 'email']
-
-    def get_nombre(self, obj):
-        return obj.usuario.get_full_name()
-
-
-class ContratoColegioSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Colegio
-        fields = ['id', 'nombre', 'rbd', 'direccion', 'comuna', 'region']
-
-
-class ContratoEstudianteSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Estudiante
-        fields = ['id', 'nombre', 'apellido', 'rut', 'curso']
-
-
-class ContratoSerializer(serializers.ModelSerializer):
-    apoderado = ContratoApoderadoSerializer(read_only=True)
-    colegio = ContratoColegioSerializer(read_only=True)
-    estudiantes = serializers.SerializerMethodField()
-    estado_display = serializers.CharField(source='get_estado_display', read_only=True)
-
-    class Meta:
-        model = Contrato
-        fields = [
-            'id', 'numero_contrato', 'apoderado', 'colegio', 'fecha_firma',
-            'estado', 'estado_display', 'estudiantes', 'created_at', 'updated_at',
-        ]
-
-    def get_estudiantes(self, obj):
-        estudiantes = obj.estudiantes.filter(
-            apoderado=obj.apoderado,
-            colegio=obj.colegio,
-        ).order_by('id')
-        return ContratoEstudianteSerializer(estudiantes, many=True).data
 
 
 class RegistroApoderadoSerializer(serializers.Serializer):
@@ -67,7 +21,6 @@ class RegistroApoderadoSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, min_length=6)
     colegio_id = serializers.IntegerField(required=False, allow_null=True)
     acepta_terminos = serializers.BooleanField(required=False, default=False)
-    acepta_biometria = serializers.BooleanField(required=False, default=False)
     version_terminos = serializers.CharField(required=False, allow_blank=True, default='')
 
     # Datos para contactar al colegio cuando rechaza un RUT.
@@ -96,6 +49,10 @@ class RegistroApoderadoSerializer(serializers.Serializer):
         rut = validar_rut(value)
         if PerfilApoderado.objects.filter(rut=rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado.')
+        from usuarios.rut_unico import APODERADO, rut_ocupado
+        mensaje = rut_ocupado(rut, permitir={APODERADO})
+        if mensaje:
+            raise serializers.ValidationError(mensaje)
         return rut
 
     def validate(self, attrs):
@@ -118,7 +75,8 @@ class RegistroApoderadoSerializer(serializers.Serializer):
             }
             raise serializers.ValidationError({'rut': MENSAJE_RUT_NO_HABILITADO})
 
-        if not (attrs['acepta_terminos'] and attrs['acepta_biometria']):
+        # La biometría es opcional (casilla aparte): sin ella, sus hijos usan QR o el inspector.
+        if not attrs['acepta_terminos']:
             raise serializers.ValidationError({
                 'terminos': 'Debes aceptar los términos y condiciones para crear tu cuenta.',
             })
@@ -151,6 +109,7 @@ class RegistroApoderadoSerializer(serializers.Serializer):
             creado_por=self.context.get('creado_por'),
         )
         if self.es_registro_publico:
+            # La biometría ya no se autoriza aquí: se autoriza por cada hijo al inscribirlo.
             registrar_aceptacion(usuario, 'registro', self.context['request_registro'])
         return usuario
 
@@ -161,6 +120,7 @@ class ApoderadoEstudianteSerializer(serializers.ModelSerializer):
     estado_matricula = serializers.SerializerMethodField()
     conductor_nombre = serializers.SerializerMethodField()
     tiene_biometria = serializers.SerializerMethodField()
+    biometria_autorizada = serializers.SerializerMethodField()
     colegio_nombre = serializers.SerializerMethodField()
 
     class Meta:
@@ -168,7 +128,8 @@ class ApoderadoEstudianteSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'rut', 'nombre', 'apellido', 'nombre_completo',
             'fecha_nacimiento', 'curso', 'colegio', 'colegio_nombre', 'direccion_retiro',
-            'estado_matricula', 'conductor', 'conductor_nombre', 'tiene_biometria'
+            'estado_matricula', 'conductor', 'conductor_nombre', 'tiene_biometria',
+            'biometria_autorizada',
         ]
 
     def get_nombre_completo(self, obj):
@@ -184,6 +145,10 @@ class ApoderadoEstudianteSerializer(serializers.ModelSerializer):
 
     def get_tiene_biometria(self, obj):
         return bool(obj.embedding_facial and len(obj.embedding_facial) == 128)
+
+    def get_biometria_autorizada(self, obj):
+        # Consentimiento de este hijo: sin él no se carga su rostro y usa QR o el inspector.
+        return bool(obj.autoriza_biometria)
 
     def get_colegio_nombre(self, obj):
         if obj.colegio:

@@ -28,12 +28,26 @@ export class EstudiantesFormComponent implements OnInit {
   private authService = inject(AuthService);
 
   estudianteForm!: FormGroup;
-  isSubmitting = false;
+  // El panel no usa zone.js: con un signal detrás, la pantalla se actualiza sola cuando
+  // responde el servidor (antes el botón quedaba "guardando" y el error no aparecía).
+  private readonly enviando = signal(false);
+  get isSubmitting(): boolean { return this.enviando(); }
+  set isSubmitting(valor: boolean) { this.enviando.set(valor); }
   isEditMode = false;
   estudianteId: number | null = null;
-  errorMessage = '';
+  private readonly mensajeError = signal('');
+  get errorMessage(): string { return this.mensajeError(); }
+  set errorMessage(valor: string) {
+    this.mensajeError.set(valor);
+    // El aviso está arriba del formulario: se lleva la vista hasta él.
+    if (valor) setTimeout(() => document.querySelector('.alert-danger')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
 
   apoderados = signal<any[]>([]);
+  /** Ventana "¿Es el apoderado correcto?" antes de guardar. */
+  confirmandoApoderado = signal(false);
+  /** Apoderado con que se cargó el estudiante (al editar): si cambia, también se confirma. */
+  private apoderadoOriginal: number | null = null;
   sedes = signal<Sede[]>([]);
   /** Colegio de una sola sede: se usa sin mostrar el selector. */
   sedeOculta = computed(() => sedeUnicaOculta(this.sedes()));
@@ -155,6 +169,7 @@ export class EstudiantesFormComponent implements OnInit {
             direccion_alternativa: est.direccion_alternativa || '',
             apoderado: est.apoderado || null
           });
+          this.apoderadoOriginal = est.apoderado || null;
           this.personasAutorizadas.set(est.personas_autorizadas || []);
           this.inspectores.set(est.inspectores || []);
 
@@ -209,6 +224,26 @@ export class EstudiantesFormComponent implements OnInit {
       return;
     }
 
+    // Al crear (o al cambiarle el apoderado) se pide confirmar que es el apoderado correcto.
+    const apoderadoActual = this.estudianteForm.get('apoderado')?.value;
+    if (!this.isEditMode || apoderadoActual !== this.apoderadoOriginal) {
+      this.confirmandoApoderado.set(true);
+      return;
+    }
+    this.enviar();
+  }
+
+  confirmarApoderado(): void {
+    this.confirmandoApoderado.set(false);
+    this.enviar();
+  }
+
+  revisarApoderado(): void {
+    this.confirmandoApoderado.set(false);
+    setTimeout(() => document.getElementById('apoderado')?.focus());
+  }
+
+  private enviar(): void {
     this.isSubmitting = true;
     const val = { ...this.estudianteForm.value };
 

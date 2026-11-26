@@ -1208,3 +1208,9 @@
     margin-top: 1px;
   }
 }
+
+/* Su apoderado no autorizó la biometría: se valida con QR o con el inspector. */
+.stop-status.solo-qr {
+  background: #eef2ff;
+  color: #3730a3;
+}

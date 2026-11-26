@@ -263,6 +263,11 @@
             <ion-icon name="person-remove-outline"></ion-icon>
             {{ marcandoAusente ? 'Marcando...' : 'No se presentó' }}
           </button>
+          <!-- Solo avisa al apoderado de este niño; la parada se completa cuando sube. -->
+          <button class="absent-action notify-action" type="button" [disabled]="avisandoLlegada" (click)="avisarLlegada()">
+            <ion-icon name="notifications-outline"></ion-icon>
+            {{ avisandoLlegada ? 'Avisando...' : 'Avisar llegada al apoderado' }}
+          </button>
         }
       } @else {
         @if (faseSubida) {
@@ -318,8 +323,15 @@
       }
 
 
-      <!-- La identificación es con rostro: el QR se ofrece recién cuando falla la biometría. -->
-      <div class="secondary-actions single-action">
+      <!-- El QR siempre está disponible: es la vía de los niños sin biometría autorizada y el respaldo del rostro. -->
+      <div class="secondary-actions" [class.single-action]="!rutaIniciada">
+
+        @if (rutaIniciada) {
+          <button class="secondary-action" type="button" [disabled]="!puedeUsarQR" (click)="irAEscanearQR()">
+            <ion-icon name="qr-code-outline"></ion-icon>
+            {{ esIda || faseSubida || accionVuelta(paradaActual) === 'abordar' ? 'Subir con QR' : 'Entregar con QR' }}
+          </button>
+        }
 
         <button class="secondary-action danger-action" type="button" (click)="irAEmergencia()">
           <ion-icon name="warning-outline"></ion-icon>
@@ -381,6 +393,10 @@
 
                 @if (!esIda && parada.abordo && (parada.estado === 'actual' || parada.estado === 'pendiente')) {
                   <span class="stop-status completed">A bordo ✓</span>
+                }
+
+                @if (parada.soloQr && (parada.estado === 'actual' || parada.estado === 'pendiente')) {
+                  <span class="stop-status solo-qr" title="Su apoderado no autorizó el reconocimiento facial">Solo QR</span>
                 }
 
               </div>

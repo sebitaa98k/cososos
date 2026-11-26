@@ -212,3 +212,27 @@
     </form>
   </div>
 </div>
+
+@if (confirmandoApoderado()) {
+  <div class="confirmar-backdrop" (click)="revisarApoderado()">
+    <div class="confirmar-card" role="dialog" aria-modal="true" aria-labelledby="confirmar-apoderado-titulo" (click)="$event.stopPropagation()">
+      <h3 id="confirmar-apoderado-titulo">¿Es el apoderado correcto?</h3>
+      <p class="confirmar-ayuda">Revisa que este estudiante quede a cargo de la persona correcta: recibirá sus avisos y podrá retirarlo.</p>
+      <dl class="confirmar-datos">
+        <dt>Estudiante</dt>
+        <dd>{{ estudianteForm.value.nombre }} {{ estudianteForm.value.apellido }} · {{ estudianteForm.value.rut }}</dd>
+        <dt>Apoderado</dt>
+        <dd>
+          <strong>{{ apoderadoElegido?.nombre_completo || apoderadoElegido?.usuario || '—' }}</strong><br />
+          RUT {{ apoderadoElegido?.rut || '—' }} · {{ apoderadoElegido?.email || apoderadoElegido?.usuario || '—' }}
+          @if (apoderadoElegido?.telefono) { · {{ apoderadoElegido?.telefono }} }
+        </dd>
+      </dl>
+      <div class="confirmar-acciones">
+        <button type="button" class="btn btn-secondary rs-btn rs-btn--secondary" (click)="revisarApoderado()">Revisar</button>
+        <button type="button" class="btn btn-primary rs-btn rs-btn--primary" (click)="confirmarApoderado()">Sí, es correcto</button>
+      </div>
+    </div>
+  </div>
+}
+

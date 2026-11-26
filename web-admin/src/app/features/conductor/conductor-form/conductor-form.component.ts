@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, untracked } from '@angular/core';
+import { Component, signal, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,10 +17,20 @@ import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
 })
 export class ConductorFormComponent implements OnInit {
   conductorForm!: FormGroup;
-  isSubmitting = false;
+  // El panel no usa zone.js: con un signal detrás, la pantalla se actualiza sola cuando
+  // responde el servidor (antes el botón quedaba "guardando" y el error no aparecía).
+  private readonly enviando = signal(false);
+  get isSubmitting(): boolean { return this.enviando(); }
+  set isSubmitting(valor: boolean) { this.enviando.set(valor); }
   isEditMode = false;
   conductorId: number | null = null;
-  errorMessage = '';
+  private readonly mensajeError = signal('');
+  get errorMessage(): string { return this.mensajeError(); }
+  set errorMessage(valor: string) {
+    this.mensajeError.set(valor);
+    // El aviso está arriba del formulario: se lleva la vista hasta él.
+    if (valor) setTimeout(() => document.querySelector('.alert-danger')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
   esAdminPlataforma = false;
   colegios: Colegio[] = [];
   cargandoColegios = false;

@@ -136,6 +136,38 @@ class EnElPuntoTests(APITestCase):
         with self.assertRaisesMessage(ValueError, 'Estás a unos'):
             registrar_abordaje(ruta, self.nino)
 
+    def test_ida_aviso_de_llegada_solo_al_apoderado_de_ese_nino(self):
+        from usuarios.models import Notificacion
+        otro_apoderado = PerfilApoderado.objects.create(
+            usuario=_usuario('apo-otro@test.cl', 'apoderado', self.colegio), colegio=self.colegio, rut='44444444-4',
+        )
+        otro = Estudiante.objects.create(
+            apoderado=otro_apoderado, colegio=self.colegio, nombre='Sol', apellido='Otro', rut='55555555-5',
+            fecha_nacimiento=date(2015, 1, 1), curso='5A', direccion_principal='Calle 2',
+            latitud=CASA[0], longitud=CASA[1], ubicacion_confirmada=True,
+        )
+        ruta = self.ruta('hacia_colegio', iniciada_en=timezone.now())
+        ruta.estudiantes.add(otro)
+        self.client.force_authenticate(self.conductor.usuario)
+        url = '/api/rutas/avisar-llegada/'
+
+        self.furgon_en(ruta, COLEGIO)
+        lejos = self.client.post(url, {'ruta_id': ruta.id, 'estudiante_id': self.nino.id}, format='json')
+        self.assertEqual(lejos.status_code, 400)
+
+        self.furgon_en(ruta, A_50_METROS_DE_LA_CASA)
+        cerca = self.client.post(url, {'ruta_id': ruta.id, 'estudiante_id': self.nino.id}, format='json')
+        self.assertEqual(cerca.status_code, 200, cerca.data)
+        avisos = Notificacion.objects.filter(tipo='estudiante_llego')
+        self.assertEqual(list(avisos.values_list('apoderado_id', flat=True)), [self.nino.apoderado_id])
+        self.assertIn('llegó a buscar a Luz Punto', avisos.get().mensaje)
+        # No completa la parada: falta que suba.
+        self.assertFalse(ruta.paradas_completadas.filter(pk=self.nino.pk).exists())
+
+        ruta.estudiantes_abordados.add(self.nino)
+        ya_arriba = self.client.post(url, {'ruta_id': ruta.id, 'estudiante_id': self.nino.id}, format='json')
+        self.assertEqual(ya_arriba.status_code, 400)
+
     def test_aviso_de_llegada_solo_en_la_casa(self):
         ruta = self.ruta('desde_colegio', reparto_iniciado_en=timezone.now(), iniciada_en=timezone.now())
         ruta.estudiantes_abordados.add(self.nino)

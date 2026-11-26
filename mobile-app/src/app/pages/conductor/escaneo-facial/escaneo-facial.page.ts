@@ -11,7 +11,7 @@ import {
   IonToast,
   AlertController
 } from '@ionic/angular/standalone';
-import { restriccionOtraCamara } from '../../../utils/camara.util';
+import { aplicarEspejo, restriccionOtraCamara } from '../../../utils/camara.util';
 import { addIcons } from 'ionicons';
 import {
   menuOutline,
@@ -189,6 +189,7 @@ export class EscaneoFacialPage implements OnInit, OnDestroy {
 
         if (this.videoElement && this.videoElement.nativeElement) {
           this.videoElement.nativeElement.srcObject = this.stream;
+          aplicarEspejo(this.videoElement.nativeElement, this.stream);
           await this.videoElement.nativeElement.play();
         }
         this.camaraActiva = true;

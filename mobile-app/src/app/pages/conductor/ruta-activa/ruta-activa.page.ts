@@ -30,7 +30,8 @@ import {
   personRemoveOutline,
   schoolOutline,
   notificationsOutline,
-  callOutline
+  callOutline,
+  qrCodeOutline
 } from 'ionicons/icons';
 
 import { NotificationService } from '../../../services/notification.service';
@@ -87,7 +88,8 @@ addIcons({
   personRemoveOutline,
   schoolOutline,
   notificationsOutline,
-  callOutline
+  callOutline,
+  qrCodeOutline
 });
 
 export interface ParadaRuta {
@@ -103,6 +105,8 @@ export interface ParadaRuta {
   llamado: boolean;
   /** Ya subió al furgón (en la vuelta sigue pendiente hasta entregarlo en casa). */
   abordo: boolean;
+  /** Su apoderado no autorizó la biometría (o no tiene rostro registrado): se valida con QR o el inspector. */
+  soloQr: boolean;
   latitud: number;
   longitud: number;
 }
@@ -157,6 +161,7 @@ interface RutaConductor {
     llamado?: boolean;
     /** Aviso del apoderado: hoy no usa el furgón en este tramo. */
     no_asiste?: boolean;
+    solo_qr?: boolean;
   }>;
 }
 
@@ -382,6 +387,7 @@ export class RutaActivaPage implements OnDestroy {
           ? 'ausente'
           : (e.completada ? 'completada' : (e.estado === 'no_asiste' ? 'no_asiste' : 'pendiente'))),
       abordo: !!e.abordo,
+      soloQr: !!e.solo_qr,
       latitud: Number(e.latitud),
       longitud: Number(e.longitud)
     }));
@@ -684,10 +690,14 @@ export class RutaActivaPage implements OnDestroy {
     );
   }
 
-  /** Solo avisa al apoderado: la parada se completa al validar la entrega con rostro o QR. */
+  /**
+   * Solo avisa al apoderado de ese niño. Ida: llegó a buscarlo (la parada se completa al subir).
+   * Vuelta: llegó a dejarlo (se completa al validar la entrega con rostro o QR).
+   */
   avisarLlegada(): void {
     const actual = this.paradaActual;
-    if (!this.ruta?.id || !actual || this.accionVuelta(actual) !== 'entregar' || this.avisandoLlegada) return;
+    if (!this.ruta?.id || !actual || this.avisandoLlegada) return;
+    if (!this.esIda && this.accionVuelta(actual) !== 'entregar') return;
 
     this.avisandoLlegada = true;
     this.notificationService.avisarLlegada(this.ruta.id, actual.id).subscribe({
@@ -965,6 +975,71 @@ export class RutaActivaPage implements OnDestroy {
       return;
     }
     this.router.navigate(['/conductor/escaneo-facial']);
+  }
+
+  /**
+   * Alternativa al rostro, siempre disponible: obligatoria para los niños cuyo apoderado no autorizó la
+   * biometría, y útil cuando la cámara no reconoce. En la ida el QR del apoderado indica quién sube.
+   */
+  async irAEscanearQR(): Promise<void> {
+    if (!this.ruta?.id || !this.rutaIniciada) return;
+    if (this.esIda) {
+      // Se escanea el QR del apoderado; el niño de la parada actual queda marcado de antemano.
+      const actual = this.paradaActual;
+      this.router.navigate(['/conductor/escanear-qr'], actual ? { queryParams: { estudiante_id: actual.id } } : {});
+      return;
+    }
+    if (this.faseSubida) {
+      await this.elegirQuienSubeConQR();
+      return;
+    }
+    const parada = this.paradaActual;
+    const accion = this.accionVuelta(parada);
+    if (!parada || !accion) return;
+    this.router.navigate(['/conductor/escanear-qr'], {
+      queryParams: accion === 'entregar'
+        ? { entrega_domicilio: 1, estudiante_id: parada.id }
+        : { validacion_institucional: 1, ruta_id: this.ruta.id, estudiante_id: parada.id }
+    });
+  }
+
+  get puedeUsarQR(): boolean {
+    if (!this.rutaIniciada) return false;
+    if (this.esIda) return !this.todasCompletadas;
+    if (this.faseSubida) return this.faltanPorSubirCount > 0;
+    return !!this.accionVuelta(this.paradaActual);
+  }
+
+  /** Vuelta, subida en el colegio: primero se indica quién sube y después se escanea el QR del inspector. */
+  private async elegirQuienSubeConQR(): Promise<void> {
+    const pendientes = this.paradas.filter(p => !p.abordo && this.estaPorEntregar(p));
+    if (!pendientes.length || !this.ruta?.id) {
+      this.lanzarToast('No quedan estudiantes por subir.', 'warning');
+      return;
+    }
+    const rutaId = this.ruta.id;
+    const alerta = await this.alertController.create({
+      header: '¿Quién sube?',
+      inputs: pendientes.map(parada => ({
+        type: 'radio' as const,
+        label: parada.soloQr ? `${parada.estudiante} (solo QR)` : parada.estudiante,
+        value: parada.id
+      })),
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Escanear QR',
+          handler: (estudianteId: number) => {
+            if (!estudianteId) return false;
+            this.router.navigate(['/conductor/escanear-qr'], {
+              queryParams: { validacion_institucional: 1, ruta_id: rutaId, estudiante_id: estudianteId }
+            });
+            return true;
+          }
+        }
+      ]
+    });
+    await alerta.present();
   }
 
   irAEmergencia(): void {

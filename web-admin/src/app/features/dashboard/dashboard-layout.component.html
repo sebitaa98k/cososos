@@ -167,7 +167,16 @@
           </svg>
         </div>
         <div class="user-details">
-          <span class="user-name">{{ user()?.name || 'Administrador' }}</span>
+          <!-- Un nombre largo se corta con "…" y, al pasar el mouse, corre como letrero. -->
+          <span
+            class="user-name"
+            [class.desplazando]="nombreDesplazando()"
+            [title]="user()?.name || 'Administrador'"
+            (mouseenter)="alEntrarNombre($event)"
+            (mouseleave)="nombreDesplazando.set(false)"
+          >
+            <span class="user-name__texto">{{ user()?.name || 'Administrador' }}</span>
+          </span>
           <span class="user-role">
             @if (esAdminPlataforma()) {
               Admin Plataforma

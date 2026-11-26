@@ -65,6 +65,8 @@ class DashboardAlertasTests(TestCase):
             'latitud': '-33.448890',
             'longitud': '-70.669265',
             'ubicacion_confirmada': True,
+            # Su apoderado autorizó la biometría de este hijo: sin rostro, cuenta como pendiente.
+            'autoriza_biometria': True,
             'embedding_facial': [0.1] * 128,
         }
         valores.update(campos)
@@ -261,6 +263,17 @@ class DashboardAlertasTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['alertas']['estudiantes_sin_biometria'], 3)
 
+    def test_sin_autorizacion_del_apoderado_no_es_pendiente(self):
+        # Su apoderado no autorizó la biometría de este hijo: usa QR, no le falta nada.
+        self._crear_estudiante(
+            self.colegio_a, self.apoderado_a, '34.000.001-1', embedding_facial=None, autoriza_biometria=False,
+        )
+
+        response = self.client.get('/api/dashboard/stats/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['alertas']['estudiantes_sin_biometria'], 0)
+
     def test_relaciones_cross_colegio_no_alteran_contadores(self):
         estudiante_a = self._crear_estudiante(
             self.colegio_a, self.apoderado_a, '34.000.001-3'
@@ -313,7 +326,7 @@ class DashboardAlertasTests(TestCase):
         listado = {item['id']: item for item in self.client.get('/api/estudiantes/').data}
         self.assertEqual(
             listado[estudiante.id]['personas_autorizadas'],
-            [{'nombre': 'Persona autorizada vigente', 'rut': '46000001-7'}],
+            [{'nombre': 'Persona Autorizada Vigente', 'rut': '46000001-7'}],
         )
 
     def test_listado_expone_las_mismas_condiciones_de_alerta(self):

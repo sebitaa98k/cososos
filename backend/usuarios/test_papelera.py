@@ -7,12 +7,13 @@ from usuarios.models import (
     Colegio, Estudiante, Furgon, PerfilApoderado, PerfilConductor, PersonaAutorizada, Ruta, RutHabilitado, Sede, Usuario,
 )
 from usuarios.pruebas import asignar_sede
+from usuarios.terminos import VERSION_VIGENTE
 
 
 def _usuario(email, rol, colegio):
     return Usuario.objects.create_user(
         username=email, email=email, password='Password123!', rol=rol, colegio=colegio,
-        first_name=email.split('@')[0], terminos_version_aceptada='1.0',
+        first_name=email.split('@')[0], terminos_version_aceptada=VERSION_VIGENTE,
     )
 
 
@@ -35,6 +36,8 @@ class PapeleraTests(APITestCase):
             nombre='Ida', colegio=self.colegio, sede=self.sede, conductor_perfil=self.conductor, furgon=self.furgon,
         )
         self.ruta.estudiantes.add(self.estudiante)
+        # Crear, desactivar y reactivar sedes es de la plataforma.
+        self.plataforma = _usuario('plataforma@example.com', 'admin_plataforma', None)
         self.client.force_authenticate(self.admin)
 
     def _papelera(self):
@@ -62,6 +65,7 @@ class PapeleraTests(APITestCase):
         self.assertEqual(self._papelera()['estudiante'], [])
 
     def test_una_sede_con_cosas_activas_no_se_desactiva(self):
+        self.client.force_authenticate(self.plataforma)
         respuesta = self.client.delete(f'/api/sedes/{self.sede.id}/')
         self.assertEqual(respuesta.status_code, 409, respuesta.data)
         self.assertIn('estudiante', respuesta.data['message'])
@@ -69,6 +73,7 @@ class PapeleraTests(APITestCase):
         self.assertTrue(self.sede.activa)
 
     def test_una_sede_vacia_se_desactiva_y_se_reactiva(self):
+        self.client.force_authenticate(self.plataforma)
         vacia = Sede.objects.create(colegio=self.colegio, nombre='Sede vacía')
         self.assertEqual(self.client.delete(f'/api/sedes/{vacia.id}/').status_code, 200)
         self.assertTrue(Sede.objects.filter(pk=vacia.pk, activa=False).exists())
@@ -76,6 +81,7 @@ class PapeleraTests(APITestCase):
         self.assertEqual(self._reactivar('sede', vacia.id).status_code, 200)
 
     def test_una_sede_con_inspector_no_se_desactiva(self):
+        self.client.force_authenticate(self.plataforma)
         vacia = Sede.objects.create(colegio=self.colegio, nombre='Sede con inspector')
         from usuarios.models import PerfilDelegado
         inspector = PerfilDelegado.objects.create(

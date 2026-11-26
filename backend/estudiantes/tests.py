@@ -13,6 +13,7 @@ from rest_framework.test import APITestCase
 from usuarios.biometric_config import BIOMETRIC_PIPELINE_VERSION
 from usuarios.face_recognition_service import procesar_identificacion_facial
 from usuarios.models import Colegio, Estudiante, Furgon, PerfilApoderado, PerfilConductor, Ruta, Usuario
+from usuarios.terminos import VERSION_VIGENTE
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -30,7 +31,7 @@ class RegistroBiometricoTests(APITestCase):
         )
         apoderado_user = Usuario.objects.create_user(
             username='apoderado-bio', email='apoderado-bio@example.com', password='test1234',
-            rol='apoderado', colegio=self.colegio, terminos_version_aceptada='1.0',
+            rol='apoderado', colegio=self.colegio, terminos_version_aceptada=VERSION_VIGENTE,
         )
         self.apoderado = PerfilApoderado.objects.create(
             usuario=apoderado_user, colegio=self.colegio, rut='11.111.111-1',
@@ -43,6 +44,8 @@ class RegistroBiometricoTests(APITestCase):
             apoderado=self.apoderado, colegio=self.colegio, nombre=nombre,
             apellido='Prueba', rut=rut, fecha_nacimiento=date(2015, 1, 1),
             curso='5A', direccion_principal='Calle 123',
+            # Su apoderado autorizó la biometría de este hijo.
+            autoriza_biometria=True,
         )
 
     @patch('usuarios.face_recognition_service.FaceRecognitionEngine.procesar_foto_estudiante')
@@ -88,7 +91,7 @@ class IdentificacionBiometricaRutaTests(APITestCase):
         )
         apoderado_user = Usuario.objects.create_user(
             username='apoderado-ruta', email='apoderado-ruta@example.com', password='test1234',
-            rol='apoderado', colegio=colegio, terminos_version_aceptada='1.0',
+            rol='apoderado', colegio=colegio, terminos_version_aceptada=VERSION_VIGENTE,
         )
         apoderado = PerfilApoderado.objects.create(
             usuario=apoderado_user, colegio=colegio, rut='44.444.444-4',
@@ -102,6 +105,7 @@ class IdentificacionBiometricaRutaTests(APITestCase):
                 curso='5A', direccion_principal='Calle 123',
                 embedding_facial=[float(indice)] * 128,
                 embedding_facial_version=BIOMETRIC_PIPELINE_VERSION,
+                autoriza_biometria=True,
             ))
         self.ruta = Ruta.objects.create(
             nombre='Ruta iniciada', colegio=colegio,
@@ -123,13 +127,12 @@ class IdentificacionBiometricaRutaTests(APITestCase):
         self.assertTrue(resultado['requiere_verificacion_alternativa'])
 
     @patch('usuarios.face_recognition_service.FaceRecognitionEngine')
-    def test_sin_aceptar_terminos_no_se_compara_su_rostro(self, engine_class):
+    def test_sin_autorizar_la_biometria_no_se_compara_su_rostro(self, engine_class):
         engine = Mock()
         engine.extraer_embedding_de_bytes.return_value = [0.5] * 128
         engine_class.return_value = engine
-        usuario = self.estudiantes[0].apoderado.usuario
-        usuario.terminos_version_aceptada = ''
-        usuario.save(update_fields=['terminos_version_aceptada'])
+        # Su apoderado no autorizó la biometría de estos hijos.
+        Estudiante.objects.filter(pk__in=[e.pk for e in self.estudiantes]).update(autoriza_biometria=False)
 
         resultado = procesar_identificacion_facial(self.conductor, b'imagen', modo='abordar')
 

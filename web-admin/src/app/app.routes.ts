@@ -39,6 +39,7 @@ import { PapeleraComponent } from './features/papelera/papelera.component';
 // Colegios
 import { ColegiosListaComponent } from './features/colegios/colegios-lista/colegios-lista.component';
 import { ColegiosFormComponent } from './features/colegios/colegios-form/colegios-form.component';
+import { MiColegioComponent } from './features/colegios/mi-colegio/mi-colegio.component';
 
 // Estudiantes
 import { EstudiantesListaComponent } from './features/estudiantes/estudiantes-lista/estudiantes-lista.component';
@@ -76,6 +77,8 @@ export const routes: Routes = [
       { path: 'colegios', component: ColegiosListaComponent },
       { path: 'colegios/nuevo', component: ColegiosFormComponent },
       { path: 'colegios/editar/:id', component: ColegiosFormComponent },
+      // Resumen del colegio para su administrador (datos y, en Avanzado, sus sedes).
+      { path: 'mi-colegio', component: MiColegioComponent },
 
       // Estudiantes
       { path: 'estudiantes', component: EstudiantesListaComponent },

@@ -58,6 +58,10 @@ export interface Estudiante {
   rut_persona_autorizada?: string;
   tiene_foto?: boolean;
   tiene_biometria?: boolean;
+  /** Su apoderado autorizó el reconocimiento facial de ESTE hijo. Si no, sube y baja con QR o con el inspector. */
+  biometria_autorizada?: boolean;
+  /** Solo al inscribirlo: el apoderado enciende el interruptor de reconocimiento facial. */
+  autoriza_biometria?: boolean;
   apoderado_nombre?: string;
   apoderado_telefono?: string;
   conductor?: number;
@@ -253,6 +257,20 @@ export class EstudianteService {
       // El navegador agrega el boundary correcto de multipart/form-data.
       headers: this.getAuthHeaders('multipart')
     });
+  }
+
+  /**
+   * Autoriza o revoca el reconocimiento facial de UN hijo (Ley 21.719). Al revocar, el servidor borra
+   * al tiro su foto y sus datos faciales, y deja una constancia que no se puede borrar.
+   */
+  cambiarBiometria(id: number, autoriza: boolean): Observable<{
+    message: string;
+    datos_eliminados: boolean;
+    estudiante: Estudiante;
+  }> {
+    return this.http.post<{ message: string; datos_eliminados: boolean; estudiante: Estudiante }>(
+      `${this.apiUrl}/estudiantes/${id}/biometria/`, { autoriza }, { headers: this.getAuthHeaders() }
+    );
   }
 
   registrarBiometriaEstudiante(id: number, foto: File): Observable<{

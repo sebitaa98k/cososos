@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, untracked } from '@angular/core';
+import { Component, signal, OnInit, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,11 +17,20 @@ import { avisarPasswordInicial } from '../../../core/utils/password-inicial';
 })
 export class DelegadoFormComponent implements OnInit {
   delegadoForm!: FormGroup;
-  isSubmitting = false;
+  // El panel no usa zone.js: con un signal detrás, la pantalla se actualiza sola cuando
+  // responde el servidor (antes el botón quedaba "guardando" y el error no aparecía).
+  private readonly enviando = signal(false);
+  get isSubmitting(): boolean { return this.enviando(); }
+  set isSubmitting(valor: boolean) { this.enviando.set(valor); }
   isEditMode = false;
   delegadoId: number | null = null;
   sedes: Sede[] = [];
   sedesCargadas = false;
+
+  /** Se lee con getRawValue porque al editar el control queda deshabilitado. */
+  get tipoDelegado(): 'autorizado' | 'sede' {
+    return this.delegadoForm?.getRawValue().tipo_delegado;
+  }
 
   /** Colegio de una sola sede: el inspector queda en ella sin mostrar el selector. */
   get sedeOculta(): boolean {
@@ -29,7 +38,7 @@ export class DelegadoFormComponent implements OnInit {
   }
 
   get tituloFormulario(): string {
-    const esDelegadoColegio = this.delegadoForm?.value.tipo_delegado === 'sede';
+    const esDelegadoColegio = this.tipoDelegado === 'sede';
     if (this.isEditMode) {
       return esDelegadoColegio ? 'Editar delegado del colegio' : 'Editar persona autorizada';
     }
@@ -82,6 +91,8 @@ export class DelegadoFormComponent implements OnInit {
                 ? 'sede' : 'autorizado'
               ,sede_id: delegado.sedes_responsable?.[0]?.id || null
             });
+            // Una vez creado, el tipo (persona autorizada o delegado del colegio) no se cambia.
+            this.delegadoForm.get('tipo_delegado')?.disable();
           }
         },
         error: (err) => console.error('Error al obtener delegado:', err)
@@ -140,7 +151,7 @@ export class DelegadoFormComponent implements OnInit {
 
   onSubmit(): void {
     // Un inspector siempre pertenece a una sede.
-    if (this.delegadoForm.value.tipo_delegado === 'sede' && !this.delegadoForm.value.sede_id) {
+    if (this.tipoDelegado === 'sede' && !this.delegadoForm.value.sede_id) {
       alert(this.sedes.length
         ? 'Debe seleccionar la sede del inspector.'
         : 'El colegio no tiene sedes activas: crea una sede antes de registrar a un inspector.');
@@ -162,8 +173,9 @@ export class DelegadoFormComponent implements OnInit {
       email: this.delegadoForm.value.correo,
       usuario: this.delegadoForm.value.correo,
       telefono: this.delegadoForm.value.telefono,
-      tipo_delegado: this.delegadoForm.value.tipo_delegado
-      ,sede_id: this.delegadoForm.value.tipo_delegado === 'sede' ? this.delegadoForm.value.sede_id : null
+      // El backend recibe 'sede' o 'autorizado' (lo traduce a 'inspector').
+      tipo_delegado: this.delegadoForm.getRawValue().tipo_delegado
+      ,sede_id: this.tipoDelegado === 'sede' ? this.delegadoForm.value.sede_id : null
     };
 
     if (this.isEditMode && this.delegadoId) {

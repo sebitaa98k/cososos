@@ -41,7 +41,7 @@ class BaseRegistro(APITestCase):
         datos = {
             'nombre': 'Ana', 'apellido': 'Pérez', 'rut': '12.345.678-5', 'telefono': '+56911111111',
             'email': 'ana@example.com', 'password': 'Clave12345', 'colegio_id': self.colegio.id,
-            'acepta_terminos': True, 'acepta_biometria': True, 'version_terminos': VERSION_VIGENTE,
+            'acepta_terminos': True, 'version_terminos': VERSION_VIGENTE,
         }
         datos.update(cambios)
         return datos
@@ -316,7 +316,7 @@ class MigracionApoderadosActualesTests(BaseRegistro):
 
 class TerminosTests(BaseRegistro):
     def aceptar(self, **cambios):
-        datos = {'version': VERSION_VIGENTE, 'acepta_terminos': True, 'acepta_biometria': True}
+        datos = {'version': VERSION_VIGENTE, 'acepta_terminos': True}
         datos.update(cambios)
         return self.client.post('/api/auth/terminos/aceptar/', datos, format='json')
 
@@ -326,13 +326,20 @@ class TerminosTests(BaseRegistro):
         self.assertEqual(respuesta.data['version'], VERSION_VIGENTE)
         self.assertIn('Datos biométricos', respuesta.data['contenido'])
 
-    def test_registro_exige_ambas_aceptaciones(self):
+    def test_registro_exige_los_terminos(self):
         self.habilitar()
-        for campo in ('acepta_terminos', 'acepta_biometria'):
-            respuesta = self.registrar(**{campo: False})
-            self.assertEqual(respuesta.status_code, 400)
-            self.assertIn('terminos', respuesta.data['errors'])
+        respuesta = self.registrar(acepta_terminos=False)
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('terminos', respuesta.data['errors'])
         self.assertFalse(Usuario.objects.filter(email='ana@example.com').exists())
+
+    def test_el_registro_no_autoriza_biometria_aunque_se_envie(self):
+        # Términos 1.2: la biometría se autoriza por cada hijo, nunca en el registro.
+        self.habilitar()
+        respuesta = self.registrar(acepta_biometria=True)
+        self.assertEqual(respuesta.status_code, 201, respuesta.data)
+        self.assertNotIn('autoriza_biometria', respuesta.data['usuario'])
+        self.assertFalse(AceptacionTerminos.objects.get().acepta_biometria)
 
     def test_registro_rechaza_version_antigua(self):
         self.habilitar()
@@ -352,7 +359,7 @@ class TerminosTests(BaseRegistro):
         self.assertEqual(constancia.colegio, self.colegio)
         self.assertEqual(constancia.version, VERSION_VIGENTE)
         self.assertEqual(len(constancia.huella_texto), 64)
-        self.assertTrue(constancia.acepta_biometria)
+        self.assertFalse(constancia.acepta_biometria)
         self.assertEqual(constancia.dispositivo, 'App de prueba')
 
     def test_apoderado_pendiente_queda_bloqueado(self):
@@ -381,14 +388,26 @@ class TerminosTests(BaseRegistro):
         self.assertEqual(self.client.get('/api/apoderados/perfil/').status_code, 200)
         self.assertEqual(AceptacionTerminos.objects.get().origen, 'ingreso')
 
-    def test_aceptar_exige_las_dos_casillas_y_version_vigente(self):
+    def test_aceptar_exige_los_terminos_y_version_vigente(self):
         usuario, _ = self.crear_apoderado()
         self.autenticar(usuario)
-        self.assertEqual(self.aceptar(acepta_biometria=False).status_code, 400)
+        self.assertEqual(self.aceptar(acepta_terminos=False).status_code, 400)
         self.assertEqual(self.aceptar(acepta_terminos='true').status_code, 400)
         self.assertEqual(self.aceptar(version='0.1').status_code, 409)
         usuario.refresh_from_db()
         self.assertEqual(usuario.terminos_version_aceptada, '')
+
+    def test_aceptar_los_terminos_no_toca_la_biometria_de_los_hijos(self):
+        usuario, perfil = self.crear_apoderado()
+        hijo = self.crear_estudiante(perfil)
+        Estudiante.objects.filter(pk=hijo.pk).update(autoriza_biometria=True)
+        self.autenticar(usuario)
+        respuesta = self.aceptar(acepta_biometria=False)
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.assertEqual(self.client.get('/api/apoderados/perfil/').status_code, 200)
+        self.assertFalse(AceptacionTerminos.objects.get().acepta_biometria)
+        hijo.refresh_from_db()
+        self.assertTrue(hijo.autoriza_biometria)
 
     def test_aceptar_dos_veces_no_duplica_la_constancia(self):
         usuario, _ = self.crear_apoderado()
@@ -470,6 +489,7 @@ class BiometriaSinAceptarTests(BaseRegistro):
     def test_con_aceptacion_si_se_puede_cargar(self):
         _, perfil = self.crear_apoderado(terminos_version_aceptada=VERSION_VIGENTE)
         estudiante = self.crear_estudiante(perfil)
+        Estudiante.objects.filter(pk=estudiante.pk).update(autoriza_biometria=True)
         self.autenticar(self.admin)
         with patch(
             'usuarios.face_recognition_service.FaceRecognitionEngine.procesar_foto_estudiante',

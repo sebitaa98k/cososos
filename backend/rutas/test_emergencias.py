@@ -84,6 +84,23 @@ class EmergenciaOperacionalTests(APITestCase):
             datos['estudiante_id'] = estudiante.id
         return datos
 
+    def test_emergencia_de_estudiante_rechaza_un_tipo_de_ruta(self):
+        datos = self.payload(self.estudiante)
+        datos['tipo_emergencia'] = 'Avería mecánica'
+
+        respuesta = self.client.post(self.url, datos, format='json')
+
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Emergencia.objects.exists())
+
+    def test_emergencia_de_ruta_rechaza_un_tipo_de_estudiante(self):
+        datos = self.payload()
+        datos['tipo_emergencia'] = 'Conducta o pelea a bordo'
+
+        respuesta = self.client.post(self.url, datos, format='json')
+
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_ruta_en_ruta_persiste_contexto_y_notifica(self):
         respuesta = self.client.post(self.url, self.payload(self.estudiante), format='json')
 

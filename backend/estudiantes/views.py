@@ -16,7 +16,7 @@ from estudiantes.serializers import EstudianteSerializer, EstudianteUpdateSerial
 from usuarios.view_common import get_colegio_id_for_request
 from usuarios.autorizaciones import normalizar_rut, notificar_actualizacion_autorizados, ruts_inspectores
 from usuarios.models import PersonaAutorizada
-from usuarios.terminos import biometria_autorizada
+from usuarios.terminos import biometria_autorizada, cambiar_biometria_estudiante
 from usuarios.almacenamiento import FotoIlegibleError
 from usuarios.inasistencias import (
     InasistenciaError,
@@ -28,12 +28,45 @@ from usuarios.inasistencias import (
 )
 
 MENSAJE_BIOMETRIA_SIN_ACEPTAR = (
-    'El apoderado aún no acepta los términos. La biometría se podrá registrar cuando los acepte.'
+    'El apoderado no autorizó el reconocimiento facial de este estudiante: sube y baja con código QR '
+    'o con el inspector. Se puede registrar su rostro cuando el apoderado lo autorice desde el detalle '
+    'del hijo en la app.'
 )
+
+
+def _es_verdadero(valor):
+    """Los formularios multipart mandan los booleanos como texto."""
+    if isinstance(valor, bool):
+        return valor
+    return str(valor or '').strip().lower() in ('true', '1', 'si', 'sí', 'on')
 
 
 def _respuesta_biometria_sin_aceptar():
     return Response({'message': MENSAJE_BIOMETRIA_SIN_ACEPTAR}, status=status.HTTP_409_CONFLICT)
+
+
+CAMPOS_BLOQUEADOS_EN_RECORRIDO = ('sede', 'colegio')
+
+
+def _id_enviado(valor):
+    """El formulario puede mandar el id como número, texto o vacío."""
+    if valor in (None, ''):
+        return None
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return valor
+
+
+def ruta_en_curso_bloquea_cambio(estudiante, data):
+    """Devuelve la ruta en curso si el cambio pedido mueve al estudiante de sede o colegio."""
+    cambia = any(
+        campo in data and _id_enviado(data.get(campo)) != getattr(estudiante, f'{campo}_id')
+        for campo in CAMPOS_BLOQUEADOS_EN_RECORRIDO
+    )
+    if not cambia:
+        return None
+    return estudiante.rutas.filter(estado='en_ruta').first()
 
 
 class EstudianteSinAsignarListView(APIView):
@@ -181,9 +214,9 @@ class EstudianteListCreateView(APIView):
                     'message': 'Error al registrar el estudiante.',
                     'errors': {'apoderado': ['Debe seleccionar un apoderado responsable.']}
                 }, status=status.HTTP_400_BAD_REQUEST)
-            if data.get('foto') and not Usuario.objects.filter(
-                perfil_apoderado=data.get('apoderado'),
-            ).exclude(terminos_version_aceptada='').exists():
+            # El colegio no puede dar el consentimiento biométrico: lo da el apoderado por cada hijo
+            # desde la app. Un estudiante nuevo creado en la web parte en QR y sin foto.
+            if data.get('foto'):
                 return _respuesta_biometria_sin_aceptar()
             serializer = EstudianteSerializer(data=data)
             if serializer.is_valid():
@@ -219,6 +252,29 @@ class EstudianteListCreateView(APIView):
         if selected_sede:
             data['sede'] = selected_sede
 
+        # Consentimiento biométrico de ESTE hijo (interruptor al inscribirlo). Sin él, se inscribe
+        # sin foto y sube y baja con QR o con el inspector. Si llegara una foto, no se guarda.
+        autoriza_biometria = _es_verdadero(request.data.get('autoriza_biometria'))
+        if not autoriza_biometria:
+            data.pop('foto', None)
+            serializer = EstudianteSerializer(data=data)
+            if not serializer.is_valid():
+                return Response({
+                    'message': 'Error al registrar el estudiante.',
+                    'errors': serializer.errors
+                }, status=status.HTTP_400_BAD_REQUEST)
+            with transaction.atomic():
+                estudiante = serializer.save(apoderado=perfil_apoderado)
+                habilitacion.estudiante = estudiante
+                habilitacion.usado_en = timezone.now()
+                habilitacion.save(update_fields=['estudiante', 'usado_en'])
+                vincular_apoderado(perfil_apoderado, habilitacion.colegio, notificar=False)
+            return Response({
+                'message': 'Estudiante registrado. Subirá y bajará con código QR o con el inspector.',
+                'estudiante': serializer.data,
+                'tiene_biometria': False,
+            }, status=status.HTTP_201_CREATED)
+
         foto_rostro = request.FILES.get('foto')
         if not foto_rostro:
             return Response({
@@ -247,6 +303,8 @@ class EstudianteListCreateView(APIView):
                     embedding_facial=resultado,
                     embedding_facial_version=BIOMETRIC_PIPELINE_VERSION,
                 )
+                # Constancia inmutable del consentimiento de este hijo.
+                cambiar_biometria_estudiante(estudiante, True, origen='agregar_hijo', request=request)
                 habilitacion.estudiante = estudiante
                 habilitacion.usado_en = timezone.now()
                 habilitacion.save(update_fields=['estudiante', 'usado_en'])
@@ -299,6 +357,15 @@ class EstudianteDetailView(APIView):
             data.pop('colegio', None)
         if data.get('foto') and not biometria_autorizada(estudiante):
             return _respuesta_biometria_sin_aceptar()
+
+        ruta_en_curso = ruta_en_curso_bloquea_cambio(estudiante, data)
+        if ruta_en_curso:
+            return Response({
+                'message': (
+                    f'No se puede cambiar la sede ni el colegio mientras la ruta "{ruta_en_curso.nombre}" '
+                    'está en curso. Espera a que el conductor la finalice.'
+                ),
+            }, status=status.HTTP_409_CONFLICT)
 
         serializer_class = EstudianteSerializer if is_admin else EstudianteUpdateSerializer
         serializer = serializer_class(
@@ -505,3 +572,47 @@ class InasistenciasEstudianteView(APIView):
         except InasistenciaError as exc:
             return Response({'message': str(exc), **estado_asistencia(estudiante)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'message': mensaje, **estado_asistencia(estudiante)})
+
+
+class EstudianteBiometriaView(APIView):
+    """El apoderado autoriza o revoca el reconocimiento facial de UN hijo (Ley 21.719).
+
+    Revocar es tan fácil como autorizar: borra al tiro y de forma definitiva la foto y el vector de
+    ese hijo, que pasa a QR. Cada cambio deja una constancia inmutable (ConsentimientoBiometrico).
+    Solo lo puede hacer su apoderado: el colegio no da ni retira este consentimiento.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, estudiante_id):
+        perfil = getattr(request.user, 'perfil_apoderado', None)
+        if request.user.rol != 'apoderado' or perfil is None:
+            return Response(
+                {'message': 'Solo el apoderado puede autorizar o retirar el reconocimiento facial de su hijo.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        estudiante = Estudiante.objects.filter(pk=estudiante_id, apoderado=perfil).first()
+        if not estudiante:
+            return Response({'message': 'Estudiante no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+        autoriza = request.data.get('autoriza')
+        if not isinstance(autoriza, bool):
+            return Response({'message': 'Indica si autorizas o no el reconocimiento facial.'}, status=400)
+
+        borrados = cambiar_biometria_estudiante(estudiante, autoriza, origen='detalle_hijo', request=request)
+        nombre = estudiante.nombre
+        if autoriza:
+            mensaje = (
+                f'Reconocimiento facial autorizado para {nombre}. Registra su foto para que el conductor '
+                'pueda usarlo; mientras tanto sube y baja con tu código QR.'
+            )
+        else:
+            mensaje = (
+                f'Reconocimiento facial desactivado para {nombre}. '
+                + ('Se eliminaron su foto y sus datos faciales. ' if borrados else '')
+                + 'Desde ahora sube y baja con tu código QR o con el inspector.'
+            )
+        return Response({
+            'message': mensaje,
+            'datos_eliminados': borrados,
+            'estudiante': EstudianteSerializer(estudiante).data,
+        })

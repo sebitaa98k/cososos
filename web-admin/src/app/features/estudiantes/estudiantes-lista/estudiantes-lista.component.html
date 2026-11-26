@@ -41,6 +41,7 @@
         <option value="datos_incompletos">🔴 Datos de entrega incompletos</option>
         <option value="sin_biometria">🟡 Sin biometría (Pendiente)</option>
         <option value="con_biometria">✓ Con biometría</option>
+        <option value="solo_qr">Solo QR (sin autorización)</option>
       </select>
     </div>
   </div>
@@ -117,9 +118,13 @@
                   }
                 </td>
                 <td>
-                  <span class="biometria-badge" [class.active]="est.tiene_foto" [class.pending]="!est.tiene_foto">
-                    {{ est.tiene_foto ? '✓ Registrada' : 'Pending' }}
-                  </span>
+                  @if (est.biometria_autorizada === false) {
+                    <span class="biometria-badge solo-qr" title="Su apoderado no autorizó el reconocimiento facial">Solo QR</span>
+                  } @else {
+                    <span class="biometria-badge" [class.active]="est.tiene_foto" [class.pending]="!est.tiene_foto">
+                      {{ est.tiene_foto ? '✓ Registrada' : 'Pendiente' }}
+                    </span>
+                  }
                 </td>
                 <td class="cell-actions">
                   <div class="action-buttons">

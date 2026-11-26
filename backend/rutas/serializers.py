@@ -4,6 +4,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from usuarios.autorizaciones import inspectores_de, personas_autorizadas_a_mostrar
+from usuarios.dashboard_alerts import embedding_facial_valido
 from usuarios.inasistencias import ids_no_asisten
 from usuarios.models import Estudiante, PerfilConductor, Ruta
 from usuarios.optimizacion_rutas import estudiantes_en_orden
@@ -123,6 +124,11 @@ class RutaSerializer(serializers.ModelSerializer):
                 'llamado': estudiante.id in llamados,
                 'no_asiste': estudiante.id in no_asisten and estudiante.id not in completadas,
                 'curso': estudiante.curso,
+                # Sin consentimiento para este hijo o sin rostro registrado: se valida con QR o el inspector.
+                'solo_qr': not (
+                    estudiante.autoriza_biometria
+                    and embedding_facial_valido(estudiante.embedding_facial)
+                ),
                 'persona_autorizada': estudiante.persona_autorizada,
                 'rut_persona_autorizada': estudiante.rut_persona_autorizada,
                 'personas_autorizadas': personas_autorizadas_a_mostrar(estudiante),
@@ -278,6 +284,11 @@ class RutaSerializer(serializers.ModelSerializer):
             student.id for student in estudiantes
             if colegio and student.colegio_id != colegio.id
         ]
+        # La ruta va a una sede: sus estudiantes deben ser de esa sede.
+        de_otra_sede = [
+            f'{student.nombre} {student.apellido}'.strip() for student in estudiantes
+            if sede and student.sede_id and student.sede_id != sede.id
+        ]
         students_without_location = [
             student.id for student in estudiantes
             if not student.ubicacion_confirmada
@@ -290,6 +301,11 @@ class RutaSerializer(serializers.ModelSerializer):
             errors['estudiantes'] = 'Debes asignar al menos un estudiante a la ruta.'
         elif invalid_students:
             errors['estudiantes'] = 'Todos los estudiantes deben pertenecer al mismo colegio de la ruta.'
+        elif de_otra_sede:
+            errors['estudiantes'] = (
+                f'Todos los estudiantes deben ser de la sede {sede.nombre}. '
+                f'Son de otra sede: {", ".join(de_otra_sede)}.'
+            )
         elif students_without_location:
             errors['estudiantes'] = (
                 'Todos los estudiantes deben tener su dirección y ubicación confirmadas por el apoderado.'

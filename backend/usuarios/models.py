@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from .almacenamiento import almacenamiento_fotos_estudiantes
 from .campos import EmbeddingCifradoField, RutField
+from .nombres import normalizar_nombre
 
 
 def foto_estudiante_upload_to(instance, filename):
@@ -171,6 +172,8 @@ class Usuario(AbstractUser):
     def save(self, *args, **kwargs):
         if not self.username:
             self.username = self.email
+        self.first_name = normalizar_nombre(self.first_name)
+        self.last_name = normalizar_nombre(self.last_name)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -336,6 +339,11 @@ class Estudiante(models.Model):
         help_text='Vector facial SFace (128 floats), cifrado en la base de datos'
     )
     embedding_facial_version = models.CharField(max_length=100, null=True, blank=True)
+    # Consentimiento biométrico de ESTE hijo (Ley 21.719): lo da su apoderado al inscribirlo o desde
+    # su detalle, y lo puede retirar cuando quiera. Sin él, sube y baja con QR o con el inspector.
+    # Cada cambio queda en ConsentimientoBiometrico, que no se edita ni se borra.
+    autoriza_biometria = models.BooleanField(default=False)
+    autoriza_biometria_en = models.DateTimeField(null=True, blank=True)
     activo = models.BooleanField(default=True)
     # Papelera: nada se borra; se desactiva y se puede reactivar desde el panel.
     desactivado_en = models.DateTimeField(null=True, blank=True)
@@ -346,53 +354,18 @@ class Estudiante(models.Model):
     objects = ActivosManager()
     todos = models.Manager()
 
+    def save(self, *args, **kwargs):
+        self.nombre = normalizar_nombre(self.nombre)
+        self.apellido = normalizar_nombre(self.apellido)
+        self.persona_autorizada = normalizar_nombre(self.persona_autorizada)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Estudiante: {self.nombre} {self.apellido} ({self.rut})"
 
     @property
     def direccion_completa(self):
         return unir_direccion(self.direccion_principal, self.comuna, self.region)
-
-
-class Contrato(models.Model):
-    ESTADOS = (
-        ('vigente', 'Vigente'),
-        ('finalizado', 'Finalizado'),
-        ('cancelado', 'Cancelado'),
-    )
-
-    numero_contrato = models.CharField(max_length=50, unique=True)
-    apoderado = models.ForeignKey(
-        PerfilApoderado,
-        on_delete=models.PROTECT,
-        related_name='contratos',
-    )
-    colegio = models.ForeignKey(
-        Colegio,
-        on_delete=models.PROTECT,
-        related_name='contratos',
-    )
-    estudiantes = models.ManyToManyField(
-        Estudiante,
-        related_name='contratos',
-    )
-    fecha_firma = models.DateField()
-    estado = models.CharField(max_length=20, choices=ESTADOS, default='vigente')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=['apoderado', 'colegio'],
-                condition=Q(estado='vigente'),
-                name='contrato_vigente_unico_apoderado_colegio',
-            ),
-        ]
-        ordering = ['-fecha_firma', '-id']
-
-    def __str__(self):
-        return f'{self.numero_contrato} - {self.apoderado.usuario.email}'
 
 
 class PersonaAutorizada(models.Model):
@@ -414,6 +387,10 @@ class PersonaAutorizada(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['estudiante', 'rut'], name='autorizado_unico_por_estudiante'),
         ]
+
+    def save(self, *args, **kwargs):
+        self.nombre = normalizar_nombre(self.nombre)
+        super().save(*args, **kwargs)
 
     def clean(self):
         errors = {}
@@ -997,3 +974,121 @@ class AceptacionTerminos(models.Model):
 
     def __str__(self):
         return f'{self.nombre} - v{self.version} ({self.aceptado_en:%Y-%m-%d %H:%M})'
+
+
+class CambioBiometria(models.Model):
+    """Historial ANTIGUO (términos 1.0 y 1.1): la autorización general del apoderado para todos sus hijos.
+
+    Desde los términos 1.2 ya no se escribe: el consentimiento es por hijo y queda en
+    ConsentimientoBiometrico. Se conserva como respaldo de lo que pasó antes.
+    """
+
+    ORIGENES = (
+        ('registro', 'Al crear su cuenta'),
+        ('terminos', 'Al aceptar los términos'),
+        ('perfil', 'Desde su perfil'),
+    )
+
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='cambios_biometria',
+    )
+    colegio = models.ForeignKey(
+        Colegio, on_delete=models.SET_NULL, null=True, blank=True, related_name='cambios_biometria',
+    )
+    colegio_nombre = models.CharField(max_length=200, blank=True, default='')
+    nombre = models.CharField(max_length=300, blank=True, default='')
+    rut = RutField(blank=True, default='')
+    email = models.EmailField(blank=True, default='')
+    autoriza = models.BooleanField()
+    origen = models.CharField(max_length=20, choices=ORIGENES)
+    # Al retirarla se borran las fotos de sus hijos: queda cuántas.
+    fotos_eliminadas = models.PositiveIntegerField(default=0)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    dispositivo = models.CharField(max_length=255, blank=True, default='')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'{self.nombre} - {"autoriza" if self.autoriza else "retira"} ({self.creado_en:%Y-%m-%d %H:%M})'
+
+
+class RegistroInmutableError(Exception):
+    """Se intentó modificar o borrar una constancia de consentimiento."""
+
+
+class _ConsentimientoQuerySet(models.QuerySet):
+    # Lo único que se permite cambiar es soltar la referencia (NULL) cuando se borra el estudiante,
+    # el apoderado o el colegio: la constancia guarda su propia copia de nombres y RUT.
+    REFERENCIAS = {'apoderado', 'estudiante', 'colegio'}
+
+    def update(self, **kwargs):
+        if kwargs and all(campo in self.REFERENCIAS and valor is None for campo, valor in kwargs.items()):
+            return super().update(**kwargs)
+        raise RegistroInmutableError('Las constancias de consentimiento no se modifican.')
+
+    def delete(self):
+        raise RegistroInmutableError('Las constancias de consentimiento no se borran.')
+
+
+class ConsentimientoBiometrico(models.Model):
+    """Constancia inmutable de cada vez que un apoderado otorga o revoca la biometría de UN hijo.
+
+    Ley 21.719 (arts. 7, 12 y 14 ter): sirve de respaldo legal aunque después se borren la foto y el
+    vector del estudiante, o el estudiante mismo. Por eso guarda una copia de los nombres y RUT, y sus
+    llaves quedan en NULL (no se borran) si desaparece el registro original.
+
+    Solo se crean filas: guardar una existente, `update()` o `delete()` lanzan RegistroInmutableError.
+    """
+
+    EVENTOS = (
+        ('otorgado', 'Otorgado'),
+        ('revocado', 'Revocado'),
+    )
+    ORIGENES = (
+        ('agregar_hijo', 'Al inscribir al hijo'),
+        ('detalle_hijo', 'Desde el detalle del hijo'),
+        ('desactivacion', 'Al desactivar al estudiante'),
+        ('migracion', 'Cambio a consentimiento por hijo (términos 1.2)'),
+    )
+
+    apoderado = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='consentimientos_biometricos',
+    )
+    estudiante = models.ForeignKey(
+        'Estudiante', on_delete=models.SET_NULL, null=True, blank=True, related_name='consentimientos_biometricos',
+    )
+    colegio = models.ForeignKey(
+        Colegio, on_delete=models.SET_NULL, null=True, blank=True, related_name='consentimientos_biometricos',
+    )
+    apoderado_nombre = models.CharField(max_length=300, blank=True, default='')
+    apoderado_rut = RutField(blank=True, default='')
+    apoderado_email = models.EmailField(blank=True, default='')
+    estudiante_nombre = models.CharField(max_length=300, blank=True, default='')
+    estudiante_rut = RutField(blank=True, default='')
+    colegio_nombre = models.CharField(max_length=200, blank=True, default='')
+    evento = models.CharField(max_length=10, choices=EVENTOS)
+    origen = models.CharField(max_length=20, choices=ORIGENES)
+    version_terminos = models.CharField(max_length=20, blank=True, default='')
+    # Al revocar se borran al tiro la foto y el vector facial del hijo.
+    datos_eliminados = models.BooleanField(default=False)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    dispositivo = models.CharField(max_length=255, blank=True, default='')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    objects = _ConsentimientoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['-creado_en', '-id']
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not kwargs.get('force_insert'):
+            raise RegistroInmutableError('Las constancias de consentimiento no se modifican.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RegistroInmutableError('Las constancias de consentimiento no se borran.')
+
+    def __str__(self):
+        return f'{self.estudiante_nombre} - {self.get_evento_display()} ({self.creado_en:%Y-%m-%d %H:%M})'

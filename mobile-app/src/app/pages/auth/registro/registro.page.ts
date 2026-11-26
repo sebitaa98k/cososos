@@ -16,7 +16,10 @@ import {
 } from '@ionic/angular/standalone';
 
 import { AuthService, ColegioRegistro } from '../../../services/auth.service';
-import { TerminosPanelComponent } from '../../../components/terminos-panel/terminos-panel.component';
+import {
+  AceptacionTerminosPanel,
+  TerminosPanelComponent
+} from '../../../components/terminos-panel/terminos-panel.component';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
 
 @Component({
@@ -56,7 +59,6 @@ export class RegistroPage implements OnInit {
 
   terminosAbiertos = false;
   versionTerminos = '';
-
   cargando: boolean = false;
   errorMensaje: string = '';
 
@@ -87,8 +89,8 @@ export class RegistroPage implements OnInit {
     this.contactoColegio = null;
   }
 
-  aceptarTerminos(version: string): void {
-    this.versionTerminos = version;
+  aceptarTerminos(aceptacion: AceptacionTerminosPanel): void {
+    this.versionTerminos = aceptacion.version;
     this.terminosAbiertos = false;
   }
 
@@ -131,7 +133,6 @@ export class RegistroPage implements OnInit {
       password: this.password,
       colegio_id: this.colegioId,
       acepta_terminos: true,
-      acepta_biometria: true,
       version_terminos: this.versionTerminos
     };
 

@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from usuarios.models import FCMToken, PerfilApoderado, RutHabilitado
 from usuarios.permissions import IsAdministrador, colegio_administrado
 from usuarios.rut import formatear_rut, rut_valido
+from usuarios.rut_unico import APODERADO, rut_ocupado
 from usuarios.view_common import get_colegio_id_for_request
 from usuarios.vinculos import colegios_del_apoderado, vincular_apoderado
 
@@ -88,11 +89,15 @@ class RutsHabilitadosView(APIView):
         if len(valores) > LIMITE_POR_CARGA:
             return Response({'message': f'Puedes cargar hasta {LIMITE_POR_CARGA} RUT a la vez.'}, status=400)
 
-        formato_invalido, candidatos = [], []
+        formato_invalido, candidatos, en_otro_rol = [], [], []
         for valor in valores:
             rut = formatear_rut(valor)
             if not rut_valido(rut):
                 formato_invalido.append(valor)
+            elif rut_ocupado(rut, permitir={APODERADO}):
+                # Ya es conductor, inspector o estudiante (en este u otro colegio): no puede ser apoderado.
+                if rut not in en_otro_rol:
+                    en_otro_rol.append(rut)
             elif rut not in candidatos:
                 candidatos.append(rut)
 
@@ -126,6 +131,7 @@ class RutsHabilitadosView(APIView):
             'cuentas_vinculadas': vinculados,
             'repetidos': sorted(existentes),
             'formato_invalido': formato_invalido,
+            'en_otro_rol': en_otro_rol,
         }, status=201)
 
 

@@ -369,7 +369,7 @@
               <ion-button
                 expand="block"
                 class="confirm-button multi-confirm-btn"
-                [disabled]="totalSeleccionadosCount === 0 || finalizandoRuta"
+                [disabled]="totalSeleccionadosCount === 0 || finalizandoRuta || enviandoEntrega"
                 (click)="confirmarRecepcion()">
 
                 <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
@@ -594,6 +594,18 @@
     </footer>
 
   </div>
+
+  <!-- Confirmación: ¿seguro que son estos niños? -->
+  @if (confirmandoSeleccion) {
+    <app-confirmar-ninos
+      [seleccionados]="estudiantesSeleccionados"
+      [noSeleccionados]="estudiantesNoSeleccionados"
+      [persona]="personaEntrega?.nombre || qrEscaneado?.nombre || ''"
+      [esSubida]="abordajeAutorizado"
+      (revisar)="revisarSeleccion()"
+      (confirmar)="aceptarSeleccion()">
+    </app-confirmar-ninos>
+  }
 
   <ion-toast
     [isOpen]="mostrarToast"

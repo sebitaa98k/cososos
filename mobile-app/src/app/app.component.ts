@@ -201,10 +201,12 @@ export class AppComponent implements OnInit, OnDestroy {
   async cerrarSesion() {
     this.notificationService.detenerPolling();
     await this.pushNotificationService.cerrarSesionPush();
+    // Vuelve al inicio de sesión de su propio rol (conductor, delegado o apoderado).
+    const rol = this.authService.getUsuario()?.rol;
     this.authService.logout();
     await this.menuController.close('main-menu');
     await this.mostrarToast('Has cerrado sesión correctamente.', 'success');
-    await this.navController.navigateRoot('/login');
+    await this.navController.navigateRoot('/login', rol ? { queryParams: { rol } } : undefined);
   }
 
   private async mostrarToast(mensaje: string, color: 'success' | 'danger' | 'warning') {

@@ -483,3 +483,24 @@
     font-size: 11px;
   }
 }
+
+/* Reconocimiento facial: un estado por hijo; cada tarjeta lleva a su detalle. */
+.biometria-card {
+  align-items: center;
+  margin-top: 10px;
+  color: inherit;
+  text-decoration: none;
+
+  > ion-icon {
+    margin-left: auto;
+    color: var(--rs-color-text-secondary, #475569);
+  }
+}
+
+.biometria-detalle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--rs-color-text-secondary, #475569);
+}
+

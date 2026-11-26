@@ -90,7 +90,7 @@ class AdminMulticolegioApiTests(TestCase):
         colegio_id = colegio_res.json()['id']
         sede_res = self.client.post(
             f'/api/colegios/{colegio_id}/sedes/',
-            {'nombre': 'Sede C', **ubicacion},
+            {**ubicacion, 'nombre': 'Sede C', 'telefono': '+56233334444'},
             format='json',
         )
         self.assertEqual(sede_res.status_code, 201, sede_res.data)

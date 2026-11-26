@@ -47,7 +47,7 @@
           type="button"
           class="chip"
           [class.active]="tipo === 'ruta'"
-          (click)="tipo = 'ruta'">
+          (click)="cambiarTipo('ruta')">
 
           Emergencia en ruta
 
@@ -57,7 +57,7 @@
           type="button"
           class="chip"
           [class.active]="tipo === 'estudiante'"
-          (click)="tipo = 'estudiante'">
+          (click)="cambiarTipo('estudiante')">
 
           Estudiante
 
@@ -125,7 +125,9 @@
 
                     <strong>🎓 {{ est.nombre }} {{ est.apellido }}</strong>
 
-                    <span>RUT: {{ est.rut }} <span *ngIf="est.curso">· {{ est.curso }}</span></span>
+                    @if (estadoPorEstudiante.get(est.id!); as estado) {
+                      <span class="estado-en-ruta" [class.estado-en-ruta--abordo]="estado.abordo">{{ estado.texto }}</span>
+                    }
 
                   </div>
 
@@ -159,41 +161,9 @@
 
           </option>
 
-          <option value="Avería mecánica">
-
-            Avería mecánica
-
-          </option>
-
-          <option value="Tráfico grave / Retraso">
-
-            Tráfico grave / Retraso
-
-          </option>
-
-          <option value="Accidente en ruta">
-
-            Accidente en ruta
-
-          </option>
-
-          <option value="Emergencia médica / Salud">
-
-            Emergencia médica / Salud
-
-          </option>
-
-          <option value="Clima / Cierre de vía">
-
-            Clima / Cierre de vía
-
-          </option>
-
-          <option value="Otro">
-
-            Otro
-
-          </option>
+          @for (opcion of tiposDisponibles; track opcion) {
+            <option [value]="opcion">{{ opcion }}</option>
+          }
 
         </select>
 

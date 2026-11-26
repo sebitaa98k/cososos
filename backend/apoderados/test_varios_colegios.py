@@ -12,6 +12,7 @@ from usuarios.models import (
     Colegio, Estudiante, EstudianteHabilitado, Notificacion, PerfilApoderado, RutHabilitado, Usuario,
 )
 from usuarios.planes import asegurar_sede_principal
+from usuarios.terminos import VERSION_VIGENTE
 
 UBICACION = {
     'direccion': 'Calle 1', 'comuna': 'Santiago', 'region': 'Región Metropolitana de Santiago',
@@ -41,7 +42,10 @@ class Base(APITestCase):
         self.admin_b = _usuario('admin.b@example.com', 'admin_colegio', self.colegio_b)
 
         # Apoderado registrado primero por el colegio A (su colegio dueño), con un hijo ahí.
-        self.usuario = _usuario('papa@example.com', 'apoderado', self.colegio_a, terminos_version_aceptada='1.0')
+        self.usuario = _usuario(
+            'papa@example.com', 'apoderado', self.colegio_a,
+            terminos_version_aceptada=VERSION_VIGENTE,
+        )
         self.usuario.last_name = 'Pérez'
         self.usuario.save()
         self.perfil = PerfilApoderado.objects.create(usuario=self.usuario, colegio=self.colegio_a, rut=RUT_APODERADO)
@@ -249,3 +253,34 @@ class RegistrarApoderadoExistenteTests(Base):
         self._crear(vincular=True)
         respuesta = self._crear(vincular=True)
         self.assertEqual(respuesta.status_code, 400, respuesta.data)
+
+
+class AuditoriaTerminosVariosColegiosTests(Base):
+    """La aceptación se muestra por hijo, con su colegio, y la ve cada colegio donde tiene hijos."""
+
+    def setUp(self):
+        super().setUp()
+        RutHabilitado.objects.create(colegio=self.colegio_b, rut=RUT_APODERADO, apoderado=self.perfil)
+        self.hijo_b = self._estudiante('Beto', RUT_HIJO_B, self.colegio_b)
+        from django.test import RequestFactory
+        from usuarios.terminos import registrar_aceptacion
+        registrar_aceptacion(self.usuario, 'registro', RequestFactory().post('/'))
+
+    def _aceptacion(self, admin, colegio=None):
+        self.client.force_authenticate(admin)
+        headers = {'HTTP_X_COLEGIO_ID': str(colegio.id)} if colegio else {}
+        respuesta = self.client.get('/api/auditoria/terminos/', **headers)
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        return [item for item in respuesta.data['aceptaciones'] if item['email'] == self.usuario.email]
+
+    def test_el_colegio_b_ve_la_aceptacion_solo_con_su_hijo(self):
+        [item] = self._aceptacion(self.admin_b)
+        self.assertEqual([hijo['nombre'] for hijo in item['hijos']], ['Beto Pérez'])
+        self.assertEqual(item['hijos'][0]['colegio_nombre'], 'Colegio B')
+        self.assertEqual(item['hijos_otros_colegios'], 1)
+
+    def test_el_admin_de_plataforma_ve_todos_los_hijos_con_su_colegio(self):
+        [item] = self._aceptacion(self.plataforma)
+        colegios = {hijo['nombre']: hijo['colegio_nombre'] for hijo in item['hijos']}
+        self.assertEqual(colegios, {'Ana Pérez': 'Colegio A', 'Beto Pérez': 'Colegio B'})
+        self.assertEqual(item['hijos_otros_colegios'], 0)

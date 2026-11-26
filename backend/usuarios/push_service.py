@@ -262,8 +262,8 @@ def notificar_apoderados_de_estudiantes(
 def notificar_inicio_ruta_agrupado(ruta, estudiantes):
     """Un solo aviso por apoderado, aunque tenga varios hijos en la ruta.
 
-    Ida: se avisa a todos los apoderados de la ruta (el furgón va a buscarlos).
-    Vuelta: solo a los de quienes ya subieron en el colegio.
+    Se avisa a todos los apoderados de la ruta, salvo los hijos marcados "no asiste hoy".
+    Ida: el furgón va a buscarlos. Vuelta: el furgón comenzó la salida desde el colegio.
     """
     grupos = {}
     for estudiante in estudiantes:
@@ -276,10 +276,12 @@ def notificar_inicio_ruta_agrupado(ruta, estudiantes):
         if ruta.sentido == 'hacia_colegio':
             # Ida: nadie va a bordo al partir; se avisa que el furgón va camino a buscarlos.
             mensaje = f'El furgón de la ruta {ruta.nombre} comenzó su recorrido y va a buscar a {sujetos}.'
-        elif len(nombres) == 1:
-            mensaje = f'{sujetos} abordó el furgón y comenzó la ruta {ruta.nombre}.'
         else:
-            mensaje = f'{sujetos} abordaron el furgón y comenzaron la ruta {ruta.nombre}.'
+            # Vuelta: al iniciar todavía están subiendo en el colegio; la subida se avisa aparte.
+            mensaje = (
+                f'El furgón de la ruta {ruta.nombre} comenzó la vuelta y llevará a '
+                f'{sujetos} a casa. Te avisaremos cuando suba{"n" if len(nombres) > 1 else ""} y al llegar.'
+            )
 
         crear_y_despachar_notificacion(
             apoderado=grupo[0].apoderado,

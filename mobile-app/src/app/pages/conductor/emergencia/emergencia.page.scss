@@ -199,3 +199,22 @@ input, select, textarea {
     cursor: not-allowed;
   }
 }
+
+// Estado del niño en la ruta (lista de emergencia de estudiante).
+.estado-en-ruta {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+
+  background: #fef3c7;
+  color: #92400e;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  &--abordo {
+    background: #dcfce7;
+    color: #166534;
+  }
+}

@@ -12,11 +12,14 @@ import {
   IonIcon,
   IonSelect,
   IonSelectOption,
-  IonMenuToggle
+  IonMenuToggle,
+  IonToggle
 } from '@ionic/angular/standalone';
+import { ConsentimientoBiometricoComponent } from '../../../components/consentimiento-biometrico/consentimiento-biometrico.component';
 
 import { addIcons } from 'ionicons';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { AuthService } from '../../../services/auth.service';
 
 import {
   menuOutline,
@@ -24,7 +27,8 @@ import {
   cameraOutline,
   cameraReverseOutline,
   imagesOutline,
-  closeOutline
+  closeOutline,
+  qrCodeOutline
 } from 'ionicons/icons';
 
 import {
@@ -37,7 +41,7 @@ import {
   UbicacionSeleccionada
 } from '../../../components/selector-ubicacion/selector-ubicacion.component';
 import { extraerNumeracion } from '../../../utils/direccion.util';
-import { restriccionOtraCamara } from '../../../utils/camara.util';
+import { aplicarEspejo, restriccionOtraCamara } from '../../../utils/camara.util';
 import { REGION_METROPOLITANA } from '../../../utils/chile-territorio';
 
 addIcons({
@@ -66,6 +70,8 @@ addIcons({
     IonSelect,
     IonSelectOption,
     IonMenuToggle,
+    IonToggle,
+    ConsentimientoBiometricoComponent,
     SelectorUbicacionComponent
   ]
 })
@@ -117,12 +123,28 @@ export class AgregarHijoPage {
   private flujoCamara?: MediaStream;
   @ViewChild('cameraPreview') private cameraPreview?: ElementRef<HTMLVideoElement>;
 
+  /**
+   * Consentimiento biométrico de ESTE hijo (términos 1.2): parte apagado. Si el apoderado lo enciende
+   * se pide la foto; si no, el hijo sube y baja con el QR del apoderado o con el inspector.
+   */
+  usaBiometria = false;
+
   constructor(
     private router: Router,
     private estudianteService: EstudianteService,
-    private feedback: FeedbackService
+    private feedback: FeedbackService,
+    private authService: AuthService
   ) {
-    addIcons({ menuOutline, alertCircleOutline, cameraOutline, cameraReverseOutline, imagesOutline, closeOutline });
+    addIcons({ menuOutline, alertCircleOutline, cameraOutline, cameraReverseOutline, imagesOutline, closeOutline, qrCodeOutline });
+  }
+
+  /** Al apagar el interruptor se descarta la foto que se hubiera tomado. */
+  cambiarUsoBiometria(activo: boolean): void {
+    this.usaBiometria = activo;
+    if (!activo) {
+      this.cancelarCaptura();
+      this.quitarFoto();
+    }
   }
 
   /**
@@ -250,7 +272,7 @@ export class AgregarHijoPage {
       return;
     }
 
-    if (!this.fotoSeleccionada) {
+    if (this.usaBiometria && !this.fotoSeleccionada) {
       this.capturaPendienteDeGuardar = true;
       this.errorMensaje = 'Toma o selecciona una foto frontal del rostro del estudiante para registrar su biometría.';
       await this.mostrarToast(this.errorMensaje, 'warning');
@@ -295,11 +317,14 @@ export class AgregarHijoPage {
         [this.personaAutorizada.trim(), this.apellidoPersonaAutorizada.trim()].filter(Boolean).join(' ') || undefined,
 
       rut_persona_autorizada:
-        this.rutPersonaAutorizada.trim() || undefined
+        this.rutPersonaAutorizada.trim() || undefined,
+
+      // Consentimiento biométrico de este hijo (el servidor deja la constancia).
+      autoriza_biometria: this.usaBiometria
     };
 
     this.estudianteService
-      .crearEstudiante(estudianteData, this.fotoSeleccionada)
+      .crearEstudiante(estudianteData, this.usaBiometria ? this.fotoSeleccionada : undefined)
       .subscribe({
 
         next: async (res) => {
@@ -307,7 +332,9 @@ export class AgregarHijoPage {
           this.cargando = false;
 
           await this.mostrarToast(
-            res.message || 'Estudiante registrado con foto y biometría.',
+            res.message || (this.usaBiometria
+              ? 'Estudiante registrado con foto y biometría.'
+              : 'Estudiante registrado. Subirá y bajará con código QR o con el inspector.'),
             'success'
           );
 
@@ -425,6 +452,7 @@ export class AgregarHijoPage {
       const video = this.cameraPreview?.nativeElement;
       if (video) {
         video.srcObject = nuevoFlujo;
+        aplicarEspejo(video, nuevoFlujo);
         await video.play();
       }
       this.errorMensaje = '';

@@ -1,4 +1,5 @@
 from usuarios.rut import validar_rut
+from usuarios.rut_unico import DELEGADO, rut_ocupado
 """Delegados (inspectores y personas autorizadas) y su registro."""
 from rest_framework import serializers
 
@@ -36,6 +37,9 @@ class RegistroDelegadoSerializer(serializers.Serializer):
         cleaned_rut = validar_rut(value)
         if PerfilDelegado.objects.filter(rut=cleaned_rut).exists():
             raise serializers.ValidationError('Este RUT ya está registrado como delegado.')
+        mensaje = rut_ocupado(cleaned_rut, permitir={DELEGADO})
+        if mensaje:
+            raise serializers.ValidationError(mensaje)
 
         # Un inspector es autorizado directamente por el administrador del colegio.
         if self.context.get('autorizar_por_colegio'):

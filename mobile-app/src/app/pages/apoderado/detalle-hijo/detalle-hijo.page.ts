@@ -8,7 +8,10 @@ import {
   IonIcon,
   IonSpinner,
   IonMenuToggle,
+  IonToggle,
+  AlertController,
   IonButton, IonInput } from '@ionic/angular/standalone';
+import { ConsentimientoBiometricoComponent } from '../../../components/consentimiento-biometrico/consentimiento-biometrico.component';
 
 import { addIcons } from 'ionicons';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
@@ -44,7 +47,7 @@ import {
   UbicacionSeleccionada
 } from '../../../components/selector-ubicacion/selector-ubicacion.component';
 import { extraerNumeracion } from '../../../utils/direccion.util';
-import { restriccionOtraCamara } from '../../../utils/camara.util';
+import { aplicarEspejo, restriccionOtraCamara } from '../../../utils/camara.util';
 
 addIcons({
   schoolOutline,
@@ -73,7 +76,7 @@ addIcons({
 
   standalone: true,
 
-  imports: [IonButton, IonInput,
+  imports: [IonButton, IonInput, IonToggle, ConsentimientoBiometricoComponent,
     CommonModule,
     FormsModule,
     IonContent,
@@ -109,7 +112,8 @@ export class DetalleHijoPage implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private estudianteService: EstudianteService,
-    private feedback: FeedbackService
+    private feedback: FeedbackService,
+    private alertController: AlertController
   ) {
       addIcons({shieldCheckmarkOutline,menuOutline,personOutline,schoolOutline,cardOutline,lockClosedOutline,calendarOutline,bookOutline,busOutline,locationOutline,homeOutline,createOutline,closeOutline,cameraOutline, cameraReverseOutline});}
 
@@ -342,6 +346,7 @@ export class DetalleHijoPage implements OnInit {
       const video = this.cameraPreview?.nativeElement;
       if (video) {
         video.srcObject = nuevoFlujo;
+        aplicarEspejo(video, nuevoFlujo);
         await video.play();
       }
     } catch (error) {
@@ -452,6 +457,54 @@ export class DetalleHijoPage implements OnInit {
 
   }
 
+
+  // ------------------------------------------------ consentimiento biométrico de este hijo
+
+  cambiandoBiometria = false;
+
+  /**
+   * Autoriza o revoca el reconocimiento facial de este hijo (Ley 21.719). Se pide confirmar: al
+   * revocar se borran al tiro su foto y sus datos faciales.
+   */
+  async cambiarBiometria(evento: CustomEvent, autoriza: boolean): Promise<void> {
+    const toggle = evento.target as HTMLIonToggleElement;
+    const estudiante = this.estudiante;
+    if (!estudiante?.id || this.cambiandoBiometria) return;
+    const nombre = estudiante.nombre;
+    const alerta = await this.alertController.create({
+      header: autoriza ? 'Autorizar reconocimiento facial' : 'Desactivar reconocimiento facial',
+      message: autoriza
+        ? `Autorizas usar el rostro de ${nombre} solo para identificarlo al subir y bajar del furgón. ` +
+          'Después debes registrar su foto. Puedes retirarlo cuando quieras.'
+        : `Se borrarán de inmediato y para siempre la foto y los datos faciales de ${nombre}. ` +
+          'Desde ahora subirá y bajará con tu código QR o con el inspector.',
+      cssClass: 'rs-alert',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: autoriza ? 'Autorizar' : 'Desactivar y borrar', role: 'confirm', cssClass: autoriza ? '' : 'rs-alert__danger' },
+      ],
+    });
+    await alerta.present();
+    const { role } = await alerta.onDidDismiss();
+    if (role !== 'confirm') {
+      // Vuelve el interruptor a como estaba.
+      toggle.checked = !autoriza;
+      return;
+    }
+    this.cambiandoBiometria = true;
+    this.estudianteService.cambiarBiometria(estudiante.id, autoriza).subscribe({
+      next: async respuesta => {
+        this.cambiandoBiometria = false;
+        this.estudiante = { ...estudiante, ...respuesta.estudiante };
+        await this.mostrarToast(respuesta.message, 'success');
+      },
+      error: async err => {
+        this.cambiandoBiometria = false;
+        toggle.checked = !autoriza;
+        await this.mostrarToast(err?.error?.message || 'No se pudo cambiar el reconocimiento facial.', 'danger');
+      },
+    });
+  }
 
   private async mostrarToast(
     mensaje: string,

@@ -7,7 +7,7 @@ from apoderados.estudiantes_habilitados_views import (
     ConsultarHabilitacionView, EstudianteHabilitadoDetalleView, EstudiantesHabilitadosView,
 )
 from autenticacion.terminos_views import AuditoriaTerminosView
-from apoderados.views import ApoderadoPerfilView, ActivarContratoView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView, ContratoVigenteView
+from apoderados.views import ApoderadoPerfilView, ApoderadoDetailView, ApoderadoListCreateView, CambiarPasswordView
 from colegios.views import (
     ColegioListCreateView,
     ColegioDetailView,
@@ -34,6 +34,7 @@ from delegados.views import (
 from estudiantes.views import (
     EstudianteListCreateView,
     EstudianteDetailView,
+    EstudianteBiometriaView,
     EstudianteFotoView,
     EstudianteSinAsignarListView,
     RegistrarRostroView,
@@ -106,6 +107,7 @@ urlpatterns = [
     path('api/estudiantes/<int:estudiante_id>/personas-autorizadas/', PersonasAutorizadasEstudianteView.as_view(), name='estudiante-personas-autorizadas'),
     path('api/estudiantes/<int:estudiante_id>/personas-autorizadas/<int:persona_id>/', PersonaAutorizadaEstudianteDetailView.as_view(), name='estudiante-persona-autorizada-detail'),
     path('api/estudiantes/<int:estudiante_id>/foto/', EstudianteFotoView.as_view(), name='estudiante-foto'),
+    path('api/estudiantes/<int:estudiante_id>/biometria/', EstudianteBiometriaView.as_view(), name='estudiante-biometria'),
     path('api/estudiantes/<int:estudiante_id>/registrar-rostro/', RegistrarRostroView.as_view(), name='estudiante-registrar-rostro'),
     path('api/conductores/', ConductorListCreateView.as_view(), name='conductores-list-create'),
     path('api/conductores/<int:conductor_id>/', ConductorDetailView.as_view(), name='conductor-detail'),
@@ -123,9 +125,7 @@ urlpatterns = [
     ),
     path('api/apoderado/habilitacion-estudiante/', ConsultarHabilitacionView.as_view(), name='habilitacion-estudiante'),
     path('api/apoderados/perfil/', ApoderadoPerfilView.as_view(), name='apoderado-perfil'),
-    path('api/apoderados/contrato-vigente/', ContratoVigenteView.as_view(), name='apoderado-contrato-vigente'),
     path('api/apoderados/<int:apoderado_id>/', ApoderadoDetailView.as_view(), name='apoderado-detail'),
-    path('api/apoderados/<int:apoderado_id>/activar-contrato/', ActivarContratoView.as_view(), name='apoderado-activar-contrato'),
     path('api/apoderados/<int:apoderado_id>/cambiar-password/', CambiarPasswordView.as_view(), name='apoderado-cambiar-password'),
     path('api/delegados/', DelegadoAdminListCreateView.as_view(), name='delegados-admin-list-create'),
     path('api/delegados/<int:delegado_id>/', DelegadoAdminDetailView.as_view(), name='delegado-admin-detail'),

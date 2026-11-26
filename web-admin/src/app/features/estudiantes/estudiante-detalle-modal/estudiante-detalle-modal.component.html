@@ -104,7 +104,12 @@
         <div class="detail-section full-width">
           <h3>📸 Registro Biométrico / Fotografía Facial</h3>
           <div class="biometria-box">
-            @if (estudiante.tiene_foto) {
+            @if (estudiante.biometria_autorizada === false) {
+              <div class="status-pill pending">
+                <span>Solo QR</span>
+              </div>
+              <p class="biometria-desc">Su apoderado no autorizó el reconocimiento facial. Sube y baja del furgón con código QR o con la validación del inspector, y no se guarda su rostro.</p>
+            } @else if (estudiante.tiene_foto) {
               <div class="status-pill active">
                 <span>✓ Biometría Facial Registrada</span>
               </div>

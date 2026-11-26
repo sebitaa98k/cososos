@@ -9,12 +9,13 @@ from usuarios.models import (
 
 from .abordaje import registrar_abordaje, registrar_entrega
 from .donde_esta import donde_esta_hoy
+from usuarios.terminos import VERSION_VIGENTE
 
 
 def _usuario(email, rol, colegio, nombre=''):
     return Usuario.objects.create_user(
         username=email, email=email, password='Password123!', rol=rol, colegio=colegio, first_name=nombre,
-        terminos_version_aceptada='1.0',
+        terminos_version_aceptada=VERSION_VIGENTE,
     )
 
 

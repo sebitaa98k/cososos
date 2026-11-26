@@ -180,8 +180,10 @@ export class PerfilDelegadoPage implements OnInit {
 
   async cerrarSesion() {
     await this.pushNotificationService.cerrarSesionPush();
+    // Vuelve al inicio de sesión de su propio rol.
+    const rol = this.authService.getUsuario()?.rol;
     this.authService.logout();
-    this.router.navigate(['/login'], { replaceUrl: true });
+    this.router.navigate(['/login'], { replaceUrl: true, queryParams: rol ? { rol } : {} });
   }
 
   volver() {

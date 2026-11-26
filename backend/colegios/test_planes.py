@@ -6,6 +6,7 @@ from rest_framework.test import APITestCase
 from usuarios.models import (
     Colegio, DelegadoSede, Estudiante, Furgon, PerfilApoderado, PerfilConductor, PerfilDelegado, Ruta, Sede, Usuario,
 )
+from usuarios.terminos import VERSION_VIGENTE
 
 UBICACION = {
     'direccion': 'Calle 1', 'comuna': 'Santiago', 'region': 'Región Metropolitana de Santiago',
@@ -16,7 +17,7 @@ UBICACION = {
 def _usuario(email, rol, colegio=None):
     return Usuario.objects.create_user(
         username=email, email=email, password='Password123!', rol=rol, colegio=colegio,
-        first_name=email.split('@')[0], terminos_version_aceptada='1.0',
+        first_name=email.split('@')[0], terminos_version_aceptada=VERSION_VIGENTE,
     )
 
 
@@ -60,7 +61,9 @@ class CrearColegioConSedePrincipalTests(APITestCase):
         sedes = self.client.get(f'/api/colegios/{colegio.id}/sedes/').data
         self.assertFalse(sedes[0]['oculta'])
         self.assertTrue(sedes[0]['es_principal'])
-        respuesta = self.client.post(f'/api/colegios/{colegio.id}/sedes/', {'nombre': 'Sede Norte', **UBICACION}, format='json')
+        respuesta = self.client.post(
+            f'/api/colegios/{colegio.id}/sedes/', {**UBICACION, 'nombre': 'Sede Norte', 'telefono': '+56233334444'}, format='json',
+        )
         self.assertEqual(respuesta.status_code, 201, respuesta.data)
 
     def test_editar_el_colegio_actualiza_su_sede_principal(self):

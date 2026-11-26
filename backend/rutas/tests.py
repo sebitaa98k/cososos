@@ -101,6 +101,37 @@ class GestionRutasTests(APITestCase):
         data.update(overrides)
         return data
 
+    def test_la_ruta_solo_acepta_estudiantes_de_su_sede(self):
+        sede_a2 = Sede.objects.create(
+            colegio=self.colegio_a, nombre='Sede Norte', direccion='N 100',
+            latitud='-33.440000', longitud='-70.660000',
+        )
+        otro = self.crear_estudiante('19.999.999-K', 'Otro')
+        otro.sede = sede_a2
+        otro.save(update_fields=['sede'])
+
+        response = self.client.post(
+            reverse('rutas-admin-list-create'),
+            self.payload(estudiantes=[self.estudiante.id, otro.id]),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('Otro Prueba', str(response.data))
+
+    def test_no_se_edita_una_ruta_en_curso(self):
+        response = self.client.post(reverse('rutas-admin-list-create'), self.payload(), format='json')
+        ruta = Ruta.objects.get(pk=response.data['id'])
+        Ruta.objects.filter(pk=ruta.pk).update(estado='en_ruta')
+
+        edicion = self.client.patch(
+            reverse('rutas-admin-detail', args=[ruta.id]), {'nombre': 'Otro nombre'}, format='json',
+        )
+
+        self.assertEqual(edicion.status_code, status.HTTP_409_CONFLICT)
+        ruta.refresh_from_db()
+        self.assertEqual(ruta.nombre, 'Ruta de prueba')
+
     def test_crud_ruta_y_asignacion_de_estudiante(self):
         response = self.client.post(reverse('rutas-admin-list-create'), self.payload(), format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
@@ -252,12 +283,12 @@ class GestionRutasTests(APITestCase):
         response = self.client.get(reverse('rutas-admin-list-create'))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def iniciar_ruta_de_ida(self, *estudiantes):
+    def iniciar_ruta_de_ida(self, *estudiantes, sentido='hacia_colegio'):
         self.furgon.capacidad = 10
         self.furgon.save(update_fields=['capacidad'])
         ruta = Ruta.objects.create(
             nombre='Ruta aviso inicio', colegio=self.colegio_a, sede=self.sede_a,
-            conductor_perfil=self.conductor, furgon=self.furgon, sentido='hacia_colegio',
+            conductor_perfil=self.conductor, furgon=self.furgon, sentido=sentido,
             origen_direccion='Origen', destino_direccion='Destino',
             origen_latitud=-33.45, origen_longitud=-70.66,
             destino_latitud=-33.44, destino_longitud=-70.65,
@@ -288,6 +319,21 @@ class GestionRutasTests(APITestCase):
         avisos = Notificacion.objects.filter(tipo='ruta_iniciada')
         self.assertEqual(set(avisos.values_list('apoderado_id', flat=True)), {self.apoderado.id, otro_apoderado.id})
         self.assertIn('va a buscar a Estudiante Uno Prueba', avisos.get(apoderado=self.apoderado).mensaje)
+
+    def test_al_iniciar_la_vuelta_se_avisa_aunque_nadie_haya_subido(self):
+        response = self.iniciar_ruta_de_ida(self.estudiante, sentido='desde_colegio')
+
+        self.assertEqual(response.data['notificados'], 1)
+        aviso = Notificacion.objects.get(tipo='ruta_iniciada', apoderado=self.apoderado)
+        self.assertIn('comenzó la vuelta', aviso.mensaje)
+
+    def test_al_iniciar_la_vuelta_no_se_avisa_por_un_hijo_que_no_asiste(self):
+        from usuarios.inasistencias import hoy_chile
+        InasistenciaEstudiante.objects.create(estudiante=self.estudiante, fecha=hoy_chile(), vuelta=True)
+
+        response = self.iniciar_ruta_de_ida(self.estudiante, sentido='desde_colegio')
+
+        self.assertEqual(response.data['notificados'], 0)
 
     def test_apoderado_con_dos_hijos_en_la_ruta_recibe_un_solo_aviso_de_inicio(self):
         self.iniciar_ruta_de_ida(self.estudiante, self.estudiante_dos)

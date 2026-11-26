@@ -201,7 +201,7 @@
 ===================================================== */
 
 .info-section {
-  margin-bottom: 25px;
+  margin-bottom: 30px;
 }
 
 .section-title {
@@ -209,7 +209,7 @@
   align-items: center;
   gap: 11px;
 
-  margin-bottom: 11px;
+  margin-bottom: 14px;
 }
 
 .title-icon {
@@ -716,3 +716,42 @@
 .delete-authorized { border: 0; background: transparent; color: var(--ion-color-danger); font-size: 22px; }
 .authorized-form { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border-radius: 12px; background: #f8fafb; }
 .authorized-form h3 { margin: 0; font-size: 16px; }
+
+// Consentimiento biométrico de este hijo: misma tarjeta que las demás secciones.
+.biometria-card {
+  padding: 14px 16px;
+}
+
+.biometria-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  ion-toggle {
+    flex-shrink: 0;
+  }
+}
+
+.biometria-texto {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    color: var(--texto-principal);
+    font-size: 15px;
+  }
+}
+
+.biometria-estado {
+  margin: 4px 0 0;
+  color: var(--texto-secundario, #6b7c79);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.biometria-card app-consentimiento-biometrico {
+  display: block;
+  margin-top: 12px;
+}

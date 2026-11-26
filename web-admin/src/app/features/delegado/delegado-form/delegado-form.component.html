@@ -17,7 +17,9 @@
       <div class="form-grid">
         <fieldset class="delegate-type-section col-span-2">
           <legend>Tipo de delegado</legend>
-          <p class="field-help" id="delegate-type-help">Selecciona el rol que tendrá esta persona dentro de Rutas Seguras.</p>
+          <p class="field-help" id="delegate-type-help">
+            {{ isEditMode ? 'El tipo no se puede cambiar una vez creado. Si corresponde a otro tipo, desactívalo y registra uno nuevo.' : 'Selecciona el rol que tendrá esta persona dentro de Rutas Seguras.' }}
+          </p>
 
           <div class="delegate-type-grid" aria-describedby="delegate-type-help">
             <label class="delegate-type-option">
@@ -56,12 +58,12 @@
             </label>
           </div>
 
-          @if (sedesCargadas && sedes.length === 0 && delegadoForm.value.tipo_delegado === 'sede') {
+          @if (sedesCargadas && sedes.length === 0 && tipoDelegado === 'sede') {
             <span class="context-note">Este colegio no tiene sedes activas. Revisa sus sedes antes de registrar a un inspector.</span>
           }
         </fieldset>
 
-        @if (delegadoForm.value.tipo_delegado === 'sede' && sedes.length > 0 && !sedeOculta) {
+        @if (tipoDelegado === 'sede' && sedes.length > 0 && !sedeOculta) {
           <div class="form-group col-span-2">
             <label for="sede_id">Sede del inspector <span class="required">*</span></label>
             <select id="sede_id" formControlName="sede_id">

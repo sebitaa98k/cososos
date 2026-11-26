@@ -24,6 +24,8 @@ export interface Estudiante {
   estado_matricula?: 'pendiente' | 'aprobado' | 'rechazado';
   activo?: boolean;
   tiene_biometria?: boolean;
+  /** Su apoderado autorizó el reconocimiento facial. Si no, sube y baja con QR o con el inspector. */
+  biometria_autorizada?: boolean;
 }
 
 export interface Apoderado {
@@ -66,6 +68,8 @@ export interface ResultadoCargaEstudiantes {
   repetidos: string[];
   en_otro_colegio: string[];
   ya_registrados: string[];
+  /** El RUT del estudiante o del apoderado ya se usa con otro rol (en cualquier colegio). */
+  en_otro_rol?: string[];
   formato_invalido: string[];
 }
 
@@ -88,13 +92,7 @@ export interface ResultadoCargaRuts {
   cuentas_vinculadas: number;
   repetidos: string[];
   formato_invalido: string[];
-}
-
-export interface ContratoActivado {
-  id: number;
-  numero_contrato: string;
-  estado: string;
-  fecha_firma: string;
+  en_otro_rol?: string[];
 }
 
 @Injectable({
@@ -136,10 +134,6 @@ export class ApoderadoService {
 
   deleteApoderado(id: number): Observable<{ message: string }> {
     return this.http.delete<{ message: string }>(`${this.apiUrl}${id}/`);
-  }
-
-  activarContrato(id: number): Observable<ContratoActivado> {
-    return this.http.post<ContratoActivado>(`${this.apiUrl}${id}/activar-contrato/`, {});
   }
 
   getRutsHabilitados(buscar: string, estado: string): Observable<{ limite: number; ruts: RutHabilitado[] }> {

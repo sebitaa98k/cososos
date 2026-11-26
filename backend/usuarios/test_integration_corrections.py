@@ -6,7 +6,6 @@ from rest_framework.test import APIClient
 from usuarios.asignaciones import estudiantes_del_conductor, sincronizar_conductor_de_estudiantes
 from usuarios.models import (
     Colegio,
-    Contrato,
     Estudiante,
     PerfilApoderado,
     PerfilConductor,
@@ -107,29 +106,6 @@ class IntegrationCorrectionsTests(TestCase):
         response = self.client.get('/api/seguimiento/', {'estudiante_id': self.estudiante_b.id})
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['ruta']['id'], ruta.id)
-
-    def test_lista_y_filtra_contratos_vigentes_por_colegio(self):
-        contrato_a = Contrato.objects.create(
-            numero_contrato='CTR-I-0001', apoderado=self.apoderado,
-            colegio=self.colegio_a, fecha_firma=date.today(), estado='vigente',
-        )
-        contrato_a.estudiantes.add(self.estudiante_a)
-        contrato_b = Contrato.objects.create(
-            numero_contrato='CTR-I-0002', apoderado=self.apoderado,
-            colegio=self.colegio_b, fecha_firma=date.today(), estado='vigente',
-        )
-        contrato_b.estudiantes.add(self.estudiante_b)
-        self.client.force_authenticate(self.usuario)
-
-        listado = self.client.get('/api/apoderados/contrato-vigente/', {'todos': 'true'})
-        self.assertEqual(listado.status_code, 200)
-        self.assertEqual([item['id'] for item in listado.data], [contrato_a.id, contrato_b.id])
-
-        filtrado = self.client.get(
-            '/api/apoderados/contrato-vigente/', {'colegio_id': self.colegio_b.id},
-        )
-        self.assertEqual(filtrado.status_code, 200)
-        self.assertEqual(filtrado.data['id'], contrato_b.id)
 
     def test_registro_delegado_rechaza_colegio_inexistente(self):
         self.estudiante_a.rut_persona_autorizada = '55.555.555-5'

@@ -36,6 +36,12 @@ DEFAULT_EXCEPTION_REPORTER_FILTER = 'config.reporte_errores.FiltroErroresSinSecr
 
 # Solo para la presentación: habilita el simulador de ruta. En uso real no se define.
 MODO_DEMOSTRACION = os.getenv('MODO_DEMOSTRACION', 'False').lower() == 'true'
+# Solo para depurar: en la ruta de vuelta no exige estar cerca del colegio ni de la casa para marcar
+# la subida, la entrega o las ausencias. Queda anotado en la auditoría. Nunca en uso real.
+DEPURACION_VUELTA_SIN_DISTANCIA = os.getenv('DEPURACION_VUELTA_SIN_DISTANCIA', 'False').lower() == 'true'
+if 'test' in sys.argv:
+    # Las pruebas siempre revisan la distancia, aunque el .env local tenga la depuración encendida.
+    DEPURACION_VUELTA_SIN_DISTANCIA = False
 if 'test' in sys.argv and not BIOMETRIA_CLAVE_CIFRADO:
     BIOMETRIA_CLAVE_CIFRADO = 'MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA='
 

@@ -1,6 +1,7 @@
 """Regla de "estar en el punto": subidas, entregas y ausencias se registran cerca del lugar que corresponde."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
 from usuarios.planes import nombre_establecimiento
@@ -13,6 +14,7 @@ PRECISION_MAXIMA_METROS = 100
 
 SIN_UBICACION = 'Sin ubicación verificada: el furgón no tenía una posición GPS reciente y precisa.'
 SIN_COORDENADAS = 'Sin ubicación verificada: el lugar no tiene su ubicación registrada.'
+DEPURACION_VUELTA = 'Sin ubicación verificada: modo depuración de la vuelta (DEPURACION_VUELTA_SIN_DISTANCIA).'
 
 
 def _coordenadas(objeto):
@@ -62,6 +64,9 @@ def verificar_en_el_punto(ruta, lugar):
     una nota para la auditoría. Si está en el punto, devuelve ''.
     """
     coordenadas, nombre = lugar
+    if settings.DEPURACION_VUELTA_SIN_DISTANCIA and ruta.sentido != 'hacia_colegio':
+        # Depuración: en la vuelta se puede marcar lejos del colegio o de la casa.
+        return DEPURACION_VUELTA
     if coordenadas is None:
         return SIN_COORDENADAS
     furgon = _posicion_del_furgon(ruta)

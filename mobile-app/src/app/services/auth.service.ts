@@ -37,7 +37,6 @@ export interface RegistroApoderadoData {
   password: string;
   colegio_id: number;
   acepta_terminos: boolean;
-  acepta_biometria: boolean;
   version_terminos: string;
 }
 
@@ -100,11 +99,11 @@ export class AuthService {
     return this.http.get<TerminosVigentes>(`${this.apiUrl}/auth/terminos/`);
   }
 
+  /** Términos 1.2: la biometría ya no se acepta aquí, se autoriza por cada hijo. */
   aceptarTerminos(version: string): Observable<{ message: string; usuario: Usuario }> {
     return this.http.post<{ message: string; usuario: Usuario }>(`${this.apiUrl}/auth/terminos/aceptar/`, {
       version,
-      acepta_terminos: true,
-      acepta_biometria: true
+      acepta_terminos: true
     }).pipe(
       tap(res => {
         if (res?.usuario) {

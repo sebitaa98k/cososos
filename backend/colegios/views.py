@@ -219,7 +219,8 @@ class ColegioAdministradorDetailView(APIView):
 
 class SedeListCreateView(APIView):
     def get_permissions(self):
-        return [IsAdministrador()] if self.request.method == 'POST' else [IsAuthenticated()]
+        # Crear sedes es de la plataforma: el colegio lo solicita por fuera (no se crean "de la nada").
+        return [IsAdminPlataforma()] if self.request.method == 'POST' else [IsAuthenticated()]
 
     def get(self, request, colegio_id):
         if es_admin_plataforma(request.user) or es_admin_colegio(request.user):
@@ -251,6 +252,10 @@ class SedeListCreateView(APIView):
         return Response(SedeSerializer(serializer.save()).data, status=201)
 
 
+# Lo único que el administrador de un colegio cambia en sus sedes (que no sean la principal).
+CAMPOS_SEDE_ADMIN_COLEGIO = ('telefono',)
+
+
 class SedeDetailView(APIView):
     permission_classes = [IsAdministrador]
 
@@ -268,11 +273,24 @@ class SedeDetailView(APIView):
         payload_colegio = data.get('colegio') or data.get('colegio_id')
         if payload_colegio is not None and str(payload_colegio).strip() != str(sede.colegio_id):
             return Response({'message': 'No puede modificar el colegio asignado a la sede.'}, status=403)
+        if es_admin_colegio(request.user):
+            # El colegio solo cambia el teléfono de sus sedes; nombre y dirección los define la plataforma,
+            # porque mueven rutas y mapas. La principal copia los datos del colegio.
+            if sede.es_principal:
+                return Response({
+                    'message': 'La sede principal usa los datos del colegio: cámbialos en "Editar datos de contacto".',
+                }, status=403)
+            data = {campo: request.data[campo] for campo in CAMPOS_SEDE_ADMIN_COLEGIO if campo in request.data}
         data['colegio'] = sede.colegio_id
         serializer = SedeSerializer(sede, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
         return Response(SedeSerializer(serializer.save()).data)
 
     def delete(self, request, pk):
-        # Solo se desactiva si no tiene estudiantes, furgones, rutas ni inspectores activos.
+        # Desactivar una sede es de la plataforma (evita cerrar una por error). Solo se desactiva si no
+        # tiene estudiantes, furgones, rutas ni inspectores activos.
+        if not es_admin_plataforma(request.user):
+            return Response({
+                'message': 'Para desactivar una sede, solicítalo al administrador de la plataforma.',
+            }, status=403)
         return respuesta_desactivar(desactivar_sede, self.get_object(request, pk))
