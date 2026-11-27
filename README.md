@@ -85,23 +85,25 @@ cd RutasCapstone
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item backend\.env.example backend\.env
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Pega la clave que se muestra en `BIOMETRIA_CLAVE_CIFRADO=` dentro de `backend\.env`. Es necesaria para el reconocimiento facial.
+
+```powershell
 cd backend
 python manage.py migrate
 python manage.py cargar_datos_prueba --si
-
 python manage.py createsuperuser
 python manage.py shell -c "from usuarios.models import Usuario; Usuario.objects.filter(email='TU_CORREO').update(rol='admin_plataforma', colegio=None)"
-### createsuperuser crea la cuenta; el segundo comando le asigna el rol de administrador de plataforma.  cambiar TU_CORREO por correo puesto en superusuario
-
-
 python manage.py runserver
 ```
 
 - `cargar_datos_prueba` crea colegios, sedes, rutas y cuentas de ejemplo. Todas usan la contraseña `Prueba1234`.
-- `createsuperuser` crea la cuenta del administrador de plataforma.
-- El sistema funciona sin completar el `.env`, pero sin `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` no se envían correos, y sin la credencial de Firebase no llegan las notificaciones push.
+- `createsuperuser` crea la cuenta y el comando siguiente le asigna el rol de administrador de plataforma. Cambia `TU_CORREO` por el correo que ingresaste en `createsuperuser`.
+- Sin `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` no se envían correos, y sin la credencial de Firebase no llegan las notificaciones push. El resto funciona igual.
 
 ### 3. Ejecutar el servicio de mapas
 
@@ -118,7 +120,7 @@ En otra terminal:
 ```powershell
 cd mobile-app
 npm install
-npm start
+npm start -- --port 8100
 ```
 
 Para generar la versión Android:
