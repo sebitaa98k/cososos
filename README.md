@@ -6,73 +6,67 @@ Rutas Seguras permite administrar colegios, sedes, estudiantes, conductores, veh
 
 ## Aplicaciones
 
-El repositorio contiene tres componentes:
-
-- `backend/`: API REST desarrollada con Django.
+- `backend/`: API REST desarrollada con Django, más un servicio de mapas (`api.js`) para el trazado de rutas.
 - `mobile-app/`: aplicación móvil Ionic y Angular.
 - `web-admin/`: panel administrativo Angular.
 
 ## Roles
 
 ### Apoderado
-
 - Registrar y consultar hijos.
-- Consultar información del transporte.
-- Seguir la ruta escolar.
+- Autorizar el reconocimiento facial por cada hijo (opcional).
+- Seguir la ruta escolar en el mapa.
 - Recibir notificaciones.
-- Generar códigos QR.
-- Gestionar datos personales.
+- Mostrar su código QR para la subida y la entrega.
+- Gestionar datos personales y personas autorizadas.
 
 ### Conductor
-
 - Consultar estudiantes asignados.
-- Registrar abordajes mediante QR o reconocimiento facial.
+- Registrar subidas y entregas mediante QR o reconocimiento facial.
 - Iniciar y finalizar rutas.
 - Compartir el seguimiento del recorrido.
 - Registrar emergencias.
 
 ### Inspector o delegado
-
 - Consultar alumnos del colegio o sede asignada.
-- Consultar rutas.
-- Comunicarse con apoderados y conductores.
-- Generar códigos QR de validación.
+- Consultar rutas y su seguimiento.
+- Generar códigos QR de validación institucional.
 
-### Administrador
+### Administrador de colegio
+- Administrar sedes, estudiantes, apoderados, conductores e inspectores.
+- Asignar vehículos y rutas.
+- Consultar el seguimiento, los reportes y la auditoría.
 
-- Administrar colegios y sedes.
-- Administrar estudiantes, apoderados y conductores.
-- Asignar vehículos, rutas e inspectores.
-- Consultar el seguimiento de rutas.
+### Administrador de plataforma
+- Administrar colegios y sus planes.
+- Revisar la papelera y la auditoría general.
 
 ## Tecnologías
 
 ### Backend
-
-- Python
-- Django 5.2
-- Django REST Framework
+- Python 3.12
+- Django 6.1 y Django REST Framework
 - SQLite
-- OpenCV
-- NumPy
-- Resend
+- OpenCV y NumPy (reconocimiento facial)
+- Firebase Admin (notificaciones push)
+- Gmail SMTP (correos de recuperación de contraseña)
+- Node.js (servicio de mapas con OSRM)
 
 ### Aplicación móvil
-
 - Ionic 8
 - Angular 20
 - Capacitor 8
 - TypeScript
+- Leaflet
 
 ### Panel administrativo
-
 - Angular 21
 - Leaflet
 
 ## Requisitos
 
 - Python 3.12 o superior.
-- Node.js 22.6.
+- Node.js 22.
 - npm.
 - Git.
 - Android Studio, solamente para generar o ejecutar la aplicación Android.
@@ -84,48 +78,71 @@ El repositorio contiene tres componentes:
 ```powershell
 git clone https://github.com/ConiJReyes/RutasCapstone.git
 cd RutasCapstone
+```
 
-### 2. Configurar Backend
+### 2. Configurar el backend
+
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-Instalar las dependencias:
 pip install -r requirements.txt
-
-Crear el archivo de variables de entorno:
 Copy-Item backend\.env.example backend\.env
-
-Aplicar las migraciones:
 cd backend
 python manage.py migrate
+python manage.py cargar_datos_prueba --si
 
-Ejecutar Django:
+python manage.py createsuperuser
+python manage.py shell -c "from usuarios.models import Usuario; Usuario.objects.filter(email='TU_CORREO').update(rol='admin_plataforma', colegio=None)"
+### createsuperuser crea la cuenta; el segundo comando le asigna el rol de administrador de plataforma.  cambiar TU_CORREO por correo puesto en superusuario
+
+
 python manage.py runserver
+```
 
+- `cargar_datos_prueba` crea colegios, sedes, rutas y cuentas de ejemplo. Todas usan la contraseña `Prueba1234`.
+- `createsuperuser` crea la cuenta del administrador de plataforma.
+- El sistema funciona sin completar el `.env`, pero sin `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` no se envían correos, y sin la credencial de Firebase no llegan las notificaciones push.
 
-### 3- EJECUTAR APLICACION
+### 3. Ejecutar el servicio de mapas
+
+En otra terminal, desde la raíz del proyecto:
+
+```powershell
+node backend/api.js
+```
+
+### 4. Ejecutar la aplicación móvil
+
 En otra terminal:
+
+```powershell
 cd mobile-app
 npm install
 npm start
+```
 
-Para sincronizar con Android:
-npm run cap:build
+Para generar la versión Android:
+
+```powershell
+npm run build
+npx cap sync android
 npm run cap:open
+```
 
-###4. EJECUTAR PANEL ADMINISTRATIVO
+### 5. Ejecutar el panel administrativo
+
 En otra terminal:
+
+```powershell
 cd web-admin
 npm install
 npm start
+```
 
+## Base de datos
 
-### BASE DE DATOS
-python manage.py migrate
+El sistema usa una base de datos relacional SQLite. Las tablas se crean con `python manage.py migrate`. El script SQL de creación y el modelo entidad-relación están en la carpeta "Base de datos" de las evidencias.
 
+## Autores
 
-Autores
-Proyecto Capstone desarrollado por:
-Constanza Reyes-Sebastian Delso-Chris Bugman
-
-###También agregaría dos o tres capturas de la app y del panel web. Eso hace que el repositorio se vea mucho más completo sin llenar el README de explicación técnica innecesaria.
+Proyecto Capstone desarrollado por Constanza Reyes, Sebastián Delso y Chris Bugman.
