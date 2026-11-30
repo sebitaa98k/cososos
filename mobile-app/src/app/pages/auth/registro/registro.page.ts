@@ -6,7 +6,6 @@ import { Router, RouterLink } from '@angular/router';
 import {
   IonContent,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonButton,
   IonSpinner,
@@ -21,6 +20,7 @@ import {
   TerminosPanelComponent
 } from '../../../components/terminos-panel/terminos-panel.component';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 @Component({
   selector: 'app-registro',
@@ -33,7 +33,7 @@ import { FeedbackService, FeedbackType } from '../../../services/feedback.servic
     RouterLink,
     IonContent,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonItem,
     IonButton,
     IonSpinner,
@@ -52,6 +52,8 @@ export class RegistroPage implements OnInit {
   telefono: string = '';
   password: string = '';
   confirmarPassword: string = '';
+  passwordVisible = false;
+  confirmarPasswordVisible = false;
 
   colegios: ColegioRegistro[] = [];
   colegioId?: number;

@@ -6,13 +6,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IonContent,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonButton,
   IonSpinner
 } from '@ionic/angular/standalone';
 import { AuthService } from '../../../services/auth.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 @Component({
   selector: 'app-recuperar-password',
@@ -25,7 +25,7 @@ import { FeedbackService, FeedbackType } from '../../../services/feedback.servic
     RouterLink,
     IonContent,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonItem,
     IonButton,
     IonSpinner
@@ -38,6 +38,8 @@ export class RecuperarPasswordPage implements OnInit {
   codigo = '';
   nuevaPassword = '';
   confirmarPassword = '';
+  nuevaPasswordVisible = false;
+  confirmarPasswordVisible = false;
   codigoEnviado = false;
   cargando = false;
   mensaje = '';

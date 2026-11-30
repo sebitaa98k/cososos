@@ -1,409 +1,219 @@
 :host {
-  --verde-claro: var(--rs-color-primary-soft);
   --texto: var(--rs-color-text);
+  display: block;
+  min-height: 100%;
 }
 
-
-/* =================================
-   PÁGINA
-================================= */
+ion-content { --background: var(--verde-petroleo); }
 
 .login-page {
-  height: 100%;
-  box-sizing: border-box;
   position: relative;
-
+  min-height: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
   background: var(--verde-petroleo);
-
-  overflow: hidden;
-
-  padding: env(safe-area-inset-top) 0 0;
 }
 
-
-/* =================================
-   BOTÓN VOLVER
-================================= */
-
-.back-button {
+.back-button,
+.server-button {
   position: absolute;
-
   top: calc(16px + env(safe-area-inset-top));
-  left: 18px;
-
+  z-index: 10;
   width: 44px;
   height: 44px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   margin: 0;
   padding: 0;
-
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-
   background: rgba(255, 255, 255, 0.14);
-
-  color: #ffffff;
-
-  z-index: 10;
-
+  color: var(--blanco);
   cursor: pointer;
-
-  transition:
-    background 0.2s ease,
-    transform 0.15s ease;
 }
 
-.back-button ion-icon {
-  width: 22px;
-  height: 22px;
-
-  font-size: 22px;
-
-  color: #ffffff;
-
-  --ionicon-stroke-width: 42px;
-}
-
-.back-button:active {
-  background: rgba(255, 255, 255, 0.22);
-
-  transform: scale(0.94);
-}
-
-/* =================================
-   HERO
-================================= */
+.back-button { left: 18px; }
+.server-button { right: 18px; }
+.back-button:active, .server-button:active { background: rgba(255, 255, 255, 0.22); transform: scale(0.96); }
+.back-button ion-icon, .server-button ion-icon { margin: 0; color: var(--blanco); font-size: 21px; }
 
 .hero-section {
+  flex: 0 0 auto;
   width: 100%;
-
+  box-sizing: border-box;
+  padding: 20px 64px 14px;
+  color: var(--blanco);
   text-align: center;
-
-  flex: 0 1 auto;
-  min-height: 0;
-
-  padding: 20px 24px 14px;
-
-  color: white;
 }
-
-
-/* BUS */
 
 .bus-image {
   display: block;
-
   width: auto;
   max-width: min(80%, 240px);
-
-  height: auto;
   max-height: 20vh;
-
   margin: 0 auto 4px;
-
   object-fit: contain;
 }
 
-
-/* TITULO */
-
 .hero-section h1 {
   margin: 0;
-
-  font-size: 26px;
-  line-height: 1.15;
-
-  font-weight: 800;
-
   color: var(--amarillo-escolar);
-
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.5px;
 }
 
-
-/* SUBTITULO */
-
 .hero-section p {
   margin: 6px 0 0;
-
+  color: rgba(255, 255, 255, 0.9);
   font-size: 9px;
   font-weight: 500;
-
   letter-spacing: 0.5px;
-
-  color: rgba(255, 255, 255, 0.9);
+  text-transform: uppercase;
 }
-
-
-/* =================================
-   TARJETA LOGIN
-================================= */
 
 .login-card {
-  position: relative;
-
+  flex: 1 0 auto;
   width: 100%;
-
-  box-sizing: border-box;
   min-height: 0;
-
-  padding: 18px var(--rs-space-8) 12px;
-
-  background: var(--blanco);
-
+  box-sizing: border-box;
+  padding: 20px var(--rs-space-8) calc(16px + env(safe-area-inset-bottom));
   border-radius: var(--rs-radius-xl) var(--rs-radius-xl) 0 0;
-
-  box-shadow:
-    0 -5px 20px rgba(0, 0, 0, 0.05);
-
-  flex: 1;
+  background: var(--blanco);
+  box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.05);
 }
 
+.login-card .rs-form { gap: 12px; }
+.input-wrapper { gap: 6px; margin: 0; }
 
-/* =================================
-   CAMPOS
-================================= */
-
-.input-wrapper {
-  margin-bottom: 12px;
+.field-label {
+  color: var(--rs-color-text);
+  font-size: var(--rs-font-size-sm);
+  font-weight: var(--rs-font-weight-semibold);
+  line-height: 1.25;
 }
 
-ion-item {
+ion-item.login-field {
   --background: transparent;
-
-  --padding-start: 8px;
-  --padding-end: 8px;
-
-  --inner-padding-end: 0;
-
-  --min-height: 48px;
-
-  height: 48px;
-
+  --padding-start: 16px;
+  --padding-end: 0;
+  --inner-padding-end: 6px;
+  --min-height: 54px;
+  width: 100%;
+  height: 54px;
   border: 1px solid var(--rs-color-border);
-
   border-radius: var(--rs-input-radius);
-
   color: var(--verde-petroleo);
+  overflow: hidden;
 }
 
-
-/* ICONOS */
-
-ion-icon {
-  color: var(--verde-petroleo);
-
-  font-size: 17px;
-
-  margin-right: 4px;
+ion-item.login-field::part(native) {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
 }
 
+.field-icon {
+  width: 20px;
+  height: 20px;
+  align-self: center;
+  flex: 0 0 20px;
+  margin: 0 12px 0 0;
+  color: var(--verde-petroleo);
+  font-size: 20px;
+}
 
-/* INPUT */
-
-ion-input {
+ion-item.login-field ion-input {
   --color: var(--texto);
   --placeholder-color: var(--rs-color-text-soft);
-
   --highlight-color-focused: var(--verde-petroleo);
-
-  font-size: 13px;
+  min-height: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  font-size: var(--rs-font-size-md);
 }
 
+ion-item.login-field ion-input::part(container),
+ion-item.login-field ion-input::part(native) {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+}
 
-/* =================================
-   RECUPERAR CONTRASEÑA
-================================= */
+ion-item.login-field app-password-visibility-toggle { align-self: center; margin: 0; }
 
 .forgot-password {
-  text-align: center;
-
-  margin: 8px 0 6px;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+  text-align: right;
 }
 
 .forgot-password a {
   color: var(--rs-color-text-muted);
-
-  font-size: 10px;
-
-  line-height: 1.25;
-
+  font-size: var(--rs-font-size-xs);
+  line-height: 1.3;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-
-/* =================================
-   ERROR
-================================= */
-
 .error-message {
-  margin: 10px 0;
-
+  margin: 0;
   padding: 10px 12px;
-
-  background: var(--rs-color-danger-soft);
-
   border: 1px solid var(--rs-color-danger);
-
   border-radius: 12px;
-
+  background: var(--rs-color-danger-soft);
   color: var(--rs-color-danger);
-
   font-size: 12px;
-
   text-align: center;
 }
 
-
-/* =================================
-   LOGIN
-================================= */
+.login-button,
+.register-button {
+  --border-radius: 25px;
+  height: 45px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
 
 .login-button {
   --background: var(--verde-petroleo);
-
   --background-hover: var(--verde-petroleo-oscuro);
-
   --background-activated: var(--verde-petroleo-oscuro);
-
-  --color: white;
-
-  --border-radius: 25px;
-
-  --box-shadow:
-    0 5px 12px rgba(63, 125, 115, 0.22);
-
-  height: 45px;
-
-  margin: 4px 0 0;
-
-  font-size: 13px;
-
-  font-weight: 500;
-
-  text-transform: none;
+  --color: var(--blanco);
+  --box-shadow: 0 5px 12px rgba(63, 125, 115, 0.22);
 }
-
-
-/* =================================
-   SEPARADOR
-================================= */
-
-.separator {
-  text-align: center;
-
-  margin: 4px 0;
-
-  font-size: 10px;
-
-  color: var(--verde-petroleo);
-}
-
-
-/* =================================
-   CREAR CUENTA
-================================= */
 
 .register-button {
   --background: var(--rs-color-primary-soft);
-
   --background-hover: var(--rs-color-primary-subtle);
-
   --background-activated: var(--rs-color-primary-subtle);
-
   --color: var(--rs-color-primary-hover);
-
-  --border-radius: 25px;
-
-  --box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.08);
-
-  height: 45px;
-
-  margin: 4px 0 0;
-
-  font-size: 13px;
-
-  font-weight: 500;
-
-  text-transform: none;
+  --box-shadow: 0 5px 12px rgba(0, 0, 0, 0.08);
 }
 
-
-/* =================================
-   ROL CONDUCTOR
-================================= */
+.separator { margin: 0; color: var(--verde-petroleo); font-size: 10px; text-align: center; }
 
 .role-label {
-  margin: 10px 0 0;
-
-  padding: 7px 14px;
-
+  padding: 7px 14px calc(7px + env(safe-area-inset-bottom));
   color: rgba(255, 255, 255, 0.8);
-
   font-size: 9px;
-
   text-align: center;
 }
 
-
-/* =================================
-   RESPONSIVE
-================================= */
-
 @media (max-height: 700px) {
-
-  .hero-section {
-    padding-top: 12px;
-    padding-bottom: 8px;
-  }
-
-  .bus-image {
-    max-height: 14vh;
-  }
-
-  .hero-section h1 {
-    font-size: 22px;
-  }
-
-  .login-card {
-    padding-top: 12px;
-  }
-
-  .input-wrapper {
-    margin-bottom: 9px;
-  }
-
-}
-
-/* Demo: botón "Servidor" (solo si mobile-app/.env lo habilita) */
-.server-button {
-  position: absolute;
-  top: calc(16px + env(safe-area-inset-top));
-  right: 18px;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  z-index: 10;
-  cursor: pointer;
-}
-
-.server-button ion-icon {
-  margin: 0;
-  font-size: 20px;
-  color: #ffffff;
+  .hero-section { padding-top: 12px; padding-bottom: 8px; }
+  .bus-image { max-height: 14vh; }
+  .hero-section h1 { font-size: 22px; }
+  .login-card { padding-top: 14px; }
+  .login-card .rs-form { gap: 10px; }
 }

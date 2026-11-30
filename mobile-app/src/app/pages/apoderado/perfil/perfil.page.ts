@@ -10,7 +10,6 @@ import {
   IonMenuToggle,
   IonIcon,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonSpinner,
   AlertController,
@@ -43,6 +42,7 @@ import {
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 addIcons({
   personOutline,
@@ -80,7 +80,7 @@ addIcons({
     IonMenuToggle,
     IonIcon,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonItem,
     IonSpinner
   ]
@@ -101,6 +101,9 @@ export class PerfilPage implements OnInit {
   passwordActual: string = '';
   nuevaPassword: string = '';
   confirmarNuevaPassword: string = '';
+  passwordActualVisible = false;
+  nuevaPasswordVisible = false;
+  confirmarNuevaPasswordVisible = false;
   cargandoPassword: boolean = false;
 
   // Reconocimiento facial: es por hijo (términos 1.2); aquí solo se muestra el estado de cada uno.
@@ -206,6 +209,9 @@ export class PerfilPage implements OnInit {
     this.passwordActual = '';
     this.nuevaPassword = '';
     this.confirmarNuevaPassword = '';
+    this.passwordActualVisible = false;
+    this.nuevaPasswordVisible = false;
+    this.confirmarNuevaPasswordVisible = false;
   }
 
   guardarPassword() {

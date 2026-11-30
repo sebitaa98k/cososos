@@ -1,147 +1,89 @@
-<ion-content [fullscreen]="true" [scrollY]="false">
-
+<ion-content [fullscreen]="true" [scrollY]="true">
   <div class="login-page">
-
-    <!-- Decoración superior -->
     <button class="back-button" type="button" aria-label="Volver a elegir usuario" (click)="volver()">
-
-      <ion-icon name="arrow-back-outline"></ion-icon>
-
+      <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
     </button>
 
     @if (mostrarCampoServidor) {
-    <button class="server-button" type="button" aria-label="Configurar servidor" title="Servidor" (click)="configurarServidor()">
-      <ion-icon name="settings-outline"></ion-icon>
-    </button>
+      <button class="server-button" type="button" aria-label="Configurar servidor" title="Servidor"
+        (click)="configurarServidor()">
+        <ion-icon name="settings-outline" aria-hidden="true"></ion-icon>
+      </button>
     }
 
-
-    <!-- HERO -->
     <section class="hero-section">
-
       <img src="assets/images/bus-escolar.png" alt="Bus escolar Rutas Seguras" class="bus-image" />
-
       <h1>Rutas Seguras</h1>
-
-      <p>
-        TU RUTA ESCOLAR, MÁS SEGURA
-      </p>
-
+      <p>Tu ruta escolar, más segura</p>
     </section>
 
-
-    <!-- TARJETA INFERIOR -->
     <section class="login-card">
-
       <form class="rs-form" (ngSubmit)="onSubmit()">
-
-        <!-- Correo -->
         <div class="input-wrapper rs-field">
-
-          <ion-item lines="none" class="rs-control">
-
-            <ion-icon slot="start" name="person-outline">
-            </ion-icon>
-
-            <ion-input label="Correo o Teléfono" labelPlacement="stacked" type="email" name="email" autocomplete="off" [(ngModel)]="email"
-              placeholder="Correo o Teléfono" required>
+          <label class="field-label" for="login-email">Correo o teléfono</label>
+          <ion-item lines="none" class="login-field rs-control">
+            <ion-icon class="field-icon" slot="start" name="person-outline" aria-hidden="true"></ion-icon>
+            <ion-input id="login-email" aria-label="Correo o teléfono" type="email" name="email"
+              autocomplete="username" [(ngModel)]="email" required>
             </ion-input>
-
           </ion-item>
-
         </div>
 
-
-        <!-- Contraseña -->
         <div class="input-wrapper rs-field">
-
-          <ion-item lines="none" class="rs-control">
-
-            <ion-icon slot="start" name="lock-closed-outline">
-            </ion-icon>
-
-            <ion-input label="Contraseña" labelPlacement="stacked" type="password" name="password" autocomplete="new-password"
-              [(ngModel)]="password" placeholder="Contraseña" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+          <label class="field-label" for="login-password">Contraseña</label>
+          <ion-item lines="none" class="login-field rs-control">
+            <ion-icon class="field-icon" slot="start" name="lock-closed-outline" aria-hidden="true"></ion-icon>
+            <ion-input id="login-password" aria-label="Contraseña"
+              [type]="passwordVisible ? 'text' : 'password'" name="password"
+              autocomplete="current-password" [(ngModel)]="password" required>
             </ion-input>
-
+            <app-password-visibility-toggle slot="end" [visible]="passwordVisible"
+              (visibleChange)="passwordVisible = $event">
+            </app-password-visibility-toggle>
           </ion-item>
-
         </div>
 
-
-        <!-- Recuperar contraseña -->
         <div class="forgot-password">
-
           <a [routerLink]="['/recuperar-password']" [queryParams]="{ rol: rol }">
-
-            ¿Olvidaste la<br>
-            contraseña?
-
+            ¿Olvidaste la contraseña?
           </a>
-
         </div>
 
-
-        <!-- Error -->
         @if (errorMensaje) {
-
-        <div class="error-message rs-feedback rs-feedback--danger" role="alert">
-          {{ errorMensaje }}
-        </div>
-
+          <div class="error-message rs-feedback rs-feedback--danger" role="alert">
+            {{ errorMensaje }}
+          </div>
         }
 
-
-        <!-- Iniciar sesión -->
-        <ion-button expand="block" type="submit" class="login-button rs-button rs-button--primary" [disabled]="cargando">
-
+        <ion-button expand="block" type="submit" class="login-button rs-button rs-button--primary"
+          [disabled]="cargando">
           @if (cargando) {
-
-          <ion-spinner name="crescent"></ion-spinner>
-
+            <ion-spinner name="crescent"></ion-spinner>
           } @else {
-
-          Iniciar Sesión
-
+            Iniciar Sesión
           }
-
         </ion-button>
 
-
-        <!-- Separador y Registro -->
         @if (rol === 'apoderado' || !rol) {
-        <div class="separator">
-          o
-        </div>
-        <ion-button expand="block" fill="clear" routerLink="/registro" class="register-button rs-button rs-button--secondary">
-          Crear Cuenta
-        </ion-button>
+          <div class="separator">o</div>
+          <ion-button expand="block" fill="clear" routerLink="/registro"
+            class="register-button rs-button rs-button--secondary">
+            Crear Cuenta
+          </ion-button>
         } @else if (rol === 'delegado') {
-        <div class="separator">
-          o
-        </div>
-        <ion-button expand="block" fill="clear" routerLink="/delegado/registro" class="register-button rs-button rs-button--secondary">
-          Registrarme como Delegado
-        </ion-button>
+          <div class="separator">o</div>
+          <ion-button expand="block" fill="clear" routerLink="/delegado/registro"
+            class="register-button rs-button rs-button--secondary">
+            Registrarme como Delegado
+          </ion-button>
         }
-
       </form>
-
     </section>
 
-
-    <!-- Identificador del rol -->
     @if (rol === 'conductor') {
-    <div class="role-label">
-      Acceso exclusivo para conductores
-    </div>
+      <div class="role-label">Acceso exclusivo para conductores</div>
     } @else if (rol === 'delegado') {
-    <div class="role-label">
-      Acceso para Delegados Autorizados
-    </div>
+      <div class="role-label">Acceso para Delegados Autorizados</div>
     }
-
   </div>
-
 </ion-content>

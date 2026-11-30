@@ -755,3 +755,319 @@
   display: block;
   margin-top: 12px;
 }
+
+/* =====================================================
+   AJUSTES DE ESPACIADO Y CONSISTENCIA
+===================================================== */
+
+.content-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+  padding: 20px 16px 0;
+  overflow-x: hidden;
+}
+
+.content-container > app-asistencia-hijo {
+  display: block;
+  min-width: 0;
+}
+
+.info-section,
+.edit-section,
+.security-note,
+.footer-text {
+  margin: 0;
+}
+
+.section-title {
+  min-width: 0;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0 2px;
+}
+
+.section-title > div:last-child {
+  min-width: 0;
+}
+
+.title-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+}
+
+.section-title h2 {
+  overflow-wrap: anywhere;
+}
+
+.info-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  background: var(--blanco);
+  box-shadow: var(--rs-shadow-card);
+  overflow: hidden;
+}
+
+.info-row {
+  min-width: 0;
+  min-height: 56px;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.info-content,
+.info-content strong,
+.info-content app-selector-ubicacion {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.info-content strong {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.info-content ion-input,
+.info-content ion-textarea {
+  --background: var(--blanco);
+  --padding-start: 12px;
+  --padding-end: 12px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  margin: 4px 0 0;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--blanco);
+}
+
+.info-content ion-input::part(native) {
+  min-height: 46px;
+}
+
+.biometria-card {
+  padding: 18px;
+}
+
+.biometria-fila {
+  min-width: 0;
+}
+
+.authorized-section {
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  background: var(--blanco);
+  box-shadow: var(--rs-shadow-card);
+}
+
+.authorized-section .section-title {
+  margin-bottom: 14px;
+  padding: 0;
+}
+
+.authorized-help,
+.empty-authorized {
+  margin: 0;
+  color: var(--texto-secundario);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.authorized-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.authorized-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border-color: var(--borde);
+  border-radius: 12px;
+  background: var(--verde-muy-suave);
+  box-shadow: none;
+}
+
+.authorized-card > div {
+  min-width: 0;
+}
+
+.authorized-card strong,
+.authorized-card span,
+.authorized-card small {
+  overflow-wrap: anywhere;
+}
+
+.delete-authorized {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--rs-color-danger);
+}
+
+.delete-authorized ion-icon {
+  margin: 0;
+  font-size: 21px;
+}
+
+.authorized-form {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--borde-suave);
+  border-radius: 12px;
+  background: var(--verde-muy-suave);
+}
+
+.authorized-form h3 {
+  margin: 0 0 2px;
+  color: var(--texto-principal);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.authorized-form ion-input {
+  --background: var(--blanco);
+  --color: var(--texto-principal);
+  --padding-start: 12px;
+  --padding-end: 12px;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--blanco);
+  overflow: hidden;
+}
+
+.authorized-form ion-input::part(container),
+.authorized-form ion-input::part(native) {
+  min-height: 50px;
+}
+
+.authorized-form ion-button,
+.edit-button,
+.save-edit-button {
+  --border-radius: 12px;
+  --box-shadow: none;
+  min-height: 48px;
+  margin: 0;
+  font-size: var(--rs-font-size-md);
+  font-weight: var(--rs-font-weight-semibold);
+  text-transform: none;
+}
+
+.authorized-form ion-button,
+.edit-button,
+.save-edit-button {
+  --background: var(--verde-rutas);
+  --background-hover: var(--verde-rutas-oscuro);
+  --background-activated: var(--verde-rutas-oscuro);
+  --color: var(--blanco);
+}
+
+.edit-section {
+  display: grid;
+  gap: 12px;
+}
+
+.edit-section > p {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.biometric-photo-editor {
+  margin: 0;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.edit-actions {
+  gap: 8px;
+  margin: 0;
+}
+
+.security-note {
+  padding: 16px 18px;
+  box-shadow: none;
+}
+
+.security-note > div {
+  min-width: 0;
+}
+
+.security-note p {
+  overflow-wrap: anywhere;
+}
+
+.footer-text {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 390px) {
+  .content-container {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .info-card,
+  .biometria-card,
+  .authorized-section {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .content-container {
+    gap: 16px;
+  }
+
+  .info-card,
+  .biometria-card,
+  .authorized-section {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .info-row {
+    gap: 10px;
+  }
+
+  .info-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .authorized-form {
+    padding: 14px;
+  }
+
+  .edit-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .edit-actions ion-button {
+    width: 100%;
+    margin: 0;
+  }
+}

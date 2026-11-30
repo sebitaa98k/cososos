@@ -147,9 +147,10 @@
 
           <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Contraseña *" labelPlacement="stacked" type="password" name="password"
+            <ion-input label="Contraseña *" labelPlacement="stacked" [type]="passwordVisible ? 'text' : 'password'" name="password"
               [(ngModel)]="password" placeholder="Ingresa una contraseña" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              <app-password-visibility-toggle slot="end" [visible]="passwordVisible"
+                (visibleChange)="passwordVisible = $event"></app-password-visibility-toggle>
             </ion-input>
 
           </ion-item>
@@ -161,9 +162,10 @@
 
           <ion-item lines="none" class="input-item rs-control">
 
-            <ion-input label="Confirmar contraseña *" labelPlacement="stacked" type="password" name="confirmarPassword"
+            <ion-input label="Confirmar contraseña *" labelPlacement="stacked" [type]="confirmarPasswordVisible ? 'text' : 'password'" name="confirmarPassword"
               [(ngModel)]="confirmarPassword" placeholder="Repite tu contraseña" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              <app-password-visibility-toggle slot="end" [visible]="confirmarPasswordVisible"
+                (visibleChange)="confirmarPasswordVisible = $event"></app-password-visibility-toggle>
             </ion-input>
 
           </ion-item>

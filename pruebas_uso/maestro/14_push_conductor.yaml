@@ -1,7 +1,0 @@
-# PUSH (teléfono A, CONDUCTOR) · Lleva el furgón a la casa de Tomás y lo marca "No se presentó".
-# Esto le envía al apoderado (teléfono B) la notificación "No se presentó al furgón".
-appId: cl.capstone.rutas
----
-- runFlow: _llevar_furgon_a_tomas.yaml
-- runFlow: _marcar_ausente.yaml
-- takeScreenshot: P1_tomas_marcado_ausente

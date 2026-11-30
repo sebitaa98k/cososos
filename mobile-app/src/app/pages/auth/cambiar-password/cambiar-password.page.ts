@@ -5,13 +5,13 @@ import { Router } from '@angular/router';
 import {
   IonContent,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonButton,
   IonSpinner
 } from '@ionic/angular/standalone';
 import { AuthService } from '../../../services/auth.service';
 import { rutaInicioDe } from '../../../guards/auth.guard';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 const LARGO_MINIMO = 8;
 
@@ -21,12 +21,15 @@ const LARGO_MINIMO = 8;
   templateUrl: './cambiar-password.page.html',
   styleUrls: ['../recuperar-password/recuperar-password.page.scss'],
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonInput, IonInputPasswordToggle, IonItem, IonButton, IonSpinner]
+  imports: [CommonModule, FormsModule, IonContent, IonInput, PasswordVisibilityToggleComponent, IonItem, IonButton, IonSpinner]
 })
 export class CambiarPasswordPage {
   actual = '';
   nueva = '';
   confirmacion = '';
+  actualVisible = false;
+  nuevaVisible = false;
+  confirmacionVisible = false;
   cargando = false;
   mensaje = '';
   readonly largoMinimo = LARGO_MINIMO;

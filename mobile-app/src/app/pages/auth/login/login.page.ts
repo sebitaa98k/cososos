@@ -8,7 +8,6 @@ import { firstValueFrom, timeout } from 'rxjs';
 import {
   IonContent,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonButton,
   IonSpinner,
@@ -32,6 +31,7 @@ import { FeedbackService, FeedbackType } from '../../../services/feedback.servic
 import { rutaInicioDe } from '../../../guards/auth.guard';
 import { environment } from '../../../../environments/environment';
 import { guardarServidor, normalizarServidor, obtenerServidor } from '../../../utils/servidor.util';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 addIcons({
   personOutline,
@@ -50,7 +50,7 @@ addIcons({
     RouterLink,
     IonContent,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonItem,
     IonButton,
     IonSpinner,
@@ -63,6 +63,7 @@ export class LoginPage implements OnInit {
 
   email: string = '';
   password: string = '';
+  passwordVisible = false;
 
   cargando: boolean = false;
   errorMensaje: string = '';
@@ -102,6 +103,7 @@ export class LoginPage implements OnInit {
   private limpiarCredenciales() {
     this.email = '';
     this.password = '';
+    this.passwordVisible = false;
     this.errorMensaje = '';
   }
 

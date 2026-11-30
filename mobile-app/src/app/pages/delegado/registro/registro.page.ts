@@ -6,7 +6,6 @@ import { Router, RouterLink } from '@angular/router';
 import {
   IonContent,
   IonInput,
-  IonInputPasswordToggle,
   IonItem,
   IonButton,
   IonSpinner,
@@ -18,6 +17,7 @@ import { arrowBackOutline, shieldCheckmarkOutline, personOutline, cardOutline, m
 
 import { AuthService } from '../../../services/auth.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 addIcons({
   arrowBackOutline,
@@ -40,7 +40,7 @@ addIcons({
     RouterLink,
     IonContent,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonItem,
     IonButton,
     IonSpinner,
@@ -56,6 +56,8 @@ export class RegistroDelegadoPage {
   telefono: string = '';
   password: string = '';
   confirmarPassword: string = '';
+  passwordVisible = false;
+  confirmarPasswordVisible = false;
 
   cargando: boolean = false;
   errorMensaje: string = '';

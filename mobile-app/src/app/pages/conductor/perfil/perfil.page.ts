@@ -10,7 +10,6 @@ import {
   IonIcon,
   IonItem,
   IonInput,
-  IonInputPasswordToggle,
   IonSpinner,
   MenuController
 } from '@ionic/angular/standalone';
@@ -36,6 +35,7 @@ import {
 import { AuthService, Usuario } from '../../../services/auth.service';
 import { PushNotificationService } from '../../../services/push-notification.service';
 import { FeedbackService, FeedbackType } from '../../../services/feedback.service';
+import { PasswordVisibilityToggleComponent } from '../../../components/password-visibility-toggle/password-visibility-toggle.component';
 
 /** Mismo mínimo que exige el servidor al cambiar la contraseña. */
 const LARGO_MINIMO_PASSWORD = 8;
@@ -72,13 +72,16 @@ addIcons({
     IonIcon,
     IonItem,
     IonInput,
-    IonInputPasswordToggle,
+    PasswordVisibilityToggleComponent,
     IonSpinner
   ]
 })
 export class PerfilPage implements OnInit {
 
   usuario: Usuario | null = null;
+  passwordActualVisible = false;
+  nuevaPasswordVisible = false;
+  confirmarNuevaPasswordVisible = false;
 
   constructor(
     private authService: AuthService,
@@ -131,6 +134,9 @@ export class PerfilPage implements OnInit {
     this.passwordActual = '';
     this.nuevaPassword = '';
     this.confirmarNuevaPassword = '';
+    this.passwordActualVisible = false;
+    this.nuevaPasswordVisible = false;
+    this.confirmarNuevaPasswordVisible = false;
   }
 
   guardarPassword() {

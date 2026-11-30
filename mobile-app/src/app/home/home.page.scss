@@ -1,378 +1,228 @@
 :host {
   --texto: var(--rs-color-text);
+  display: block;
+  min-height: 100%;
 }
 
-
-/* =================================
-   PÁGINA
-================================= */
+ion-content {
+  --background: var(--verde-petroleo);
+  --padding-top: 0;
+  --padding-bottom: 0;
+}
 
 .home-page {
-  height: 100%;
-  box-sizing: border-box;
-
-  position: relative;
-
+  min-height: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-
   background: var(--verde-petroleo);
-
-  overflow: hidden;
-
-  padding: env(safe-area-inset-top) 0 0;
+  font-family: var(--rs-font-family);
 }
-
-
-/* =================================
-   BOTÓN VOLVER
-================================= */
-
-.back-button {
-  position: absolute;
-
-  top: 24px;
-  left: 18px;
-
-  width: 44px;
-  height: 44px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  padding: 0;
-
-  border: none;
-  border-radius: 50%;
-
-  background: rgba(255, 255, 255, 0.12);
-
-  color: white;
-
-  z-index: 5;
-
-  cursor: pointer;
-
-  transition: background 0.2s ease;
-}
-
-.back-button ion-icon {
-  font-size: 22px;
-}
-
-.back-button:active {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-/* =================================
-   HERO
-================================= */
 
 .hero-section {
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
-
-  flex: 0 1 auto;
-  min-height: 0;
-
-  padding: 18px 20px 12px;
-
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 14px) 64px 20px;
   text-align: center;
-
-  color: white;
+  color: var(--blanco);
 }
-
-
-/* BUS */
 
 .bus-image {
   display: block;
-
-  width: auto;
-  max-width: min(78%, 230px);
-
-  height: auto;
-  max-height: 17vh;
-
-  margin: 0 auto 2px;
-
+  width: min(54vw, 210px);
+  max-height: 138px;
+  margin: 0 auto 5px;
   object-fit: contain;
 }
 
-
-/* TITULO */
-
 .hero-section h1 {
   margin: 0;
-
-  font-size: 26px;
-
+  color: var(--blanco);
+  font-size: clamp(1.55rem, 6vw, 1.9rem);
+  font-weight: var(--rs-font-weight-extrabold);
   line-height: 1.15;
-
-  font-weight: 800;
-
-  color: var(--amarillo-escolar);
-
-  letter-spacing: -0.5px;
+  letter-spacing: -0.03em;
 }
 
-
-/* SUBTITULO */
+.hero-section h1 strong { color: var(--amarillo-escolar); font-weight: inherit; }
 
 .hero-section p {
-  margin: 6px 0 0;
-
-  font-size: 9px;
-
-  font-weight: 500;
-
-  letter-spacing: 0.6px;
-
-  color: rgba(255, 255, 255, 0.9);
+  margin: 7px 0 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.7rem;
+  font-weight: var(--rs-font-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
-
-
-/* =================================
-   TARJETA
-================================= */
 
 .options-card {
-  width: 100%;
-
-  flex: 1;
-
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
-  min-height: 0;
-
-  padding: 16px var(--rs-space-6) 8px;
-
+  border-radius: 32px 32px 0 0;
   background: var(--blanco);
-
-  border-radius: var(--rs-radius-xl) var(--rs-radius-xl) 0 0;
-
-  box-shadow:
-    0 -6px 20px rgba(0, 0, 0, 0.05);
-
-  z-index: 2;
+  box-shadow: 0 -8px 24px rgba(11, 95, 89, 0.1);
 }
 
-
-/* =================================
-   BIENVENIDA
-================================= */
-
-.welcome-section {
-  text-align: center;
-
-  margin-bottom: 14px;
+.options-content {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 520px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 24px 22px 20px;
 }
 
-.welcome-section span {
-  display: block;
+.welcome-section { margin-bottom: 20px; text-align: center; }
 
-  margin-bottom: 5px;
-
-  font-size: 10px;
-
-  font-weight: 700;
-
-  letter-spacing: 1px;
-
-  color: var(--amarillo-escolar);
+.welcome-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  box-sizing: border-box;
+  padding: 4px 11px;
+  border-radius: var(--rs-radius-pill);
+  background: var(--amarillo-suave);
+  color: #8b5b00;
+  font-size: 0.65rem;
+  font-weight: var(--rs-font-weight-bold);
+  line-height: 1;
+  letter-spacing: 0.04em;
 }
 
 .welcome-section h2 {
-  margin: 0;
-
-  font-size: 22px;
-
-  font-weight: 800;
-
+  margin: 10px 0 0;
   color: var(--texto);
+  font-size: clamp(1.35rem, 5.5vw, 1.65rem);
+  font-weight: var(--rs-font-weight-extrabold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 .welcome-section p {
-  margin: 5px 0 0;
-
-  font-size: 12px;
-
+  margin: 6px 0 0;
   color: var(--rs-color-text-muted);
+  font-size: var(--rs-font-size-sm);
+  line-height: 1.4;
 }
 
-
-/* =================================
-   BOTONES
-================================= */
+.role-list { display: flex; flex-direction: column; gap: 12px; }
 
 .role-button {
   width: 100%;
-
-  height: 56px;
-
-  margin: 0 0 8px;
-
+  min-height: 68px;
+  margin: 0;
   --border-radius: 18px;
-
-  --padding-start: 14px;
-  --padding-end: 14px;
-
-  --background: var(--blanco);
+  --padding-start: 13px;
+  --padding-end: 13px;
+  --background: #fbfefd;
+  --background-hover: var(--verde-muy-suave);
+  --background-activated: var(--verde-suave);
   --color: var(--verde-petroleo-oscuro);
-
-  --border-width: 1.5px;
+  --border-width: 1px;
   --border-style: solid;
-  --border-color: var(--verde-petroleo);
-
+  --border-color: #b9ddd7;
   --box-shadow: none;
-
   text-transform: none;
-
-  font-size: 14px;
+  letter-spacing: normal;
 }
 
-
-/* =================================
-   CONTENIDO BOTÓN
-================================= */
-
-.button-content {
-  width: 100%;
-
-  display: flex;
-
-  align-items: center;
-
-  text-align: left;
-}
-
-
-/* ICONO */
+.button-content { width: 100%; display: flex; align-items: center; text-align: left; }
 
 .button-icon {
-  width: 38px;
-  height: 38px;
-
-  flex-shrink: 0;
-
-  display: flex;
-
-  align-items: center;
-  justify-content: center;
-
-  margin-right: 11px;
-
-  border-radius: 12px;
-
-  background: rgba(63, 125, 115, 0.10);
-
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  margin-right: 12px;
+  border-radius: 13px;
+  background: var(--verde-suave);
   color: var(--verde-petroleo);
 }
 
-.button-icon ion-icon {
-  font-size: 20px;
-}
-
-
-/* TEXTO */
+.button-icon ion-icon { font-size: 21px; }
 
 .button-text {
   min-width: 0;
-
   flex: 1;
-
   display: flex;
-
   flex-direction: column;
+  letter-spacing: normal;
 }
 
 .button-text strong {
-  font-size: 14px;
-
-  font-weight: 700;
-
-  line-height: 1.3;
+  color: var(--rs-color-text);
+  font-size: var(--rs-font-size-md);
+  font-weight: var(--rs-font-weight-bold);
+  line-height: 1.25;
+  letter-spacing: normal;
 }
 
 .button-text span {
-  margin-top: 2px;
-
-  font-size: 10px;
-
+  margin-top: 3px;
   color: var(--rs-color-text-muted);
-
+  font-size: var(--rs-font-size-xs);
   line-height: 1.3;
+  letter-spacing: normal;
 }
 
+.arrow-icon { flex: 0 0 auto; margin-left: 8px; color: var(--verde-petroleo); font-size: 18px; }
 
-/* FLECHA */
-
-.arrow-icon {
-  flex-shrink: 0;
-
-  margin-left: 8px;
-
-  font-size: 18px;
-
-  color: var(--verde-petroleo);
-}
-
-
-/* =================================
-   FOOTER
-================================= */
-
-.footer-text {
-  margin: 0;
-
-  padding: 6px 0 10px;
-
-  background: white;
-
-  width: 100%;
-
+.home-footer {
+  position: relative;
+  min-height: 76px;
+  margin-top: auto;
+  padding: 35px 20px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--verde-petroleo);
+  color: rgba(255, 255, 255, 0.82);
   text-align: center;
-
-  font-size: 10px;
-
-  color: var(--rs-color-text-soft);
 }
 
+.home-footer::before {
+  content: "";
+  position: absolute;
+  top: -31px;
+  left: -5%;
+  width: 110%;
+  height: 55px;
+  border-radius: 0 0 50% 50%;
+  background: var(--blanco);
+}
 
-/* =================================
-   PANTALLAS PEQUEÑAS
-================================= */
+.home-footer p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: var(--rs-font-weight-medium);
+  letter-spacing: 0.01em;
+}
 
 @media (max-height: 700px) {
+  .hero-section { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 14px; }
+  .bus-image { width: min(42vw, 155px); max-height: 92px; margin-bottom: 2px; }
+  .hero-section h1 { font-size: 1.4rem; }
+  .hero-section p { margin-top: 4px; }
+  .options-content { padding-top: 18px; padding-bottom: 16px; }
+  .welcome-section { margin-bottom: 14px; }
+  .welcome-section h2 { margin-top: 7px; font-size: 1.25rem; }
+  .role-button { min-height: 62px; }
+}
 
-  .hero-section {
-    padding-top: 10px;
-    padding-bottom: 8px;
-  }
-
-  .bus-image {
-    max-height: 12vh;
-  }
-
-  .hero-section h1 {
-    font-size: 22px;
-  }
-
-  .options-card {
-    padding-top: 10px;
-  }
-
-  .welcome-section {
-    margin-bottom: 8px;
-  }
-
-  .welcome-section h2 {
-    font-size: 18px;
-  }
-
-  .role-button {
-    height: 50px;
-
-    margin-bottom: 6px;
-  }
+@media (max-width: 360px) {
+  .hero-section { padding-right: 54px; padding-left: 54px; }
+  .options-content { padding-right: 16px; padding-left: 16px; }
+  .button-icon { margin-right: 10px; }
+  .button-text strong { font-size: 0.82rem; }
+  .button-text span { font-size: 0.7rem; }
 }

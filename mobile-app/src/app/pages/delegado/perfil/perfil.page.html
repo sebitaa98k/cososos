@@ -123,8 +123,9 @@
           <ion-icon name="lock-closed-outline"></ion-icon>
           <div class="field-content">
             <span class="field-label">Contraseña actual</span>
-            <ion-input type="password" name="passwordActual" [(ngModel)]="passwordActual" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            <ion-input [type]="passwordActualVisible ? 'text' : 'password'" name="passwordActual" [(ngModel)]="passwordActual" required>
+              <app-password-visibility-toggle slot="end" [visible]="passwordActualVisible"
+                (visibleChange)="passwordActualVisible = $event"></app-password-visibility-toggle>
             </ion-input>
           </div>
         </div>
@@ -133,8 +134,9 @@
           <ion-icon name="key-outline"></ion-icon>
           <div class="field-content">
             <span class="field-label">Nueva contraseña (mínimo 8 caracteres)</span>
-            <ion-input type="password" name="nuevaPassword" [(ngModel)]="nuevaPassword" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            <ion-input [type]="nuevaPasswordVisible ? 'text' : 'password'" name="nuevaPassword" [(ngModel)]="nuevaPassword" required>
+              <app-password-visibility-toggle slot="end" [visible]="nuevaPasswordVisible"
+                (visibleChange)="nuevaPasswordVisible = $event"></app-password-visibility-toggle>
             </ion-input>
           </div>
         </div>
@@ -143,8 +145,9 @@
           <ion-icon name="key-outline"></ion-icon>
           <div class="field-content">
             <span class="field-label">Confirmar nueva contraseña</span>
-            <ion-input type="password" name="confirmarNuevaPassword" [(ngModel)]="confirmarNuevaPassword" required>
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+            <ion-input [type]="confirmarNuevaPasswordVisible ? 'text' : 'password'" name="confirmarNuevaPassword" [(ngModel)]="confirmarNuevaPassword" required>
+              <app-password-visibility-toggle slot="end" [visible]="confirmarNuevaPasswordVisible"
+                (visibleChange)="confirmarNuevaPasswordVisible = $event"></app-password-visibility-toggle>
             </ion-input>
           </div>
         </div>

@@ -432,13 +432,14 @@
             <ion-input
               label="Contraseña Actual *"
               labelPlacement="floating"
-              type="password"
+              [type]="passwordActualVisible ? 'text' : 'password'"
               name="passwordActual"
               [(ngModel)]="passwordActual"
               placeholder="Ingresa tu contraseña actual"
               required>
 
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              <app-password-visibility-toggle slot="end" [visible]="passwordActualVisible"
+                (visibleChange)="passwordActualVisible = $event"></app-password-visibility-toggle>
 
             </ion-input>
 
@@ -455,13 +456,14 @@
             <ion-input
               label="Nueva Contraseña *"
               labelPlacement="floating"
-              type="password"
+              [type]="nuevaPasswordVisible ? 'text' : 'password'"
               name="nuevaPassword"
               [(ngModel)]="nuevaPassword"
               placeholder="Ingresa tu nueva contraseña"
               required>
 
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              <app-password-visibility-toggle slot="end" [visible]="nuevaPasswordVisible"
+                (visibleChange)="nuevaPasswordVisible = $event"></app-password-visibility-toggle>
 
             </ion-input>
 
@@ -478,13 +480,14 @@
             <ion-input
               label="Confirmar Nueva Contraseña *"
               labelPlacement="floating"
-              type="password"
+              [type]="confirmarNuevaPasswordVisible ? 'text' : 'password'"
               name="confirmarNuevaPassword"
               [(ngModel)]="confirmarNuevaPassword"
               placeholder="Repite la nueva contraseña"
               required>
 
-              <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              <app-password-visibility-toggle slot="end" [visible]="confirmarNuevaPasswordVisible"
+                (visibleChange)="confirmarNuevaPasswordVisible = $event"></app-password-visibility-toggle>
 
             </ion-input>
 

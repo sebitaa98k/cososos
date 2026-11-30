@@ -1,6 +1,0 @@
-# PUSH (teléfono B, APODERADO) · Inicia sesión y deja la app en segundo plano.
-appId: cl.capstone.rutas
----
-- launchApp
-- runFlow: _login_apoderado.yaml
-- pressKey: Home                          # la app queda cerrada (en segundo plano)
