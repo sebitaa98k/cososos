@@ -82,14 +82,34 @@
 }
 
 .map-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px;
+  color: #64748b;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  text-align: center;
+  font-size: 12px;
+}
+
+.map-empty strong {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.map-empty-icon {
   display: grid;
   place-items: center;
-  padding: 28px;
-  color: #475569;
-  background: #e2e8f0;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  color: #0f766e;
+  background: #ccfbf1;
+  font-size: 26px;
 }
 
 :host ::ng-deep .delegate-map-pin {

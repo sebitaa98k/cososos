@@ -21,8 +21,18 @@
     <div class="map-container">
       @if (hayDatosMapa) {
       <div id="mapa-seguimiento-delegado" class="mapa-leaflet"></div>
+      } @else if (seguimiento && !rutaEnCurso) {
+      <div class="map-empty">
+        <span class="map-empty-icon"><ion-icon name="map-outline"></ion-icon></span>
+        <strong>No hay rutas activas</strong>
+        <span>El mapa aparecerá cuando el furgón inicie un recorrido.</span>
+      </div>
       } @else {
-      <div class="map-empty">Esperando información de la ruta y ubicación GPS…</div>
+      <div class="map-empty">
+        <span class="map-empty-icon"><ion-icon name="location-outline"></ion-icon></span>
+        <strong>Esperando ubicación GPS</strong>
+        <span>El furgón aún no envía su ubicación.</span>
+      </div>
       }
       @if (seguimiento?.ruta?.estado === 'en_camino') {
       <div class="live-pill">
@@ -50,7 +60,7 @@
       <div class="status-box">
         <div class="status-icon">🚌</div>
         <div class="status-info">
-          <h3>{{ seguimiento?.ruta?.nombre || 'Ruta Escolar Principal' }}</h3>
+          <h3>{{ rutaEnCurso ? (seguimiento?.ruta?.nombre || 'Ruta escolar') : 'Sin recorrido en curso' }}</h3>
           <p>Estado: <strong>{{ seguimiento?.ruta?.estado === 'en_camino' ? 'En recorrido' : 'No hay rutas activas' }}</strong></p>
           @if (seguimiento?.ruta?.estado !== 'en_camino' && seguimiento?.ultima_ruta_terminada; as terminada) {
           <p class="ruta-terminada">

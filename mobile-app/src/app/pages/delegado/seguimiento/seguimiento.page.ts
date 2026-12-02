@@ -4,13 +4,15 @@ import { Subscription } from 'rxjs';
 import * as L from 'leaflet';
 import { IonContent, IonSpinner, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { arrowBackOutline, busOutline, callOutline, refreshOutline, shieldCheckmarkOutline } from 'ionicons/icons';
+import {
+  arrowBackOutline, busOutline, callOutline, locationOutline, mapOutline, refreshOutline, shieldCheckmarkOutline,
+} from 'ionicons/icons';
 
 import { SeguimientoService, Seguimiento } from '../../../services/seguimiento.service';
 import { GeocodingService } from '../../../services/geocoding.service';
 import { PuntoTrazado, SeguidorTrazado } from '../../../utils/seguidor-trazado';
 
-addIcons({ arrowBackOutline, busOutline, callOutline, refreshOutline, shieldCheckmarkOutline });
+addIcons({ arrowBackOutline, busOutline, callOutline, locationOutline, mapOutline, refreshOutline, shieldCheckmarkOutline });
 
 @Component({
   selector: 'app-seguimiento-delegado',
@@ -74,8 +76,13 @@ export class SeguimientoDelegadoPage implements OnDestroy {
     });
   }
 
+  get rutaEnCurso(): boolean {
+    return this.seguimiento?.ruta?.estado === 'en_camino';
+  }
+
+  /** El mapa solo se muestra con un recorrido en curso y algo que dibujar. */
   get hayDatosMapa(): boolean {
-    return !!this.seguimiento && (
+    return !!this.seguimiento && this.rutaEnCurso && (
       this.seguimiento.ubicacion.latitud != null
       || !!this.seguimiento.ruta.puntos_recorrido?.length
     );
@@ -91,7 +98,12 @@ export class SeguimientoDelegadoPage implements OnDestroy {
   }
 
   private actualizarMapa(): void {
-    if (!this.seguimiento || !this.hayDatosMapa) return;
+    if (!this.seguimiento) return;
+    if (!this.hayDatosMapa) {
+      // El contenedor del mapa ya no está en pantalla: se crea de nuevo cuando parta el recorrido.
+      this.destruirMapa();
+      return;
+    }
     const contenedor = document.getElementById('mapa-seguimiento-delegado');
     if (!contenedor) return;
     const puntos = (this.seguimiento.ruta.puntos_recorrido || [])

@@ -401,6 +401,20 @@
     text-align: center;
 }
 
+.no-location.no-route {
+    height: 200px;
+    text-align: center;
+    background: linear-gradient(180deg, #f3faf8 0%, var(--rs-white) 100%);
+    border-style: dashed;
+}
+
+.no-location.no-route ion-icon {
+    padding: 12px;
+    border-radius: 50%;
+    background: #e8f5f3;
+    font-size: 30px;
+}
+
 .no-location ion-icon {
 
     color: var(--rs-primary);

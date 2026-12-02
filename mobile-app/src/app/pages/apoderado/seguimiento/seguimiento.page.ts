@@ -185,7 +185,13 @@ export class SeguimientoPage implements OnDestroy {
   }
 
   private actualizarMapa(): void {
-    if (!this.seguimiento || (!this.tieneRecorrido && !this.tieneUbicacion)) return;
+    if (!this.seguimiento) return;
+    // Sin recorrido en curso no hay mapa: se quita para crearlo de nuevo cuando parta el furgón.
+    if (this.sinRutaEnCurso) {
+      this.destruirMapa();
+      return;
+    }
+    if (!this.tieneRecorrido && !this.tieneUbicacion) return;
     const contenedor = document.getElementById('mapa-seguimiento');
     if (!contenedor) return;
 

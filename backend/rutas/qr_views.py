@@ -2,7 +2,6 @@
 import json
 from datetime import timedelta
 
-from django.conf import settings
 from django.core import signing
 from django.db import transaction
 from django.http import Http404
@@ -38,8 +37,7 @@ MENSAJE_QR_GENERAL_SOLO_IDA = (
     'El QR general de la persona autorizada solo sirve para subir en la ida. '
     'Para entregar, debe mostrar el QR de cada estudiante.'
 )
-MENSAJE_QR_DEMO_FUERA_DE_DEMO = 'Este QR fijo es solo para demostraciones y no sirve en uso real.'
-QR_ESTATICO_DIAS = 365
+MENSAJE_QR_FIJO_RETIRADO = 'Este QR ya no es válido. Genera uno nuevo desde la app.'
 MENSAJE_FALTAN_PARADAS = 'Aún faltan casas por pasar. El inspector recibe a los estudiantes al terminar el recorrido.'
 
 
@@ -88,13 +86,12 @@ def obtener_codigo_qr_firmado(qr_payload, bloquear=False, proposito_esperado=Non
     except (ValueError, TypeError, signing.BadSignature, signing.SignatureExpired):
         return None, 'El codigo QR es invalido o ha expirado.'
     if codigo and codigo.estatico:
-        if not settings.MODO_DEMOSTRACION:
-            return None, MENSAJE_QR_DEMO_FUERA_DE_DEMO
-    else:
-        try:
-            signing.loads(token, salt=QR_SALT, max_age=QR_DURACION_SEGUNDOS)
-        except (signing.BadSignature, signing.SignatureExpired):
-            return None, 'El codigo QR es invalido o ha expirado.'
+        # Los QR fijos de demostraciones anteriores ya no se aceptan: todo QR es dinámico.
+        return None, MENSAJE_QR_FIJO_RETIRADO
+    try:
+        signing.loads(token, salt=QR_SALT, max_age=QR_DURACION_SEGUNDOS)
+    except (signing.BadSignature, signing.SignatureExpired):
+        return None, 'El codigo QR es invalido o ha expirado.'
     if not codigo or codigo.usado_en:
         return None, 'El codigo QR ya fue utilizado o no existe.'
     if codigo.expira_en <= timezone.now():
@@ -103,9 +100,9 @@ def obtener_codigo_qr_firmado(qr_payload, bloquear=False, proposito_esperado=Non
 
 
 def consumir_codigo(codigo):
-    """Gasta el QR (un solo uso). El QR fijo de demostración no se gasta. Devuelve False si ya no sirve."""
+    """Gasta el QR (un solo uso). Devuelve False si ya no sirve."""
     if codigo.estatico:
-        return settings.MODO_DEMOSTRACION
+        return False
     return CodigoQREntrega.objects.filter(
         pk=codigo.pk,
         usado_en__isnull=True,
@@ -146,21 +143,11 @@ class GenerarQREntregaView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        estatico = settings.MODO_DEMOSTRACION and request.user.rol == 'delegado'
-        if estatico:
-            # Presentación: el delegado siempre recibe el mismo código, que no vence ni se gasta.
-            codigo = CodigoQREntrega.objects.filter(
-                usuario=request.user, estudiante=estudiante, estatico=True,
-            ).first() or CodigoQREntrega.objects.create(
-                usuario=request.user, estudiante=estudiante, estatico=True,
-                expira_en=timezone.now() + timedelta(days=QR_ESTATICO_DIAS),
-            )
-            expira_en = codigo.expira_en
-        else:
-            expira_en = timezone.now() + timedelta(seconds=QR_DURACION_SEGUNDOS)
-            codigo = CodigoQREntrega.objects.create(
-                usuario=request.user, estudiante=estudiante, expira_en=expira_en
-            )
+        # Siempre dinámico, también con MODO_DEMOSTRACION: vence a los 5 minutos y sirve una sola vez.
+        expira_en = timezone.now() + timedelta(seconds=QR_DURACION_SEGUNDOS)
+        codigo = CodigoQREntrega.objects.create(
+            usuario=request.user, estudiante=estudiante, expira_en=expira_en
+        )
         token = signing.dumps(
             {'codigo_id': str(codigo.id), 'proposito': proposito},
             salt=QR_SALT,
@@ -171,7 +158,7 @@ class GenerarQREntregaView(APIView):
             'valido_hasta': int(expira_en.timestamp() * 1000),
             'duracion_segundos': QR_DURACION_SEGUNDOS,
             'proposito': proposito,
-            'estatico': estatico,
+            'estatico': False,
         }, status=201)
 
 

@@ -147,7 +147,25 @@
 
     <div class="map-container">
 
-      @if (tieneUbicacion || tieneRecorrido) {
+      @if (sinRutaEnCurso) {
+
+      <div class="no-location no-route">
+
+        <ion-icon name="map-outline"></ion-icon>
+
+        <strong>
+          No hay rutas activas
+        </strong>
+
+        <span>
+          El mapa aparecerá cuando el furgón inicie un recorrido.
+        </span>
+
+      </div>
+
+      }
+
+      @else if (tieneUbicacion || tieneRecorrido) {
 
       <div id="mapa-seguimiento" class="mapa-leaflet"></div>
 
@@ -269,6 +287,8 @@
            INFORMACIÓN DEL VIAJE
       ====================================== -->
 
+    @if (!sinRutaEnCurso) {
+
     <div class="info-grid">
 
 
@@ -349,6 +369,8 @@
       Ver ruta completa
 
     </button>
+
+    }
 
 
     }
